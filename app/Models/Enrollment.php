@@ -1,0 +1,135 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Builder;
+
+class Enrollment extends Model
+{
+    //protected $primaryKey = 'enrollment_id';
+    public $timestamps = false;
+
+    protected $fillable = [
+        'student_id',
+        'section_id',
+        'academic_year_id',
+        'status',
+        'enrollment_date',
+        'list_number',
+        'is_active',
+    ];
+
+    protected $casts = [
+        'enrollment_date' => 'date',
+        'is_active'       => 'boolean',
+    ];
+
+    // ─────────────────────────────────────────
+    //  SCOPES
+    // ─────────────────────────────────────────
+
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->where('is_active', true);
+    }
+
+    // ─── RELACIONES ───────────────────────────────────────────
+
+    /**
+     * Relación N:1 — Una matrícula pertenece a un estudiante.
+     */
+    public function student()
+    {
+        return $this->belongsTo(Student::class, 'student_id');
+    }
+
+    /**
+     * Relación N:1 — Una matrícula pertenece a una sección.
+     */
+    public function section()
+    {
+        return $this->belongsTo(Section::class, 'section_id');
+    }
+
+    /**
+     * Relación N:1 — Una matrícula pertenece a un año académico.
+     */
+    public function academicYear()
+    {
+        return $this->belongsTo(AcademicYear::class, 'academic_year_id');
+    }
+
+    /**
+     * Relación 1:N — Una matrícula tiene varias materias inscritas (electivas).
+     */
+    public function enrollmentSubjects()
+    {
+        return $this->hasMany(EnrollmentSubject::class, 'enrollment_id');
+    }
+
+    /**
+     * Relación 1:N — Una matrícula tiene varias notas.
+     */
+    public function grades()
+    {
+        return $this->hasMany(Grade::class, 'enrollment_id');
+    }
+
+    /**
+     * Relación 1:N — Una matrícula tiene registros de asistencia.
+     */
+    public function attendances()
+    {
+        return $this->hasMany(Attendance::class, 'enrollment_id');
+    }
+
+    /**
+     * Relación 1:N — Una matrícula tiene varios resultados de periodo.
+     */
+    public function periodResults()
+    {
+        return $this->hasMany(PeriodResult::class, 'enrollment_id');
+    }
+
+    /**
+     * Relación 1:1 — Una matrícula tiene un resultado final anual.
+     */
+    public function finalResult()
+    {
+        return $this->hasOne(FinalResult::class, 'enrollment_id');
+    }
+
+    /**
+     * Relación 1:N — Una matrícula tiene resultados finales por materia.
+     */
+    public function finalSubjectResults()
+    {
+        return $this->hasMany(FinalSubjectResult::class, 'enrollment_id');
+    }
+
+    /**
+     * Relación 1:N — Una matrícula puede tener varias recuperaciones.
+     */
+    public function recoveries()
+    {
+        return $this->hasMany(Recovery::class, 'enrollment_id');
+    }
+
+    /**
+     * Relación 1:N — Una matrícula tiene varias observaciones de informe.
+     */
+    public function reportObservations()
+    {
+        return $this->hasMany(ReportObservation::class, 'enrollment_id');
+    }
+
+    /**
+     * Relación 1:N — Una matrícula tiene varios boletines generados.
+     */
+    public function reportCards()
+    {
+        return $this->hasMany(ReportCard::class, 'enrollment_id');
+    }
+
+}

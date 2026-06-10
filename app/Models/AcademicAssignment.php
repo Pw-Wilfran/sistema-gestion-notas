@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Builder;
+
+class AcademicAssignment extends Model
+{
+    // El PK estándar es 'id', que coincide con la migración
+    public $timestamps = true;
+
+    protected $fillable = [
+        'teacher_id',
+        'course_subject_id',
+        'academic_year_id',
+        'section_id',
+        'rotation_group_id',
+        'is_active',
+    ];
+
+    protected $casts = [
+        'is_active' => 'boolean',
+    ];
+
+    // ─── RELACIONES ───────────────────────────────────────────
+
+    /**
+     * Relación N:1 — Una asignación pertenece a un docente.
+     */
+    public function teacher()
+    {
+        return $this->belongsTo(Teacher::class, 'teacher_id');
+    }
+
+    /**
+     * Relación N:1 — Pertenece a una materia-grado.
+     */
+    public function courseSubject()
+    {
+        return $this->belongsTo(CourseSubject::class, 'course_subject_id');
+    }
+
+    /**
+     * Relación N:1 — Pertenece a un año académico.
+     */
+    public function academicYear()
+    {
+        return $this->belongsTo(AcademicYear::class, 'academic_year_id');
+    }
+
+    /**
+     * Relación N:1 — Pertenece a una sección.
+     */
+    public function section()
+    {
+        return $this->belongsTo(Section::class, 'section_id');
+    }
+
+    /**
+     * Relación N:1 — Puede pertenecer a un grupo de rotación (nullable).
+     */
+    public function rotationGroup()
+    {
+        return $this->belongsTo(RotationGroup::class, 'rotation_group_id');
+    }
+
+    /**
+     * Relación 1:N — Una asignación tiene varias actividades.
+     */
+    public function activities()
+    {
+        return $this->hasMany(Activity::class, 'assignment_id');
+    }
+
+    /**
+     * Relación 1:N — Una asignación tiene registros de asistencia.
+     */
+    public function attendances()
+    {
+        return $this->hasMany(Attendance::class, 'assignment_id');
+    }
+
+     // ─────────────────────────────────────────
+    //  SCOPES
+    // ─────────────────────────────────────────
+ 
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->where('is_active', true);
+    }
+ 
+    public function scopeForYear(Builder $query, int $academicYearId): Builder
+    {
+        return $query->where('academic_year_id', $academicYearId);
+    }
+ 
+    public function scopeForTeacher(Builder $query, int $teacherId): Builder
+    {
+        return $query->where('teacher_id', $teacherId);
+    }
+ 
+    public function scopeForSection(Builder $query, int $sectionId): Builder
+    {
+        return $query->where('section_id', $sectionId);
+    }
+
+    // ─────────────────────────────────────────
+    //  HELPERS
+    // ─────────────────────────────────────────
+ 
+    /**
+     * Verifica si la asignación pertenece a un grupo de rotación
+     */
+    public function isRotation(): bool
+    {
+        return $this->rotation_group_id !== null;
+    }
+ 
+    /**
+     * Retorna el porcentaje total de actividades en un período específico.
+     * Útil para validar que no supere el 100%.
+     */
+    public function totalPercentageForPeriod(int $periodId): float
+    {
+        return (float) $this->activities()
+            ->where('period_id', $periodId)
+            ->where('is_active', true)
+            ->sum('percentage');
+    }
+
+}

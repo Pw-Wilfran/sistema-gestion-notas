@@ -1,0 +1,50 @@
+<?php
+
+namespace App\Http\Requests;
+
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+class UpdateAcademicAssignmentRequest extends FormRequest
+{
+    /**
+     * Determine if the user is authorized to make this request.
+     */
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Get the validation rules that apply to the request.
+     *
+     * @return array<string, ValidationRule|array<mixed>|string>
+     */
+    public function rules(): array
+    {
+        return [
+            // Solo se permite cambiar el docente o el estado en un update
+            'teacher_id' => [
+                'sometimes',
+                'integer',
+                Rule::exists('teachers', 'id')->where('is_active', true),
+            ],
+            'rotation_group_id' => [
+                'sometimes',
+                'nullable',
+                'integer',
+                Rule::exists('rotation_groups', 'id')->where('is_active', true),
+            ],
+            'is_active' => ['sometimes', 'boolean'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'teacher_id.exists'        => 'El docente no existe o está inactivo.',
+            'rotation_group_id.exists' => 'El grupo de rotación no existe o está inactivo.',
+        ];
+    }
+}

@@ -1,0 +1,83 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use App\Http\Requests\StoreGuardianRequest;
+use App\Http\Requests\UpdateGuardianRequest;
+use App\Http\Resources\GuardianResource;
+use App\Models\Guardian;
+use App\Models\User;
+use App\Services\GuardianService;
+
+class GuardianController extends Controller
+{
+    public function __construct(
+        protected GuardianService $guardianService
+    ) {}
+
+    public function index(Request $request): AnonymousResourceCollection
+    {
+        $guardians = Guardian::query()
+            ->with(['user.roles'])
+            ->when($request->filled('search'), function ($query) use ($request) {
+
+                $query->where('document', 'like', "%{$request->search}%")
+                    ->orWhere('relationship', 'like', "%{$request->search}%")
+                    ->orWhereHas('user', function ($q) use ($request) {
+
+                        $q->where('first_name', 'like', "%{$request->search}%")
+                            ->orWhere('last_name', 'like', "%{$request->search}%")
+                            ->orWhere('email', 'like', "%{$request->search}%");
+                    });
+            })
+            ->paginate(10);
+
+        return GuardianResource::collection($guardians);
+    }
+
+    public function store(
+        StoreGuardianRequest $request
+    ): GuardianResource {
+
+        $guardian = $this->guardianService->create(
+            $request->validated()
+        );
+
+        return new GuardianResource(
+            $guardian->load('user.roles')
+        );
+    }
+
+    public function show(Guardian $guardian): GuardianResource
+    {
+        return new GuardianResource(
+            $guardian->load('user.roles')
+        );
+    }
+
+    public function update(
+        UpdateGuardianRequest $request,
+        Guardian $guardian
+    ): GuardianResource {
+
+        $guardian = $this->guardianService->update(
+            $guardian,
+            $request->validated()
+        );
+
+        return new GuardianResource($guardian);
+    }
+
+    public function destroy(Guardian $guardian): JsonResponse
+    {
+        $this->guardianService->delete($guardian);
+
+        return response()->json([
+            'message' => 'Acudiente eliminado correctamente'
+        ]);
+    }
+}

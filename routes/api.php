@@ -1,0 +1,231 @@
+<?php
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\RoleController;
+use App\Http\Controllers\Api\AreaController;
+use App\Http\Controllers\Api\SubjectController;
+use App\Http\Controllers\Api\CourseController;
+use App\Http\Controllers\Api\GradingSystemController;
+use App\Http\Controllers\Api\GradingScaleController;
+use App\Http\Controllers\Api\InstitutionController;
+use App\Http\Controllers\Api\SystemSettingController;
+use App\Http\Controllers\Api\UserController;
+use App\Http\Controllers\Api\StudentController;
+use App\Http\Controllers\Api\TeacherController;
+use App\Http\Controllers\Api\GuardianController;
+use App\Http\Controllers\Api\AcademicYearController;
+use App\Http\Controllers\Api\SectionController;
+use App\Http\Controllers\Api\GradeController;
+use App\Http\Controllers\Api\AttendanceController;
+use App\Http\Controllers\Api\ResultController;
+use App\Http\Controllers\Api\PeriodResultController;
+use App\Http\Controllers\Api\RecoveryController;
+use App\Http\Controllers\Api\FinalSubjectResultController;
+use App\Http\Controllers\Api\FinalResultController;
+use App\Http\Controllers\Api\PeriodClosingController;
+use App\Http\Controllers\Api\PeriodController;
+use App\Http\Controllers\Api\EnrollmentController;
+use App\Http\Controllers\Api\AcademicEventController;
+use App\Http\Controllers\Api\RotationGroupController;
+use App\Http\Controllers\Api\CourseSubjectController;
+use App\Http\Controllers\Api\EnrollmentSubjectController;
+use App\Http\Controllers\Api\AcademicAssignmentController;
+use App\Http\Controllers\Api\ActivityController;
+use App\Http\Controllers\Api\ReportObservationController;
+use App\Http\Controllers\Api\ReportCardController;
+
+
+
+
+//Route::get('/user', function (Request $request) {
+  //  return $request->user();
+//})->middleware('auth:sanctum');
+
+
+//Route::prefix('master')->middleware(['api', 'auth:sanctum'])->group(function () {
+
+    //users
+    Route::apiResource('users', UserController::class);
+    Route::put('users/{user}/roles',[UserController::class, 'syncRoles']);
+
+    //students
+    Route::apiResource('students', StudentController::class);
+    Route::patch('students/{student}/toggle', [StudentController::class, 'toggle'])
+        ->name('students.toggle');
+    Route::put('students/{student}/guardians', [StudentController::class, 'syncGuardians'])
+        ->name('students.guardians');
+
+    //teacher
+    Route::apiResource('teachers', TeacherController::class);
+    Route::patch('teachers/{teacher}/toggle', [TeacherController::class, 'toggle'])
+        ->name('teachers.toggle');
+    
+    //guardian
+    Route::apiResource('guardians', GuardianController::class);
+
+
+
+    Route::prefix('people')->group(function () {
+        // Otros recursos que se quieran mantener bajo people si existen
+    });
+
+    // ── Roles ────────────────────────────────────────────────────────────
+    Route::apiResource('roles', RoleController::class)
+        ->parameters(['roles' => 'role']);
+    Route::patch('roles/{role}/toggle', [RoleController::class, 'toggle'])
+        ->name('roles.toggle');
+
+    // ── Áreas ────────────────────────────────────────────────────────────
+    Route::apiResource('areas', AreaController::class)
+        ->parameters(['areas' => 'area']);
+    Route::patch('areas/{area}/toggle', [AreaController::class, 'toggle'])
+        ->name('areas.toggle');
+
+    // ── Materias ─────────────────────────────────────────────────────────
+    Route::apiResource('subjects', SubjectController::class)
+        ->parameters(['subjects' => 'subject']);
+    Route::patch('subjects/{subject}/toggle', [SubjectController::class, 'toggle'])
+        ->name('subjects.toggle');
+
+    // ── Grados ───────────────────────────────────────────────────────────
+    Route::apiResource('courses', CourseController::class)
+        ->parameters(['courses' => 'course']);
+    Route::patch('courses/{course}/toggle', [CourseController::class, 'toggle'])
+        ->name('courses.toggle');
+
+    // ── Sistemas de calificación ──────────────────────────────────────────
+    Route::apiResource('grading-systems', GradingSystemController::class)
+        ->parameters(['grading-systems' => 'grading_system']);
+    Route::patch('grading-systems/{grading_system}/toggle', [GradingSystemController::class, 'toggle'])
+        ->name('grading-systems.toggle');
+
+    // ── Escalas de calificación ───────────────────────────────────────────
+    Route::apiResource('grading-scales', GradingScaleController::class)
+        ->parameters(['grading-scales' => 'grading_scale']);
+
+    // ── Institución ───────────────────────────────────────────────────────
+    Route::apiResource('institutions', InstitutionController::class)
+        ->parameters(['institutions' => 'institution']);
+    Route::patch('institutions/{institution}/toggle', [InstitutionController::class, 'toggle'])
+        ->name('institutions.toggle');
+
+    // ── Configuración del sistema ─────────────────────────────────────────
+    Route::apiResource('system-settings', SystemSettingController::class)
+        ->parameters(['system-settings' => 'system_setting']);
+    Route::get('system-settings/key/{key}', [SystemSettingController::class, 'findByKey'])
+        ->name('system-settings.by-key');
+
+    //sections
+    Route::apiResource('sections', SectionController::class);
+    Route::patch('sections/{section}/toggle', [SectionController::class, 'toggle'])
+        ->name('sections.toggle');
+
+    //academic years
+    Route::apiResource('academic-years', AcademicYearController::class);
+    Route::patch('academic-years/{academic_year}/toggle', [AcademicYearController::class, 'toggle'])
+        ->name('academic-years.toggle');
+
+    // Asignaciones académicas (anidadas bajo año académico para index/store)
+    Route::prefix('academic-years/{academic_year}')->group(function () {
+        Route::get('assignments', [AcademicAssignmentController::class, 'index']);
+        Route::post('assignments', [AcademicAssignmentController::class, 'store']);
+    });
+
+    //periods
+        Route::apiResource('periods', PeriodController::class);
+        Route::patch('periods/{period}/toggle', [PeriodController::class, 'toggle'])
+            ->name('periods.toggle');
+    
+    //enrollments
+    Route::apiResource('enrollments', EnrollmentController::class);
+    Route::patch('enrollments/{enrollment}/toggle', [EnrollmentController::class, 'toggle'])
+        ->name('enrollments.toggle');
+
+    //academic events
+    Route::apiResource('academic-events', AcademicEventController::class);
+    Route::patch('academic-events/{academic_event}/toggle', [AcademicEventController::class, 'toggle'])
+        ->name('academic-events.toggle');
+
+    //rotation groups
+    Route::apiResource('rotation-groups', RotationGroupController::class);
+    Route::patch('rotation-groups/{rotation_group}/toggle', [RotationGroupController::class, 'toggle'])
+        ->name('rotation-groups.toggle');
+
+    //course subjects
+    Route::apiResource('course-subjects', CourseSubjectController::class);
+    Route::patch('course-subjects/{course_subject}/toggle', [CourseSubjectController::class, 'toggle'])
+        ->name('course-subjects.toggle');
+
+    //enrollment subjects
+    Route::apiResource('enrollment-subjects', EnrollmentSubjectController::class);
+    Route::patch(
+        'enrollment-subjects/{enrollmentSubject}/activate',
+        [EnrollmentSubjectController::class, 'activate']
+    );
+
+    Route::patch(
+        'enrollment-subjects/{enrollmentSubject}/deactivate',
+        [EnrollmentSubjectController::class, 'deactivate']
+    );
+
+
+    // Acciones individuales sin prefijo de año
+    Route::prefix('assignments')->group(function () {
+        Route::get('{assignment}',      [AcademicAssignmentController::class, 'show']);
+        Route::put('{assignment}',      [AcademicAssignmentController::class, 'update']);
+        Route::delete('{assignment}',   [AcademicAssignmentController::class, 'destroy']);
+    });
+
+    // activities
+    Route::apiResource('activities', ActivityController::class)->except(['index', 'store']);
+    Route::get('assignments/{assignment}/activities', [ActivityController::class, 'index']);
+    Route::post('assignments/{assignment}/activities', [ActivityController::class, 'store']);
+    Route::get('assignments/{assignment}/activities/summary', [ActivityController::class, 'summary']);
+
+    // grades
+    Route::get('activities/{activity}/grades', [GradeController::class, 'index']);
+    Route::post('activities/{activity}/grades', [GradeController::class, 'store']);
+    Route::apiResource('grades', GradeController::class)->only(['update', 'destroy']);
+
+    // attendance
+    Route::get('assignments/{assignment}/attendances', [AttendanceController::class, 'index']);
+    Route::post('attendances/bulk', [AttendanceController::class, 'store']);
+    Route::apiResource('attendances', AttendanceController::class)->only(['update', 'destroy']);
+
+    // results
+    Route::post('assignments/{assignment}/calculate-results', [ResultController::class, 'calculate']);
+
+    // period closing
+    Route::get('period-closings/{periodClosing}', [PeriodClosingController::class, 'show']);
+    Route::post('period-closings/close', [PeriodClosingController::class, 'close']);
+    Route::post('periods/{period}/reopen', [PeriodClosingController::class, 'reopen']);
+
+    // report observations
+    Route::apiResource('report-observations', ReportObservationController::class);
+
+    // period results
+    Route::get('period-results', [PeriodResultController::class, 'index']);
+    Route::get('period-results/{period_result}', [PeriodResultController::class, 'show']);
+    Route::post('period-results/calculate', [PeriodResultController::class, 'calculate']);
+
+    // recoveries
+    Route::apiResource('recoveries', RecoveryController::class)->except(['destroy']);
+
+    // final subject results
+    Route::get('final-subject-results', [FinalSubjectResultController::class, 'index']);
+    Route::get('final-subject-results/{final_subject_result}', [FinalSubjectResultController::class, 'show']);
+    Route::post('final-subject-results/calculate', [FinalSubjectResultController::class, 'calculate']);
+
+    // final results
+    Route::get('final-results', [FinalResultController::class, 'index']);
+    Route::get('final-results/{final_result}', [FinalResultController::class, 'show']);
+    Route::post('final-results/calculate', [FinalResultController::class, 'calculate']);
+    
+    // report cards
+    Route::get('report-cards', [ReportCardController::class, 'index']);
+    Route::get('report-cards/{reportCard}', [ReportCardController::class, 'show']);
+    Route::post('report-cards/generate', [ReportCardController::class, 'generate']);
+    Route::get('report-cards/{reportCard}/download', [ReportCardController::class, 'download']);
+    Route::post('report-cards/{reportCard}/regenerate', [ReportCardController::class, 'regenerate']);
+
