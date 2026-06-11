@@ -12,7 +12,7 @@ class UpdateEnrollmentSubjectRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return false;
+        return true;
     }
 
     /**
@@ -23,7 +23,9 @@ class UpdateEnrollmentSubjectRequest extends FormRequest
     public function rules(): array
     {
         return [
-            //
+            'enrollment_id'    => ['sometimes', 'integer', 'exists:enrollments,id'],
+            'course_subject_id' => ['sometimes', 'integer', 'exists:course_subjects,id'],
+            'is_active'         => ['sometimes', 'boolean'],
         ];
     }
 }

@@ -23,19 +23,21 @@ class UpdateAreaRequest extends FormRequest
      */
     public function rules(): array
     {
+        $area = $this->route('area');
+        $areaId = $area?->id ?? $area;
+
         return [
-            'name'        => ['required', 'string', 'max:100',
-                                Rule::unique('areas', 'name')->ignore($this->route('area'), 'id_area')],
-            'description' => ['nullable', 'string', 'max:255'],
-            'is_active'   => ['boolean'],
+            'name'        => ['sometimes', 'string', 'max:100',
+                                Rule::unique('areas', 'name')->ignore($areaId)],
+            'description' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'is_active'   => ['sometimes', 'boolean'],
         ];
     }
 
     public function messages(): array
     {
         return [
-            'name.required' => 'El nombre del área es obligatorio.',
-            'name.unique'   => 'Ya existe un área con ese nombre.',
+            'name.unique' => 'Ya existe un área con ese nombre.',
         ];
     }
 

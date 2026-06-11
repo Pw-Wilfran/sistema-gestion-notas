@@ -23,21 +23,22 @@ class UpdateCourseRequest extends FormRequest
      */
     public function rules(): array
     {
+        $course = $this->route('course');
+        $courseId = $course?->id ?? $course;
+
         return [
-            'name'        => ['required', 'string', 'max:60'],
-            'level'       => ['required', 'integer', 'min:1', 'max:13',
-                                Rule::unique('courses', 'level')->ignore($this->route('course'), 'id_course')],
-            'description' => ['nullable', 'string', 'max:255'],
-            'is_active'   => ['boolean'],
+            'name'        => ['sometimes', 'string', 'max:60'],
+            'level'       => ['sometimes', 'integer', 'min:1', 'max:13',
+                                Rule::unique('courses', 'level')->ignore($courseId)],
+            'description' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'is_active'   => ['sometimes', 'boolean'],
         ];
     }
 
     public function messages(): array
     {
         return [
-            'name.required'  => 'El nombre del grado es obligatorio.',
-            'level.required' => 'El nivel es obligatorio.',
-            'level.unique'     => 'Ya existe un curso con ese nivel.',
+            'level.unique' => 'Ya existe un curso con ese nivel.',
         ];
     }
 }

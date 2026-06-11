@@ -23,23 +23,42 @@ class UpdateGradingScaleRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'grading_system_id'  => ['required', 'integer', 'exists:grading_systems,id'],
-            'name'               => ['required', 'string', 'max:100'],
-            'abbreviation'       => ['nullable', 'string', 'max:10'],
-            'min_score'          => ['required', 'numeric', 'min:0'],
-            'max_score'          => ['required', 'numeric', 'gt:min_score'],
-            'numeric_equivalent' => ['nullable', 'numeric', 'min:0'],
-            'is_passing'         => ['boolean'],
-        ];
-    }
-
-    public function messages(): array
-    {
-        return [
-            'grading_system_id.required' => 'El sistema de calificación es obligatorio.',
-            'grading_system_id.exists'   => 'El sistema de calificación no existe.',
-            'name.required'              => 'El nombre de la escala es obligatorio.',
-            'max_score.gt'               => 'El puntaje máximo debe ser mayor al mínimo.',
+            'grading_system_id' => [
+                'sometimes',
+                'integer',
+                'exists:grading_systems,id'
+            ],
+            'name' => [
+                'sometimes',
+                'string',
+                'max:100'
+            ],
+            'abbreviation' => [
+                'sometimes',
+                'nullable',
+                'string',
+                'max:10'
+            ],
+            'min_score' => [
+                'sometimes',
+                'numeric',
+                'min:0'
+            ],
+            'max_score' => [
+                'sometimes',
+                'numeric',
+                'gt:min_score'
+            ],
+            'numeric_equivalent' => [
+                'sometimes',
+                'nullable',
+                'numeric',
+                'min:0'
+            ],
+            'is_passing' => [
+                'sometimes',
+                'boolean'
+            ],
         ];
     }
 }

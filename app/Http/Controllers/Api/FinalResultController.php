@@ -30,6 +30,9 @@ class FinalResultController extends Controller
             ->when($request->section_id, function($q) use ($request) {
                 $q->whereHas('enrollment', fn($sq) => $sq->where('section_id', $request->section_id));
             })
+            ->when($request->academic_year_id, function($q) use ($request) {
+                $q->whereHas('enrollment.section', fn($sq) => $sq->where('academic_year_id', $request->academic_year_id));
+            })
             ->orderBy('ranking_position', 'asc')
             ->paginate($request->per_page ?? 20);
 
@@ -51,18 +54,27 @@ class FinalResultController extends Controller
     {
         try {
             $data = $request->validated();
+            $response = ['message' => '', 'results' => null, 'errors' => null];
 
-            if ($request->filled('enrollment_id')) {
-                $this->finalService->calculateForStudent($data['enrollment_id']);
-                $message = 'Resultado final calculado para el estudiante.';
+            if ($request->filled('academic_year_id')) {
+                $result = $this->finalService->calculateForAcademicYear($data['academic_year_id']);
+                $response['message'] = 'Resultados finales calculados para el año académico.';
+                $response['results'] = $result['results'];
+                $response['errors'] = $result['errors'];
             } elseif ($request->filled('section_id')) {
-                $this->finalService->calculateForSection($data['section_id']);
-                $message = 'Resultados finales y ranking calculados para la sección.';
+                $result = $this->finalService->calculateForSection($data['section_id']);
+                $response['message'] = 'Resultados finales y ranking calculados para la sección.';
+                $response['results'] = $result['results'];
+                $response['errors'] = $result['errors'];
+            } elseif ($request->filled('enrollment_id')) {
+                $result = $this->finalService->calculateForStudent($data['enrollment_id']);
+                $response['message'] = 'Resultado final calculado para el estudiante.';
+                $response['results'] = $result;
             } else {
-                return response()->json(['message' => 'Debe proporcionar enrollment_id o section_id.'], 422);
+                return response()->json(['message' => 'Debe proporcionar academic_year_id, section_id o enrollment_id.'], 422);
             }
 
-            return response()->json(['message' => $message]);
+            return response()->json($response);
         } catch (\Exception $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }

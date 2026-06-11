@@ -23,20 +23,21 @@ class UpdateSystemSettingRequest extends FormRequest
      */
     public function rules(): array
     {
+        $setting = $this->route('system_setting');
+        $settingId = $setting?->id ?? $setting;
+
         return [
-            'key'         => ['required', 'string', 'max:100',
+            'key'         => ['sometimes', 'string', 'max:100',
                                 'regex:/^[a-z0-9_\.]+$/',
-                                Rule::unique('system_settings', 'key')
-                                    ->ignore($this->route('system_setting'), 'id_setting')],
-            'value'       => ['nullable', 'string'],
-            'description' => ['nullable', 'string', 'max:255'],
+                                Rule::unique('system_settings', 'key')->ignore($settingId)],
+            'value'       => ['sometimes', 'nullable', 'string'],
+            'description' => ['sometimes', 'nullable', 'string', 'max:255'],
         ];
     }
 
     public function messages(): array
     {
         return [
-            'key.required' => 'La clave es obligatoria.',
             'key.unique'   => 'Ya existe una configuración con esa clave.',
             'key.regex'    => 'La clave solo puede contener letras minúsculas, números, guiones bajos y puntos.',
         ];

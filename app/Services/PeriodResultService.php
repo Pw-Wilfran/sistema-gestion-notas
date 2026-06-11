@@ -7,8 +7,9 @@ use App\Models\PeriodResult;
 use App\Models\GradingScale;
 use App\Models\AcademicAssignment;
 use App\Models\Enrollment;
+use App\Models\Section;
 use Illuminate\Support\Facades\DB;
-use Exception;
+use Illuminate\Validation\ValidationException;
 
 class PeriodResultService
 {
@@ -20,35 +21,91 @@ class PeriodResultService
     }
 
     /**
+     * Calcula y guarda los resultados para todo un periodo académico.
+     * Solo procesa las asignaciones que tienen actividades en este periodo.
+     */
+    public function calculateForPeriod(int $periodId): void
+    {
+        $period = Period::findOrFail($periodId);
+        $this->ensurePeriodIsOpenForCalculations($period);
+
+        // Obtener todas las asignaciones activas del año académico
+        $allAssignments = AcademicAssignment::where('academic_year_id', $period->academic_year_id)
+            ->active()
+            ->get();
+
+        if ($allAssignments->isEmpty()) {
+            throw ValidationException::withMessages([
+                'period_id' => 'No hay asignaciones académicas activas para este periodo.'
+            ]);
+        }
+
+        // Filtrar solo las asignaciones que tienen actividades en este periodo
+        $assignmentsWithActivities = $allAssignments->filter(function($assignment) use ($periodId) {
+            return \App\Models\Activity::where('assignment_id', $assignment->id)
+                ->where('period_id', $periodId)
+                ->active()
+                ->exists();
+        });
+
+        if ($assignmentsWithActivities->isEmpty()) {
+            // Mostrar información útil si no hay asignaciones con actividades en este periodo
+            $allActivityAssignments = \App\Models\Activity::whereIn('assignment_id', $allAssignments->pluck('id'))
+                ->active()
+                ->distinct()
+                ->pluck('assignment_id');
+            
+            $periodsWithActivities = \App\Models\Activity::whereIn('assignment_id', $allAssignments->pluck('id'))
+                ->active()
+                ->distinct()
+                ->pluck('period_id')
+                ->unique()
+                ->implode(', ');
+
+            throw ValidationException::withMessages([
+                'period_id' => "⚠️ No hay asignaciones con actividades para el PERIODO {$periodId}. Periodos con actividades: {$periodsWithActivities}."
+            ]);
+        }
+
+        DB::transaction(function () use ($period, $assignmentsWithActivities) {
+            foreach ($assignmentsWithActivities as $assignment) {
+                $this->calculateForAssignment($assignment->id, $period->id, skipValidation: false);
+            }
+        });
+    }
+
+    /**
      * Calcula y guarda los resultados del periodo para un grupo entero (sección) en una materia.
      */
-    public function calculateForAssignment(int $assignmentId, int $periodId): void
+    public function calculateForAssignment(int $assignmentId, int $periodId, bool $skipValidation = false): void
     {
         $assignment = AcademicAssignment::with(['academicYear.gradingSystem', 'section'])->findOrFail($assignmentId);
         $period = Period::findOrFail($periodId);
 
-        // 1. Validar que el periodo está ACTIVO o CLOSING
-        if (!in_array($period->status, ['ACTIVE', 'CLOSING'])) {
-            throw new Exception("El periodo no permite cálculos en su estado actual: {$period->status}");
-        }
-
-        // 2. Validar que el periodo pertenece al año académico de la asignación
-        if ($period->academic_year_id !== $assignment->academic_year_id) {
-            throw new Exception('El periodo no pertenece al año académico de la asignación.');
+        if (!$skipValidation) {
+            $this->ensurePeriodIsOpenForCalculations($period);
+            $this->ensurePeriodBelongsToAssignment($period, $assignment);
         }
 
         $gradingSystem = $assignment->academicYear->gradingSystem;
         if (!$gradingSystem) {
-            throw new Exception('No hay un sistema de calificación configurado para este año académico.');
+            throw ValidationException::withMessages([
+                'period_id' => 'No hay un sistema de calificación configurado para este año académico.'
+            ]);
         }
 
-        // 3. Obtener todos los estudiantes matriculados en esta sección
+        // Validar que las actividades sumen 100%
+        $this->validateActivityPercentages($assignment->id, $period->id);
+
+        // Obtener todos los estudiantes matriculados en esta sección
         $enrollments = Enrollment::where('section_id', $assignment->section_id)
             ->active()
             ->get();
 
         if ($enrollments->isEmpty()) {
-            throw new Exception('No hay estudiantes matriculados en este grupo.');
+            throw ValidationException::withMessages([
+                'assignment_id' => 'No hay estudiantes matriculados en este grupo.'
+            ]);
         }
 
         DB::transaction(function () use ($assignment, $period, $enrollments, $gradingSystem) {
@@ -60,19 +117,122 @@ class PeriodResultService
 
     /**
      * Calcula y guarda los resultados para todas las materias de una sección (grupo).
+     * Solo procesa las asignaciones que tienen actividades en este periodo.
      */
     public function calculateForSection(int $sectionId, int $periodId): void
     {
-        $assignments = AcademicAssignment::where('section_id', $sectionId)
+        $section = Section::findOrFail($sectionId);
+        $period = Period::findOrFail($periodId);
+        
+        $this->ensurePeriodIsOpenForCalculations($period);
+
+        // Obtener todas las asignaciones activas de la sección
+        $allAssignments = AcademicAssignment::where('section_id', $sectionId)
             ->active()
             ->get();
 
-        if ($assignments->isEmpty()) {
-            throw new Exception('No hay materias asignadas a este grupo.');
+        if ($allAssignments->isEmpty()) {
+            throw ValidationException::withMessages([
+                'section_id' => 'No hay materias asignadas a este grupo.'
+            ]);
         }
 
-        foreach ($assignments as $assignment) {
-            $this->calculateForAssignment($assignment->id, $periodId);
+        // Filtrar solo las asignaciones que tienen actividades en este periodo
+        $assignmentsWithActivities = $allAssignments->filter(function($assignment) use ($periodId) {
+            return \App\Models\Activity::where('assignment_id', $assignment->id)
+                ->where('period_id', $periodId)
+                ->active()
+                ->exists();
+        });
+
+        if ($assignmentsWithActivities->isEmpty()) {
+            $periodsWithActivities = \App\Models\Activity::whereIn('assignment_id', $allAssignments->pluck('id'))
+                ->active()
+                ->distinct()
+                ->pluck('period_id')
+                ->unique()
+                ->implode(', ');
+
+            throw ValidationException::withMessages([
+                'section_id' => "⚠️ No hay asignaciones con actividades para el PERIODO {$periodId}. Periodos con actividades: {$periodsWithActivities}."
+            ]);
+        }
+
+        DB::transaction(function () use ($assignmentsWithActivities, $periodId) {
+            foreach ($assignmentsWithActivities as $assignment) {
+                $this->calculateForAssignment($assignment->id, $periodId, skipValidation: false);
+            }
+        });
+    }
+
+    /**
+     * Valida que las actividades de una asignación para un periodo sumen exactamente 100%.
+     */
+    private function validateActivityPercentages(int $assignmentId, int $periodId): void
+    {
+        // Primero, verifica si la asignación tiene actividades activas para el periodo
+        $activities = \App\Models\Activity::where('assignment_id', $assignmentId)
+            ->where('period_id', $periodId)
+            ->active()
+            ->get();
+
+        if ($activities->isEmpty()) {
+            // Verifica si hay actividades en general para ayudar con debug
+            $allActivities = \App\Models\Activity::where('assignment_id', $assignmentId)
+                ->active()
+                ->get();
+
+            if ($allActivities->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'assignment_id' => 'No hay actividades activas para esta asignación.'
+                ]);
+            } else {
+                $periodsFound = $allActivities->pluck('period_id')->unique()->implode(', ');
+                $activityDetails = $allActivities->map(function($act) {
+                    return "ID {$act->id}: '{$act->name}' - Periodo {$act->period_id} - {$act->percentage}%";
+                })->implode(' | ');
+                
+                throw ValidationException::withMessages([
+                    'assignment_id' => "⚠️ No hay actividades para el PERIODO {$periodId}. Periodos que SÍ tienen actividades: {$periodsFound}. \n📋 Lista de actividades: {$activityDetails}."
+                ]);
+            }
+        }
+
+        $totalPercentage = $activities->sum('percentage');
+
+        if ($totalPercentage != 100) {
+            // Información útil para debug
+            $activityDetails = $activities->map(function($act) {
+                return "{$act->id}: {$act->name} ({$act->percentage}%)";
+            })->implode(', ');
+
+            throw ValidationException::withMessages([
+                'assignment_id' => "El total de porcentajes de las actividades para el periodo {$periodId} es {$totalPercentage}%, debe ser exactamente 100%. Actividades: {$activityDetails}."
+            ]);
+        }
+    }
+
+    /**
+     * Valida que el periodo esté disponible para cálculos.
+     */
+    private function ensurePeriodIsOpenForCalculations(Period $period): void
+    {
+        if (!in_array($period->status, ['ACTIVE', 'CLOSING'])) {
+            throw ValidationException::withMessages([
+                'period_id' => "El periodo no permite cálculos en su estado actual: {$period->status}."
+            ]);
+        }
+    }
+
+    /**
+     * Valida que el periodo pertenezca al año académico de la asignación.
+     */
+    private function ensurePeriodBelongsToAssignment(Period $period, AcademicAssignment $assignment): void
+    {
+        if ($period->academic_year_id !== $assignment->academic_year_id) {
+            throw ValidationException::withMessages([
+                'period_id' => 'El periodo no pertenece al año académico de la asignación.'
+            ]);
         }
     }
 
@@ -81,43 +241,64 @@ class PeriodResultService
      */
     private function calculateAndStoreSingle(Enrollment $enrollment, AcademicAssignment $assignment, Period $period, $gradingSystem): void
     {
-        // 4. Validar que existen notas antes de calcular
-        $hasGrades = \App\Models\Grade::where('enrollment_id', $enrollment->id)
-            ->whereIn('activity_id', function($query) use ($assignment, $period) {
-                $query->select('id')
-                    ->from('activities')
-                    ->where('assignment_id', $assignment->id)
-                    ->where('period_id', $period->id);
-            })->exists();
+        // 1. Obtener todas las actividades activas de la asignación para el periodo
+        $activities = \App\Models\Activity::where('assignment_id', $assignment->id)
+            ->where('period_id', $period->id)
+            ->active()
+            ->get();
 
-        if (!$hasGrades) {
-            return; // No calculamos si no hay notas para este estudiante en esta materia/periodo
+        if ($activities->isEmpty()) {
+            return; // No hay actividades para este periodo
         }
 
+        // 2. Verificar que existan notas para todas las actividades del periodo
+        $hasAllGrades = true;
+        $missingActivities = [];
+        
+        foreach ($activities as $activity) {
+            $hasGrade = \App\Models\Grade::where('enrollment_id', $enrollment->id)
+                ->where('activity_id', $activity->id)
+                ->exists();
+            
+            if (!$hasGrade) {
+                $hasAllGrades = false;
+                $missingActivities[] = $activity->name;
+            }
+        }
+
+        if (!$hasAllGrades) {
+            return; // No calculamos si faltan notas
+        }
+
+        // 3. Calcular el promedio
         $average = $this->calculationService->calculateSubjectAverage(
             $enrollment->id,
             $assignment->id,
             $period->id
         );
 
-        // 5. Verificar si existe una nivelación (Recovery) para este estudiante/materia/periodo
+        // 3. Verificar si existe una recuperación
         $recovery = \App\Models\Recovery::where('enrollment_id', $enrollment->id)
             ->where('course_subject_id', $assignment->course_subject_id)
             ->where('period_id', $period->id)
             ->first();
 
-        // Si existe una nivelación, el promedio final es el de la nivelación (final_score)
-        // si este es mayor al promedio calculado de las actividades.
+        // Si existe recuperación y es mayor, usamos ese promedio
         if ($recovery && $recovery->final_score > $average) {
             $average = $recovery->final_score;
         }
 
-        // Buscar escala de calificación (Nivel de Desempeño)
+        // 4. Buscar escala de calificación
         $scale = GradingScale::where('grading_system_id', $gradingSystem->id)
             ->where('min_score', '<=', $average)
             ->where('max_score', '>=', $average)
             ->first();
 
+        // 5. Determinar estado de aprobación
+        $passingScore = $assignment->courseSubject->passing_score ?? $gradingSystem->passing_score ?? 3.0;
+        $approvalStatus = $average >= $passingScore ? 'APPROVED' : 'FAILED';
+
+        // 6. Guardar o actualizar el resultado
         PeriodResult::updateOrCreate(
             [
                 'enrollment_id'     => $enrollment->id,
@@ -127,7 +308,7 @@ class PeriodResultService
             [
                 'grading_scale_id' => $scale?->id,
                 'subject_average'  => round($average, $gradingSystem->decimal_places ?? 2),
-                'approval_status'  => $average >= $gradingSystem->passing_score ? 'APPROVED' : 'FAILED',
+                'approval_status'  => $approvalStatus,
             ]
         );
     }

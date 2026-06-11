@@ -23,24 +23,24 @@ class UpdateSubjectRequest extends FormRequest
      */
     public function rules(): array
     {
+        $subject = $this->route('subject');
+        $subjectId = $subject?->id ?? $subject;
+
         return [
-            'area_id'     => ['required', 'integer', 'exists:areas,id'],
-            'name'        => ['required', 'string', 'max:120'],
-            'code'        => ['required', 'string', 'max:20',
-                                Rule::unique('subjects', 'code')->ignore($this->route('subject'))],
-            'description' => ['nullable', 'string', 'max:255'],
-            'course_type' => ['nullable', 'string', 'max:60'],
-            'is_active'   => ['boolean'],
+            'area_id'     => ['sometimes', 'integer', 'exists:areas,id'],
+            'name'        => ['sometimes', 'string', 'max:120'],
+            'code'        => ['sometimes', 'string', 'max:20',
+                                Rule::unique('subjects', 'code')->ignore($subjectId)],
+            'description' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'course_type' => ['sometimes', 'nullable', 'string', 'max:60'],
+            'is_active'   => ['sometimes', 'boolean'],
         ];
     }
 
     public function messages(): array
     {
         return [
-            'area_id.required' => 'El área es obligatoria.',
             'area_id.exists'   => 'El área seleccionada no existe.',
-            'name.required'    => 'El nombre de la materia es obligatorio.',
-            'code.required'    => 'El código de la materia es obligatorio.',
             'code.unique'      => 'Ya existe una materia con ese código.',
         ];
     }

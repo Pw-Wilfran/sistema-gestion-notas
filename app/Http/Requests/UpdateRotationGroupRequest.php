@@ -26,8 +26,8 @@ class UpdateRotationGroupRequest extends FormRequest
             'section_id'       => ['sometimes', 'integer', 'exists:sections,id'],
             'academic_year_id' => ['sometimes', 'integer', 'exists:academic_years,id'],
             'name'             => ['sometimes', 'string', 'max:100'],
-            'description'      => ['nullable', 'string', 'max:500'],
-            'is_active'        => ['boolean'],
+            'description'      => ['sometimes', 'nullable', 'string', 'max:500'],
+            'is_active'        => ['sometimes', 'boolean'],
         ];
     }
 }

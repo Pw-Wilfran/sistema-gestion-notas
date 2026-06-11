@@ -18,7 +18,7 @@ class UpdateReportObservationRequest extends FormRequest
             'enrollment_id'     => ['sometimes', 'exists:enrollments,id'],
             'period_id'         => ['sometimes', 'exists:periods,id'],
             'teacher_id'        => ['sometimes', 'exists:teachers,id'],
-            'course_subject_id' => ['nullable', 'exists:course_subjects,id'],
+            'course_subject_id' => ['sometimes', 'nullable', 'exists:course_subjects,id'],
             'type'              => ['sometimes', Rule::in(['ACADEMIC', 'DISCIPLINARY', 'GENERAL'])],
             'observation'       => ['sometimes', 'string', 'min:5'],
         ];

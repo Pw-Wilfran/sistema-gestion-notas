@@ -20,7 +20,7 @@ class UpdateAttendanceRequest extends FormRequest
             'period_id'     => ['sometimes', 'exists:periods,id'],
             'date'          => ['sometimes', 'date', 'before_or_equal:today'],
             'status'        => ['sometimes', Rule::in(['PRESENT', 'ABSENT', 'LATE', 'JUSTIFIED'])],
-            'observation'   => ['nullable', 'string', 'max:500'],
+            'observation'   => ['sometimes', 'nullable', 'string', 'max:500'],
         ];
     }
 }

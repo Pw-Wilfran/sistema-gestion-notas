@@ -33,10 +33,32 @@ class RecoveryController extends Controller
             ->when($request->section_id, function($q) use ($request) {
                 $q->whereHas('enrollment', fn($sq) => $sq->where('section_id', $request->section_id));
             })
+            ->when($request->status, fn($q) => $q->where('status', $request->status))
             ->latest()
             ->paginate($request->per_page ?? 20);
 
         return RecoveryResource::collection($recoveries);
+    }
+
+    /**
+     * POST /api/recoveries/check-eligibility
+     * Verifica si un estudiante es elegible para recuperación.
+     */
+    public function checkEligibility(Request $request): JsonResponse
+    {
+        $request->validate([
+            'enrollment_id'     => ['required', 'exists:enrollments,id'],
+            'course_subject_id' => ['required', 'exists:course_subjects,id'],
+            'period_id'         => ['required', 'exists:periods,id'],
+        ]);
+
+        $result = $this->recoveryService->isEligibleForRecovery(
+            $request->enrollment_id,
+            $request->course_subject_id,
+            $request->period_id
+        );
+
+        return response()->json($result);
     }
 
     /**
@@ -46,9 +68,9 @@ class RecoveryController extends Controller
     {
         try {
             $recovery = $this->recoveryService->saveRecovery($request->validated());
-            
+
             return response()->json([
-                'message' => 'Nivelación registrada exitosamente.',
+                'message' => 'Recuperación registrada exitosamente.',
                 'data'    => new RecoveryResource($recovery->load(['enrollment.student.user', 'courseSubject.subject', 'period', 'teacher.user']))
             ], 201);
         } catch (\Exception $e) {
@@ -71,9 +93,9 @@ class RecoveryController extends Controller
     {
         try {
             $updated = $this->recoveryService->updateRecovery($recovery, $request->validated());
-            
+
             return response()->json([
-                'message' => 'Nivelación actualizada exitosamente.',
+                'message' => 'Recuperación actualizada exitosamente.',
                 'data'    => new RecoveryResource($updated->load(['enrollment.student.user', 'courseSubject.subject', 'period', 'teacher.user']))
             ]);
         } catch (\Exception $e) {
@@ -82,11 +104,28 @@ class RecoveryController extends Controller
     }
 
     /**
+     * PATCH /api/recoveries/{recovery}/cancel
+     */
+    public function cancel(Recovery $recovery): JsonResponse
+    {
+        try {
+            $cancelled = $this->recoveryService->cancelRecovery($recovery);
+
+            return response()->json([
+                'message' => 'Recuperación cancelada exitosamente. El resultado del periodo ha sido restaurado.',
+                'data'    => new RecoveryResource($cancelled->load(['enrollment.student.user', 'courseSubject.subject', 'period', 'teacher.user']))
+            ]);
+        } catch (\Exception $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    /**
      * DELETE /api/recoveries/{recovery}
-     * No se recomienda permitir eliminar una nivelación.
+     * No se recomienda permitir eliminar una recuperación.
      */
     public function destroy(Recovery $recovery): JsonResponse
     {
-        return response()->json(['message' => 'La eliminación de nivelaciones no está permitida por integridad académica.'], 403);
+        return response()->json(['message' => 'La eliminación de recuperaciones no está permitida por integridad académica. En su lugar, use la cancelación.'], 403);
     }
 }

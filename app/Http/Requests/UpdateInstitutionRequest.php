@@ -23,84 +23,68 @@ class UpdateInstitutionRequest extends FormRequest
      */
     public function rules(): array
     {
-
-
-        $id = $this->route('institution')?->id ?? $this->route('institution');
+        $institution = $this->route('institution');
+        $id = $institution?->id ?? $institution;
 
         return [
             'name'              => ['sometimes', 'string', 'max:255'],
-            'slogan'            => ['nullable', 'string', 'max:255'],
-            'resolution'        => ['nullable', 'string', 'max:255'],
-
+            'slogan'            => ['sometimes', 'nullable', 'string', 'max:255'],
+            'resolution'        => ['sometimes', 'nullable', 'string', 'max:255'],
             'dane_code'         => [
+                'sometimes',
                 'nullable',
                 'string',
                 'max:50',
                 Rule::unique('institutions', 'dane_code')->ignore($id),
             ],
-
-            'icfes_code'        => ['nullable', 'string', 'max:50'],
-
+            'icfes_code'        => ['sometimes', 'nullable', 'string', 'max:50'],
             'nit'               => [
+                'sometimes',
                 'nullable',
                 'string',
                 'max:50',
                 Rule::unique('institutions', 'nit')->ignore($id),
             ],
-
-            'department'        => ['nullable', 'string', 'max:100'],
-            'city'              => ['nullable', 'string', 'max:100'],
-            'district'          => ['nullable', 'string', 'max:100'],
-            'address'           => ['nullable', 'string', 'max:255'],
-
+            'department'        => ['sometimes', 'nullable', 'string', 'max:100'],
+            'city'              => ['sometimes', 'nullable', 'string', 'max:100'],
+            'district'          => ['sometimes', 'nullable', 'string', 'max:100'],
+            'address'           => ['sometimes', 'nullable', 'string', 'max:255'],
             'phone'             => [
+                'sometimes',
                 'nullable',
                 'string',
                 'max:20',
                 'regex:/^[0-9\+\-\s\(\)]{7,20}$/'
             ],
-
-            'email'             => ['nullable', 'email', 'max:255'],
-            'website'           => ['nullable', 'url', 'max:255'],
-
-            'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
-            
-            'logo_public_id'    => ['nullable', 'string', 'max:255'],
-
-            'rector_name'       => ['nullable', 'string', 'max:255'],
-
-            'report_header'     => ['nullable', 'string'],
-            'report_footer'     => ['nullable', 'string'],
-
+            'email'             => ['sometimes', 'nullable', 'email', 'max:255'],
+            'website'           => ['sometimes', 'nullable', 'url', 'max:255'],
+            'logo'              => ['sometimes', 'nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+            'logo_public_id'    => ['sometimes', 'nullable', 'string', 'max:255'],
+            'rector_name'       => ['sometimes', 'nullable', 'string', 'max:255'],
+            'report_header'     => ['sometimes', 'nullable', 'string'],
+            'report_footer'     => ['sometimes', 'nullable', 'string'],
             'primary_color'     => [
+                'sometimes',
                 'nullable',
                 'regex:/^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/'
             ],
-
             'secondary_color'   => [
+                'sometimes',
                 'nullable',
                 'regex:/^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/'
             ],
-
-            'is_active'         => ['boolean'],
+            'is_active'         => ['sometimes', 'boolean'],
         ];
     }
 
     public function messages(): array
     {
         return [
-            'name.required'            => 'El nombre de la institución es obligatorio.',
-
             'dane_code.unique'         => 'Ya existe una institución con ese código DANE.',
             'nit.unique'               => 'Ya existe una institución con ese NIT.',
-
             'phone.regex'              => 'El teléfono no tiene un formato válido.',
-
             'email.email'              => 'El correo electrónico no es válido.',
-
             'website.url'              => 'El sitio web debe ser una URL válida.',
-            'logo_url.url'             => 'La URL del logo no es válida.',
-
             'primary_color.regex'      => 'El color principal debe tener un formato HEX válido.',
             'secondary_color.regex'    => 'El color secundario debe tener un formato HEX válido.',
         ];

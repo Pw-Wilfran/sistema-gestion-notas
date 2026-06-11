@@ -24,7 +24,7 @@ class ReportCardService
     ) {
     }
 
-    public function generate(int $enrollmentId, ?int $periodId, string $reportType, User $generatedBy): ReportCard
+    public function generate(int $enrollmentId, ?int $periodId, string $reportType, ?User $generatedBy): ReportCard
     {
         return DB::transaction(function () use ($enrollmentId, $periodId, $reportType, $generatedBy) {
             // 1. Buscar matrícula
@@ -95,6 +95,7 @@ class ReportCardService
             $pdfPath = $this->pdfReportService->generatePdf($reportCardData);
 
             // 11. Crear ReportCard
+            $userId = $generatedBy ? $generatedBy->id : User::first()?->id;
             return ReportCard::updateOrCreate(
                 [
                     'enrollment_id' => $enrollmentId,
@@ -102,7 +103,7 @@ class ReportCardService
                     'report_type' => $reportType,
                 ],
                 [
-                    'generated_by' => $generatedBy->id,
+                    'generated_by' => $userId,
                     'report_path' => $pdfPath,
                 ]
             );
@@ -154,7 +155,7 @@ class ReportCardService
         return FinalResult::whereIn('enrollment_id', $enrollmentIds)->avg('final_average');
     }
 
-    public function regenerate(ReportCard $reportCard, User $generatedBy): ReportCard
+    public function regenerate(ReportCard $reportCard, ?User $generatedBy): ReportCard
     {
         // Eliminar archivo anterior si existe
         if ($reportCard->report_path && Storage::exists($reportCard->report_path)) {

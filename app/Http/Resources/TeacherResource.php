@@ -19,7 +19,7 @@ class TeacherResource extends JsonResource
             'document'   => $this->document,
             'phone'      => $this->phone,
             'is_active'  => $this->is_active,
-            'created_at' => $this->created_at,
+            
             'user'       => new UserResource($this->whenLoaded('user')),
 
             'full_name' => $this->user?->first_name . ' ' . $this->user?->last_name,

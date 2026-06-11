@@ -26,12 +26,12 @@ class UpdateAcademicEventRequest extends FormRequest
         return [
             'academic_year_id' => ['sometimes', 'integer', 'exists:academic_years,id'],
             'title'            => ['sometimes', 'string', 'max:200'],
-            'description'      => ['nullable', 'string'],
+            'description'      => ['sometimes', 'nullable', 'string'],
             'start_date'       => ['sometimes', 'date'],
             'end_date'         => ['sometimes', 'date', 'after_or_equal:start_date'],
             'type'             => ['sometimes', Rule::in(['HOLIDAY','EXAM','MEETING','REPORT_DELIVERY','RECOVERY','GENERAL'])],
             'created_by'       => ['sometimes', 'integer', 'exists:users,id'],
-            'is_active'        => ['boolean'],
+            'is_active'        => ['sometimes', 'boolean'],
         ];
     }
 }

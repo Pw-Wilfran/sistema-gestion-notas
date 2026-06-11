@@ -4,7 +4,9 @@ namespace App\Services;
 
 use App\Models\Attendance;
 use App\Models\Period;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class AttendanceService
@@ -15,10 +17,28 @@ class AttendanceService
     public function storeBulk(array $data): void
     {
         $this->ensurePeriodIsOpen($data['period_id']);
+        $this->ensureDateIsInPeriod($data['date'], $data['period_id']);
+        $this->ensureAssignmentIsActive($data['assignment_id']);
+        $recordedBy = Auth::id();
 
-        DB::transaction(function () use ($data) {
+        DB::transaction(function () use ($data, $recordedBy) {
             foreach ($data['attendances'] as $att) {
                 $this->ensureStudentBelongsToAssignment($att['enrollment_id'], $data['assignment_id']);
+                $this->ensureEnrollmentIsActive($att['enrollment_id']);
+                
+                $updateData = [
+                    'period_id'   => $data['period_id'],
+                    'status'      => $att['status'],
+                    'observation' => $att['observation'] ?? null,
+                ];
+                
+                // Solo agregar los campos de auditoría si existen en la BD
+                if (Schema::hasColumn('attendances', 'recorded_by')) {
+                    $updateData['recorded_by'] = $recordedBy;
+                }
+                if (Schema::hasColumn('attendances', 'updated_by')) {
+                    $updateData['updated_by'] = $recordedBy;
+                }
                 
                 Attendance::updateOrCreate(
                     [
@@ -26,11 +46,7 @@ class AttendanceService
                         'assignment_id' => $data['assignment_id'],
                         'date'          => $data['date'],
                     ],
-                    [
-                        'period_id'   => $data['period_id'],
-                        'status'      => $att['status'],
-                        'observation' => $att['observation'] ?? null,
-                    ]
+                    $updateData
                 );
             }
         });
@@ -42,8 +58,18 @@ class AttendanceService
     public function create(array $data): Attendance
     {
         $this->ensurePeriodIsOpen($data['period_id']);
+        $this->ensureDateIsInPeriod($data['date'], $data['period_id']);
+        $this->ensureAssignmentIsActive($data['assignment_id']);
+        $this->ensureEnrollmentIsActive($data['enrollment_id']);
         $this->ensureStudentBelongsToAssignment($data['enrollment_id'], $data['assignment_id']);
         $this->ensureNoDuplicate($data['enrollment_id'], $data['assignment_id'], $data['date']);
+        
+        if (Schema::hasColumn('attendances', 'recorded_by')) {
+            $data['recorded_by'] = Auth::id();
+        }
+        if (Schema::hasColumn('attendances', 'updated_by')) {
+            $data['updated_by'] = Auth::id();
+        }
 
         return Attendance::create($data);
     }
@@ -55,8 +81,18 @@ class AttendanceService
     {
         if (isset($data['period_id'])) {
             $this->ensurePeriodIsOpen($data['period_id']);
+            if (isset($data['date'])) {
+                $this->ensureDateIsInPeriod($data['date'], $data['period_id']);
+            }
         } else {
             $this->ensurePeriodIsOpen($attendance->period_id);
+            if (isset($data['date'])) {
+                $this->ensureDateIsInPeriod($data['date'], $attendance->period_id);
+            }
+        }
+        
+        if (Schema::hasColumn('attendances', 'updated_by')) {
+            $data['updated_by'] = Auth::id();
         }
 
         $attendance->update($data);
@@ -82,6 +118,35 @@ class AttendanceService
             ->when($periodId, fn($q) => $q->where('period_id', $periodId))
             ->orderBy('date', 'desc')
             ->get();
+    }
+
+    /**
+     * Obtiene estadísticas de asistencia por estudiante.
+     */
+    public function getStudentStats(int $enrollmentId, ?int $periodId = null): array
+    {
+        $query = Attendance::where('enrollment_id', $enrollmentId);
+        if ($periodId) {
+            $query->where('period_id', $periodId);
+        }
+        
+        $stats = $query->selectRaw('status, COUNT(*) as count')
+            ->groupBy('status')
+            ->pluck('count', 'status')
+            ->toArray();
+            
+        $total = $query->count();
+        $presentes = $stats['PRESENT'] ?? 0;
+        $porcentaje = $total > 0 ? ($presentes / $total) * 100 : 0;
+
+        return [
+            'total' => $total,
+            'present' => $presentes,
+            'absent' => $stats['ABSENT'] ?? 0,
+            'late' => $stats['LATE'] ?? 0,
+            'justified' => $stats['JUSTIFIED'] ?? 0,
+            'percentage' => round($porcentaje, 2),
+        ];
     }
 
     /**
@@ -126,6 +191,45 @@ class AttendanceService
         if ($period->status === 'CLOSED') {
             throw ValidationException::withMessages([
                 'period_id' => 'No se pueden realizar cambios en la asistencia porque el periodo académico está cerrado.'
+            ]);
+        }
+    }
+
+    /**
+     * Regla: La fecha debe estar dentro del periodo.
+     */
+    private function ensureDateIsInPeriod(string $date, int $periodId): void
+    {
+        $period = Period::findOrFail($periodId);
+        if ($date < $period->start_date || $date > $period->end_date) {
+            throw ValidationException::withMessages([
+                'date' => "La fecha debe estar entre {$period->start_date} y {$period->end_date}."
+            ]);
+        }
+    }
+
+    /**
+     * Regla: La matrícula debe estar activa.
+     */
+    private function ensureEnrollmentIsActive(int $enrollmentId): void
+    {
+        $enrollment = \App\Models\Enrollment::findOrFail($enrollmentId);
+        if (!$enrollment->is_active) {
+            throw ValidationException::withMessages([
+                'enrollment_id' => 'No se puede registrar asistencia: la matrícula del estudiante está inactiva.'
+            ]);
+        }
+    }
+
+    /**
+     * Regla: La asignación debe estar activa.
+     */
+    private function ensureAssignmentIsActive(int $assignmentId): void
+    {
+        $assignment = \App\Models\AcademicAssignment::findOrFail($assignmentId);
+        if (!$assignment->is_active) {
+            throw ValidationException::withMessages([
+                'assignment_id' => 'No se puede registrar asistencia: la asignación está inactiva.'
             ]);
         }
     }

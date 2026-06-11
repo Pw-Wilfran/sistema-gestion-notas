@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class FinalSubjectResult extends Model
 {
     //protected $primaryKey = 'final_subject_result_id';
-    public $timestamps = false;
+    public $timestamps = false; // Migration already uses useCurrent(), so we don't need auto-updated timestamps
 
     protected $fillable = [
         'enrollment_id',

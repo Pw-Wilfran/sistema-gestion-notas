@@ -23,19 +23,26 @@ class UpdateRoleRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [
-            'name'        => ['required', 'string', 'max:100',
-                                Rule::unique('roles', 'name')->ignore($this->route('role'), 'id_role')],
-            'description' => ['nullable', 'string', 'max:255'],
-            'is_active'   => ['boolean'],
-        ];
-    }
+        $role = $this->route('role');
+        $roleId = $role?->id ?? $role;
 
-    public function messages(): array
-    {
         return [
-            'name.required' => 'El nombre del rol es obligatorio.',
-            'name.unique'   => 'Ya existe un rol con ese nombre.',
+            'name' => [
+                'sometimes',
+                'string',
+                'max:100',
+                Rule::unique('roles', 'name')->ignore($roleId)
+            ],
+            'description' => [
+                'sometimes',
+                'nullable',
+                'string',
+                'max:255'
+            ],
+            'is_active' => [
+                'sometimes',
+                'boolean'
+            ],
         ];
     }
 }

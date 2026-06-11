@@ -11,6 +11,7 @@ use App\Models\Grade;
 use App\Services\GradeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Validation\ValidationException;
 
 class GradeController extends Controller
 {
@@ -38,11 +39,11 @@ class GradeController extends Controller
     public function store(BulkGradeRequest $request, Activity $activity): JsonResponse
     {
         try {
-            // Verificar si el periodo de la actividad está cerrado
+            // Regla 10: Bloquear si el periodo está cerrado
             if ($activity->period->status === 'CLOSED') {
-                return response()->json([
-                    'message' => 'No se pueden registrar notas porque el periodo académico está cerrado.'
-                ], 422);
+                throw ValidationException::withMessages([
+                    'activity_id' => 'No se pueden registrar notas porque el periodo académico está cerrado.'
+                ]);
             }
 
             $data = $request->validated();
@@ -67,6 +68,14 @@ class GradeController extends Controller
      */
     public function update(StoreGradeRequest $request, Grade $grade): GradeResource
     {
+        // Regla 10: Bloquear si el periodo está cerrado
+        $grade->load('activity.period');
+        if ($grade->activity->period->status === 'CLOSED') {
+            throw ValidationException::withMessages([
+                'grade_id' => 'No se puede actualizar esta nota porque el periodo está cerrado.'
+            ]);
+        }
+
         $grade->update($request->validated());
 
         return new GradeResource($grade->load(['enrollment.student.user', 'activity']));
@@ -77,6 +86,14 @@ class GradeController extends Controller
      */
     public function destroy(Grade $grade): JsonResponse
     {
+        // Regla 10: Bloquear si el periodo está cerrado
+        $grade->load('activity.period');
+        if ($grade->activity->period->status === 'CLOSED') {
+            throw ValidationException::withMessages([
+                'grade_id' => 'No se puede eliminar esta nota porque el periodo está cerrado.'
+            ]);
+        }
+
         $grade->delete();
         return response()->json(['message' => 'Nota eliminada correctamente.']);
     }

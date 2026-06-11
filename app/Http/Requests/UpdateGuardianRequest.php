@@ -25,37 +25,36 @@ class UpdateGuardianRequest extends FormRequest
     public function rules(): array
     {
         $guardian = $this->route('guardian');
-        $guardianId = $guardian instanceof Guardian ? $guardian->id : $guardian;
-        $userId = $guardian instanceof Guardian ? $guardian->user_id : Guardian::find($guardianId)->user_id;
+        $guardianId = $guardian?->id ?? $guardian;
+        $userId = $guardian?->user_id ?? Guardian::find($guardianId)?->user_id;
 
         return [
-
             // USER
-            'first_name' => ['required', 'string', 'max:100'],
-            'last_name' => ['required', 'string', 'max:100'],
+            'first_name' => ['sometimes', 'string', 'max:100'],
+            'last_name' => ['sometimes', 'string', 'max:100'],
             'email' => [
-                'required',
+                'sometimes',
                 'email',
-                'unique:users,email,' . $guardian->user_id
+                Rule::unique('users', 'email')->ignore($userId)
             ],
             'username' => [
-                'required',
+                'sometimes',
                 'string',
                 'max:50',
-                'unique:users,username,' . $guardian->user_id
+                Rule::unique('users', 'username')->ignore($userId)
             ],
-            'password' => ['nullable', 'string', 'min:8'],
+            'password' => ['sometimes', 'nullable', 'string', 'min:8', 'confirmed'],
 
             // GUARDIAN
             'document' => [
-                'required',
+                'sometimes',
                 'string',
                 'max:20',
-                'unique:guardians,document,' . $guardian->id
+                Rule::unique('guardians', 'document')->ignore($guardianId)
             ],
-            'relationship' => ['required', 'string', 'max:50'],
-            'phone' => ['nullable', 'string', 'max:20'],
-            'address' => ['nullable', 'string', 'max:255'],
+            'relationship' => ['sometimes', 'string', 'max:50'],
+            'phone' => ['sometimes', 'nullable', 'string', 'max:20'],
+            'address' => ['sometimes', 'nullable', 'string', 'max:255'],
             'is_active' => ['sometimes', 'boolean'],
         ];
     }
@@ -63,16 +62,11 @@ class UpdateGuardianRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'first_name.required' => 'El nombre es obligatorio.',
-            'last_name.required'  => 'El apellido es obligatorio.',
-            'email.required'      => 'El correo es obligatorio.',
             'email.unique'        => 'Ya existe un usuario con ese correo.',
-            'username.required'   => 'El nombre de usuario es obligatorio.',
             'username.unique'     => 'Ese nombre de usuario ya está en uso.',
-            'document.required'   => 'El documento es obligatorio.',
             'document.unique'     => 'Ya existe un tutor con ese documento.',
-            'relationship.required' => 'La relación es obligatoria.',
-            'phone.regex'         => 'El teléfono no tiene un formato válido.',
+            'password.min'        => 'La contraseña debe tener al menos 8 caracteres.',
+            'password.confirmed'  => 'Las contraseñas no coinciden.',
         ];
     }
 

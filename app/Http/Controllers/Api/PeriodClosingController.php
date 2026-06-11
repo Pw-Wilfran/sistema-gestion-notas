@@ -36,7 +36,7 @@ class PeriodClosingController extends Controller
             $data = $request->validated();
             $userId = Auth::id() ?? 1;
 
-            $periodClosing = $this->periodClosingService->close(
+            $result = $this->periodClosingService->close(
                 $data['period_id'],
                 $userId,
                 $data['observations'] ?? null
@@ -44,7 +44,13 @@ class PeriodClosingController extends Controller
 
             return response()->json([
                 'message' => 'Periodo cerrado exitosamente.',
-                'data' => new PeriodClosingResource($periodClosing->load(['period', 'closedBy'])),
+                'data' => [
+                    'period_closing' => new PeriodClosingResource($result['period_closing']->load(['period', 'closedBy'])),
+                    'total_students' => $result['total_students'],
+                    'period_results_generated' => $result['period_results_generated'],
+                    'failed_students' => $result['failed_students'],
+                    'failed_students_list' => $result['failed_students_list'],
+                ],
             ]);
         } catch (\Exception $e) {
             return response()->json([

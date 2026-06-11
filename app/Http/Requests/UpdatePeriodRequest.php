@@ -31,7 +31,7 @@ class UpdatePeriodRequest extends FormRequest
             'start_date'       => ['sometimes', 'date'],
             'end_date'         => ['sometimes', 'date', 'after:start_date'],
             'status'           => ['sometimes', Rule::in(['ACTIVE', 'INACTIVE', 'CLOSED'])],
-            'is_active'        => ['boolean'],
+            'is_active'        => ['sometimes', 'boolean'],
         ];
     }
 }

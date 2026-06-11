@@ -14,11 +14,11 @@ class UpdateRecoveryRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'recovery_score'  => ['required', 'numeric', 'min:0'],
-            'recovery_date'   => ['nullable', 'date'],
-            'activities_done' => ['nullable', 'string'],
-            'achievements'    => ['nullable', 'string'],
-            'observations'    => ['nullable', 'string'],
+            'recovery_score'  => ['sometimes', 'required', 'numeric', 'min:0'],
+            'recovery_date'   => ['sometimes', 'nullable', 'date'],
+            'activities_done' => ['sometimes', 'nullable', 'string'],
+            'achievements'    => ['sometimes', 'nullable', 'string'],
+            'observations'    => ['sometimes', 'nullable', 'string'],
         ];
     }
 }

@@ -29,8 +29,8 @@ class UpdateEnrollmentRequest extends FormRequest
             'academic_year_id' => ['sometimes', 'integer', 'exists:academic_years,id'],
             'status'           => ['sometimes', Rule::in(['ACTIVE', 'INACTIVE', 'CLOSED'])],
             'enrollment_date'  => ['sometimes', 'date'],
-            'list_number'      => ['nullable', 'integer', 'min:1'],
-            'is_active'        => ['boolean'],
+            'list_number'      => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'is_active'        => ['sometimes', 'boolean'],
         ];
     }
 }

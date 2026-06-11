@@ -75,7 +75,7 @@ class GradingScaleController extends Controller
     public function update(UpdateGradingScaleRequest $request, GradingScale $gradingScale): JsonResponse
     {
         $overlap = GradingScale::where('grading_system_id', $request->grading_system_id)
-            ->where('id_grading_scale', '!=', $gradingScale->id_grading_scale)
+            ->where('id', '!=', $gradingScale->id)
             ->where(fn ($q) =>
                 $q->whereBetween('min_score', [$request->min_score, $request->max_score])
                     ->orWhereBetween('max_score', [$request->min_score, $request->max_score])

@@ -10,6 +10,7 @@ use App\Models\Activity;
 use App\Services\ActivityService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class ActivityController extends Controller
 {
@@ -60,7 +61,17 @@ class ActivityController extends Controller
      */
     public function store(StoreActivityRequest $request, AcademicAssignment $assignment): JsonResponse
     {
-        $activity = $this->service->create($assignment, $request->validated());
+        $data = $request->validated();
+
+        // Regla 9: Bloquear si el periodo está cerrado
+        $period = \App\Models\Period::findOrFail($data['period_id']);
+        if ($period->status === 'CLOSED') {
+            throw ValidationException::withMessages([
+                'period_id' => 'No se puede crear una actividad porque el periodo está cerrado.'
+            ]);
+        }
+
+        $activity = $this->service->create($assignment, $data);
 
         return response()->json($activity->load('period:id,name,number'), 201);
     }
@@ -88,6 +99,13 @@ class ActivityController extends Controller
     ): JsonResponse {
         $this->ensureActivityBelongsToAssignment($activity, $assignment);
 
+        // Regla 9: Bloquear si el periodo está cerrado
+        if ($activity->period->status === 'CLOSED') {
+            throw ValidationException::withMessages([
+                'activity_id' => 'No se puede actualizar esta actividad porque el periodo está cerrado.'
+            ]);
+        }
+
         $updated = $this->service->update($activity, $request->validated());
 
         return response()->json($updated->load('period:id,name,number'));
@@ -99,6 +117,13 @@ class ActivityController extends Controller
     public function destroy(AcademicAssignment $assignment, Activity $activity): JsonResponse
     {
         $this->ensureActivityBelongsToAssignment($activity, $assignment);
+
+        // Regla 9: Bloquear si el periodo está cerrado
+        if ($activity->period->status === 'CLOSED') {
+            throw ValidationException::withMessages([
+                'activity_id' => 'No se puede eliminar esta actividad porque el periodo está cerrado.'
+            ]);
+        }
 
         $this->service->deactivate($activity);
 

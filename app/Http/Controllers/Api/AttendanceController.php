@@ -58,6 +58,17 @@ class AttendanceController extends Controller
     }
 
     /**
+     * GET /api/enrollments/{enrollment}/attendance-stats
+     */
+    public function studentStats(int $enrollmentId, \Illuminate\Http\Request $request): JsonResponse
+    {
+        $periodId = $request->query('period_id');
+        $stats = $this->attendanceService->getStudentStats($enrollmentId, $periodId);
+        
+        return response()->json($stats);
+    }
+
+    /**
      * PUT /api/attendances/{attendance}
      */
     public function update(UpdateAttendanceRequest $request, Attendance $attendance): JsonResponse

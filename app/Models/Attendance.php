@@ -16,6 +16,8 @@ class Attendance extends Model
         'date',
         'status',
         'observation',
+        'recorded_by',
+        'updated_by',
     ];
 
     protected $casts = [
@@ -47,5 +49,21 @@ class Attendance extends Model
     public function period()
     {
         return $this->belongsTo(Period::class, 'period_id');
+    }
+
+    /**
+     * Relación N:1 — Usuario que registró la asistencia.
+     */
+    public function recordedBy()
+    {
+        return $this->belongsTo(User::class, 'recorded_by');
+    }
+
+    /**
+     * Relación N:1 — Usuario que actualizó la asistencia.
+     */
+    public function updatedBy()
+    {
+        return $this->belongsTo(User::class, 'updated_by');
     }
 }

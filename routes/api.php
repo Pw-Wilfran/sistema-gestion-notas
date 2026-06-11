@@ -37,13 +37,12 @@ use App\Http\Controllers\Api\ReportCardController;
 
 
 
+Route::get('/user', function (Request $request) {
+    return $request->user();
+})->middleware('auth:sanctum');
 
-//Route::get('/user', function (Request $request) {
-  //  return $request->user();
-//})->middleware('auth:sanctum');
 
-
-//Route::prefix('master')->middleware(['api', 'auth:sanctum'])->group(function () {
+Route::middleware(['api', 'auth:sanctum'])->group(function () {
 
     //users
     Route::apiResource('users', UserController::class);
@@ -63,7 +62,6 @@ use App\Http\Controllers\Api\ReportCardController;
     
     //guardian
     Route::apiResource('guardians', GuardianController::class);
-
 
 
     Route::prefix('people')->group(function () {
@@ -136,6 +134,7 @@ use App\Http\Controllers\Api\ReportCardController;
         Route::apiResource('periods', PeriodController::class);
         Route::patch('periods/{period}/toggle', [PeriodController::class, 'toggle'])
             ->name('periods.toggle');
+        Route::post('periods/close', [PeriodClosingController::class, 'close']);
     
     //enrollments
     Route::apiResource('enrollments', EnrollmentController::class);
@@ -158,12 +157,17 @@ use App\Http\Controllers\Api\ReportCardController;
         ->name('course-subjects.toggle');
 
     //enrollment subjects
-    Route::apiResource('enrollment-subjects', EnrollmentSubjectController::class);
+    // Ruta para listar materias de una matrícula (usa el método index que ya existe)
+    Route::get('enrollments/{enrollment}/subjects', [EnrollmentSubjectController::class, 'index'])
+        ->name('enrollments.subjects.index');
+    // Ruta para mostrar un enrollment subject individual
+    Route::get('enrollment-subjects/{enrollmentSubject}', [EnrollmentSubjectController::class, 'show'])
+        ->name('enrollment-subjects.show');
+    // Rutas de activate/deactivate
     Route::patch(
         'enrollment-subjects/{enrollmentSubject}/activate',
         [EnrollmentSubjectController::class, 'activate']
     );
-
     Route::patch(
         'enrollment-subjects/{enrollmentSubject}/deactivate',
         [EnrollmentSubjectController::class, 'deactivate']
@@ -190,11 +194,16 @@ use App\Http\Controllers\Api\ReportCardController;
 
     // attendance
     Route::get('assignments/{assignment}/attendances', [AttendanceController::class, 'index']);
+    Route::get('enrollments/{enrollment}/attendance-stats', [AttendanceController::class, 'studentStats']);
     Route::post('attendances/bulk', [AttendanceController::class, 'store']);
-    Route::apiResource('attendances', AttendanceController::class)->only(['update', 'destroy']);
+    Route::apiResource('attendances', AttendanceController::class)->only(['show', 'update', 'destroy']);
 
-    // results
-    Route::post('assignments/{assignment}/calculate-results', [ResultController::class, 'calculate']);
+    // period results - NO CRUD MANUAL, solo lectura y cálculo
+    Route::get('period-results', [PeriodResultController::class, 'index']);
+    Route::get('period-results/{period_result}', [PeriodResultController::class, 'show']);
+    Route::post('periods/{period}/calculate-results', [PeriodResultController::class, 'calculate']);
+    Route::post('assignments/{assignment}/calculate-results', [PeriodResultController::class, 'calculateAssignment']);
+    Route::post('sections/{section}/calculate-results', [PeriodResultController::class, 'calculateSection']);
 
     // period closing
     Route::get('period-closings/{periodClosing}', [PeriodClosingController::class, 'show']);
@@ -204,23 +213,29 @@ use App\Http\Controllers\Api\ReportCardController;
     // report observations
     Route::apiResource('report-observations', ReportObservationController::class);
 
-    // period results
-    Route::get('period-results', [PeriodResultController::class, 'index']);
-    Route::get('period-results/{period_result}', [PeriodResultController::class, 'show']);
-    Route::post('period-results/calculate', [PeriodResultController::class, 'calculate']);
-
     // recoveries
-    Route::apiResource('recoveries', RecoveryController::class)->except(['destroy']);
+    Route::get('recoveries', [RecoveryController::class, 'index']);
+    Route::get('recoveries/{recovery}', [RecoveryController::class, 'show']);
+    Route::post('recoveries/check-eligibility', [RecoveryController::class, 'checkEligibility']);
+    Route::post('recoveries', [RecoveryController::class, 'store']);
+    Route::put('recoveries/{recovery}', [RecoveryController::class, 'update']);
+    Route::patch('recoveries/{recovery}', [RecoveryController::class, 'update']);
+    Route::patch('recoveries/{recovery}/cancel', [RecoveryController::class, 'cancel']);
+    Route::delete('recoveries/{recovery}', [RecoveryController::class, 'destroy']); // Bloqueado, pero está definido
 
     // final subject results
     Route::get('final-subject-results', [FinalSubjectResultController::class, 'index']);
     Route::get('final-subject-results/{final_subject_result}', [FinalSubjectResultController::class, 'show']);
     Route::post('final-subject-results/calculate', [FinalSubjectResultController::class, 'calculate']);
+    Route::post('sections/{section}/calculate-final-subject-results', [FinalSubjectResultController::class, 'calculate']);
+    Route::post('academic-years/{academic_year}/calculate-final-subject-results', [FinalSubjectResultController::class, 'calculate']);
 
     // final results
     Route::get('final-results', [FinalResultController::class, 'index']);
     Route::get('final-results/{final_result}', [FinalResultController::class, 'show']);
     Route::post('final-results/calculate', [FinalResultController::class, 'calculate']);
+    Route::post('sections/{section}/calculate-final-results', [FinalResultController::class, 'calculate']);
+    Route::post('academic-years/{academic_year}/calculate-final-results', [FinalResultController::class, 'calculate']);
     
     // report cards
     Route::get('report-cards', [ReportCardController::class, 'index']);
@@ -229,3 +244,4 @@ use App\Http\Controllers\Api\ReportCardController;
     Route::get('report-cards/{reportCard}/download', [ReportCardController::class, 'download']);
     Route::post('report-cards/{reportCard}/regenerate', [ReportCardController::class, 'regenerate']);
 
+});

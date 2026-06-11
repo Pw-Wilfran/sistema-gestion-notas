@@ -28,8 +28,8 @@ class UpdateCourseSubjectRequest extends FormRequest
             'weekly_hours'  => ['sometimes', 'integer', 'min:1'],
             'annual_hours'  => ['sometimes', 'integer', 'min:1'],
             'passing_score' => ['sometimes', 'numeric', 'min:0', 'max:10'],
-            'is_required'   => ['boolean'],
-            'is_active'     => ['boolean'],
+            'is_required'   => ['sometimes', 'boolean'],
+            'is_active'     => ['sometimes', 'boolean'],
         ];
     }
 }
