@@ -5,12 +5,16 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\User;
+use App\Models\Teacher;
+use App\Models\Student;
+use App\Models\Guardian;
 use App\Http\Resources\UserResource;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
 
 class UserController extends Controller
 {
@@ -45,19 +49,62 @@ class UserController extends Controller
      */
     public function store(StoreUserRequest $request): JsonResponse
     {
-        $data = $request->validated();
-        
-        // Asignamos el password directamente. 
-        // El modelo User tiene un cast 'hashed' para 'password_hash' en Laravel 11.
-        $data['password_hash'] = $data['password'];
-        
-        $user = User::create($data);
+        return DB::transaction(function () use ($request) {
+            $data = $request->validated();
+            
+            // Hash the password explicitly to be safe
+            $data['password_hash'] = Hash::make($data['password']);
+            
+            // Remove password from data since it's not fillable
+            unset($data['password']);
+            if (isset($data['password_confirmation'])) {
+                unset($data['password_confirmation']);
+            }
+            
+            $user = User::create($data);
 
-        if ($request->has('role_ids')) {
-            $user->roles()->sync($request->role_ids);
-        }
+            if ($request->has('role_ids')) {
+                $user->roles()->sync($request->role_ids);
+            }
+            
+            // Crear Teacher/Student/Guardian según los roles
+            $roleNames = $user->roles()->pluck('name')->toArray();
+            if (in_array('TEACHER', $roleNames) && !$user->teacher()->exists()) {
+                Teacher::create([
+                    'user_id' => $user->id,
+                    'first_name' => $user->first_name,
+                    'last_name' => $user->last_name,
+                    'document_type' => 'CC',
+                    'document_number' => 'T-' . $user->id,
+                    'is_active' => true,
+                ]);
+            }
+            if (in_array('STUDENT', $roleNames) && !$user->student()->exists()) {
+                Student::create([
+                    'user_id' => $user->id,
+                    'first_name' => $user->first_name,
+                    'last_name' => $user->last_name,
+                    'document_type' => 'CC',
+                    'document_number' => 'S-' . $user->id,
+                    'is_active' => true,
+                ]);
+            }
+            if (in_array('GUARDIAN', $roleNames) && !$user->guardian()->exists()) {
+                Guardian::create([
+                    'user_id' => $user->id,
+                    'first_name' => $user->first_name,
+                    'last_name' => $user->last_name,
+                    'document_type' => 'CC',
+                    'document_number' => 'G-' . $user->id,
+                    'is_active' => true,
+                ]);
+            }
+            
+            // Registrar CREATE_USER en Auditoría
+            $this->logAudit('CREATE_USER', $user, null, $user->toArray());
 
-        return response()->json(new UserResource($user->load('roles')), 201);
+            return response()->json(new UserResource($user->load(['roles', 'teacher', 'student', 'guardian'])), 201);
+        });
     }
 
     /**
@@ -75,20 +122,26 @@ class UserController extends Controller
      */
     public function update(UpdateUserRequest $request, User $user): UserResource
     {
-        $data = $request->validated();
+        return DB::transaction(function () use ($request, $user) {
+            $oldData = $user->toArray();
+            $data = $request->validated();
 
-        if (!empty($data['password'])) {
-            $data['password_hash'] = Hash::make($data['password']);
-        }
-        unset($data['password'], $data['password_confirmation']);
+            if (!empty($data['password'])) {
+                $data['password_hash'] = Hash::make($data['password']);
+            }
+            unset($data['password'], $data['password_confirmation']);
 
-        $user->update($data);
+            $user->update($data);
 
-        if ($request->has('role_ids')) {
-            $user->roles()->sync($request->role_ids);
-        }
+            if ($request->has('role_ids')) {
+                $user->roles()->sync($request->role_ids);
+            }
+            
+            // Registrar UPDATE_USER en Auditoría
+            $this->logAudit('UPDATE_USER', $user, $oldData, $user->fresh()->toArray());
 
-        return new UserResource($user->fresh()->load('roles'));
+            return new UserResource($user->fresh()->load(['roles', 'teacher', 'student', 'guardian']));
+        });
     }
 
     /**
@@ -96,6 +149,8 @@ class UserController extends Controller
      */
     public function destroy(User $user): JsonResponse
     {
+        $oldData = $user->toArray();
+        
         if ($user->teacher()->exists() || $user->student()->exists() || $user->guardian()->exists()) {
             return response()->json([
                 'message' => 'No se puede eliminar un usuario vinculado a un docente, estudiante o acudiente.',
@@ -103,6 +158,9 @@ class UserController extends Controller
         }
 
         $user->delete();
+        
+        // Registrar DELETE_USER en Auditoría
+        $this->logAudit('DELETE_USER', $user, $oldData, null);
 
         return response()->json(['message' => 'Usuario eliminado correctamente.']);
     }
@@ -112,7 +170,10 @@ class UserController extends Controller
      */
     public function toggle(User $user): UserResource
     {
+        $oldData = $user->toArray();
         $user->update(['is_active' => ! $user->is_active]);
+        
+        $this->logAudit('UPDATE_USER', $user, $oldData, $user->toArray());
 
         return new UserResource($user->fresh()->load('roles'));
     }
@@ -121,11 +182,10 @@ class UserController extends Controller
      * PUT /api/users/{user}/roles
      * Sincroniza roles del usuario (reemplaza los actuales).
      */
-    public function syncRoles(
-    Request $request,
-    User $user
-    ): UserResource {
-
+    public function syncRoles(Request $request, User $user): UserResource
+    {
+        $oldData = $user->toArray();
+        
         $request->validate([
             'role_ids'   => ['required', 'array', 'min:1'],
             'role_ids.*' => ['integer', 'exists:roles,id'],
@@ -134,9 +194,24 @@ class UserController extends Controller
         $user->roles()->sync(
             $request->role_ids
         );
+        
+        $this->logAudit('UPDATE_USER', $user, $oldData, $user->toArray());
 
         return new UserResource(
             $user->fresh()->load('roles')
         );
+    }
+    
+    protected function logAudit($action, $user, $oldData, $newData)
+    {
+        DB::table('audits')->insert([
+            'user_id' => auth('sanctum')->check() ? auth('sanctum')->id() : null,
+            'affected_table' => 'users',
+            'action' => $action,
+            'old_data' => $oldData ? json_encode($oldData) : null,
+            'new_data' => $newData ? json_encode($newData) : null,
+            'created_at' => now(),
+            'ip_address' => request()->ip(),
+        ]);
     }
 }

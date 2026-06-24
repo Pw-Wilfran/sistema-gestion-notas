@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\User;
 use App\Models\Student;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use App\Models\Role;
 
 class StudentService
@@ -20,9 +21,9 @@ class StudentService
                 $user = User::create([
                     'first_name'    => $data['first_name'],
                     'last_name'     => $data['last_name'],
-                    'email'         => $data['email'],
+                    'email'         => $data['email'] ?? null,
                     'username'      => $data['username'],
-                    'password_hash' => $data['password'], // El cast 'hashed' en User.php se encarga del hash
+                    'password_hash' => $data['password'] ?? Str::random(20), // El cast 'hashed' en User.php se encarga del hash
                     'is_active'     => $data['is_active'] ?? true,
                 ]);
 
@@ -41,6 +42,7 @@ class StudentService
                     'document'   => $data['document'],
                     'birth_date' => $data['birth_date'] ?? null,
                     'phone'      => $data['phone'] ?? null,
+                    'address'    => $data['address'] ?? null,
                     'is_active'  => $data['is_active'] ?? true,
                 ]);
             });
@@ -59,10 +61,10 @@ class StudentService
             DB::transaction(function () use ($student, $data) {
                 // 1. Actualizar datos del usuario vinculado
                 $userData = [
-                    'first_name' => $data['first_name'],
-                    'last_name'  => $data['last_name'],
-                    'email'      => $data['email'],
-                    'username'   => $data['username'],
+                    'first_name' => $data['first_name'] ?? $student->user->first_name,
+                    'last_name'  => $data['last_name'] ?? $student->user->last_name,
+                    'email'      => $data['email'] ?? null,
+                    'username'   => $data['username'] ?? $student->user->username,
                 ];
 
                 if (! empty($data['password'])) {
@@ -76,6 +78,7 @@ class StudentService
                     'document'   => $data['document'],
                     'birth_date' => $data['birth_date'] ?? null,
                     'phone'      => $data['phone'] ?? null,
+                    'address'    => $data['address'] ?? null,
                     'is_active'  => $data['is_active'] ?? $student->is_active,
                 ]);
             });

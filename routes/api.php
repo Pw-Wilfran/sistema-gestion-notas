@@ -37,12 +37,17 @@ use App\Http\Controllers\Api\ReportCardController;
 
 
 
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware('auth:sanctum');
 
+
+// Auth routes
+Route::post('/login', [App\Http\Controllers\Api\AuthController::class, 'login']);
+Route::post('/forgot-password', [App\Http\Controllers\Api\AuthController::class, 'forgotPassword'])->name('password.email');
+Route::post('/reset-password', [App\Http\Controllers\Api\AuthController::class, 'resetPassword'])->name('password.update');
 
 Route::middleware(['api', 'auth:sanctum'])->group(function () {
+    Route::get('/me', [App\Http\Controllers\Api\AuthController::class, 'me']);
+    Route::post('/logout', [App\Http\Controllers\Api\AuthController::class, 'logout']);
+    Route::put('/change-password', [App\Http\Controllers\Api\AuthController::class, 'changePassword']);
 
     //users
     Route::apiResource('users', UserController::class);
@@ -243,5 +248,7 @@ Route::middleware(['api', 'auth:sanctum'])->group(function () {
     Route::post('report-cards/generate', [ReportCardController::class, 'generate']);
     Route::get('report-cards/{reportCard}/download', [ReportCardController::class, 'download']);
     Route::post('report-cards/{reportCard}/regenerate', [ReportCardController::class, 'regenerate']);
+    Route::post('sections/{sectionId}/report-cards/generate', [ReportCardController::class, 'generateForSection']);
+    Route::post('sections/{sectionId}/report-cards/generate-final', [ReportCardController::class, 'generateFinalForSection']);
 
 });

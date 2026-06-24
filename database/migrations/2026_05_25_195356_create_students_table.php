@@ -18,6 +18,7 @@ return new class extends Migration
             $table->string('document', 30)->unique();
             $table->date('birth_date')->nullable();
             $table->string('phone', 20)->nullable();
+            $table->string('address')->nullable();
             $table->boolean('is_active')->default(true);
             $table->timestamp('created_at')->useCurrent();
  

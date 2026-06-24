@@ -16,7 +16,8 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call([
-            QuickStartSeeder::class,
+            // QuickStartSeeder::class, // Base data
+            TestingAcademicFlowSeeder::class, // Complete testing data
         ]);
     }
 }

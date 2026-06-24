@@ -34,6 +34,7 @@ class UpdateGuardianRequest extends FormRequest
             'last_name' => ['sometimes', 'string', 'max:100'],
             'email' => [
                 'sometimes',
+                'required',
                 'email',
                 Rule::unique('users', 'email')->ignore($userId)
             ],

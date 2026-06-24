@@ -32,19 +32,19 @@ class QuickStartSeeder extends Seeder
     {
         // 1. Roles
         $adminRole = Role::firstOrCreate(
-            ['name' => 'Admin'],
+            ['name' => 'ADMIN'],
             ['description' => 'Administrador del sistema', 'is_active' => true]
         );
         $teacherRole = Role::firstOrCreate(
-            ['name' => 'Docente'],
+            ['name' => 'TEACHER'],
             ['description' => 'Personal docente', 'is_active' => true]
         );
         $studentRole = Role::firstOrCreate(
-            ['name' => 'Estudiante'],
+            ['name' => 'STUDENT'],
             ['description' => 'Estudiante matriculado', 'is_active' => true]
         );
         $guardianRole = Role::firstOrCreate(
-            ['name' => 'Acudiente'],
+            ['name' => 'GUARDIAN'],
             ['description' => 'Acudiente o familiar responsable', 'is_active' => true]
         );
 

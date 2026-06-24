@@ -23,8 +23,8 @@ class PdfReportService
         $html = view('reports.report-card', ['data' => $data])->render();
         $dompdf->loadHtml($html);
 
-        // Set paper size and orientation
-        $dompdf->setPaper('A4', 'portrait');
+        // Set paper size and orientation (landscape as requested)
+        $dompdf->setPaper('letter', 'portrait');
 
         // Render the HTML as PDF
         $dompdf->render();

@@ -19,6 +19,7 @@ class StudentResource extends JsonResource
             'document'   => $this->document,
             'birth_date' => $this->birth_date?->format('Y-m-d'),
             'phone'      => $this->phone,
+            'address'    => $this->address,
             'user'       => new UserResource($this->whenLoaded('user')),
             'guardians'  => GuardianResource::collection($this->whenLoaded('guardians')),
 

@@ -31,7 +31,7 @@ class UpdateTeacherRequest extends FormRequest
             // Datos del usuario base
             'first_name' => ['sometimes', 'string', 'max:100'],
             'last_name'  => ['sometimes', 'string', 'max:100'],
-            'email'      => ['sometimes', 'email', 'max:180',
+            'email'      => ['sometimes', 'required', 'email', 'max:180',
                                 Rule::unique('users', 'email')->ignore($userId)],
             'username'   => ['sometimes', 'string', 'max:80', 'alpha_dash',
                                 Rule::unique('users', 'username')->ignore($userId)],
@@ -49,6 +49,8 @@ class UpdateTeacherRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'email.required'      => 'El correo electrónico es obligatorio.',
+            'email.email'         => 'El correo electrónico no es válido.',
             'email.unique'        => 'Ya existe un usuario con ese correo.',
             'username.alpha_dash' => 'El usuario solo puede contener letras, números, guiones y guiones bajos.',
             'username.unique'     => 'Ese nombre de usuario ya está en uso.',

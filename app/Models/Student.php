@@ -14,6 +14,7 @@ class Student extends Model
         'document',
         'birth_date',
         'phone',
+        'address',
         'is_active',
     ];
 

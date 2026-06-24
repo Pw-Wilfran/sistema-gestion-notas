@@ -8,6 +8,7 @@ use App\Http\Resources\ReportCardResource;
 use App\Models\ReportCard;
 use App\Services\ReportCardService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Auth;
@@ -54,7 +55,7 @@ class ReportCardController extends Controller
         }
     }
 
-    public function download(ReportCard $reportCard): \Symfony\Component\HttpFoundation\BinaryFileResponse
+    public function download(ReportCard $reportCard): \Symfony\Component\HttpFoundation\Response
     {
         if (!$reportCard->report_path || !Storage::exists($reportCard->report_path)) {
             abort(404, 'Report card file not found.');
@@ -72,6 +73,57 @@ class ReportCardController extends Controller
             return response()->json([
                 'message' => 'Report card regenerated successfully.',
                 'data' => new ReportCardResource($reportCard->load(['enrollment', 'period', 'generatedBy']))
+            ]);
+        } catch (\Exception $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    public function generateForSection(Request $request, int $sectionId): JsonResponse
+    {
+        $request->validate([
+            'period_id' => 'required|exists:periods,id',
+        ]);
+
+        try {
+            $user = Auth::user();
+            $results = $this->reportCardService->generateForSection(
+                $sectionId,
+                $request->period_id,
+                $user
+            );
+
+            return response()->json([
+                'message' => 'Report cards generated.',
+                'success_count' => count($results['success']),
+                'failed_count' => count($results['failed']),
+                'data' => [
+                    'success' => ReportCardResource::collection($results['success']),
+                    'failed' => $results['failed'],
+                ],
+            ]);
+        } catch (\Exception $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    public function generateFinalForSection(int $sectionId): JsonResponse
+    {
+        try {
+            $user = Auth::user();
+            $results = $this->reportCardService->generateFinalForSection(
+                $sectionId,
+                $user
+            );
+
+            return response()->json([
+                'message' => 'Final report cards generated.',
+                'success_count' => count($results['success']),
+                'failed_count' => count($results['failed']),
+                'data' => [
+                    'success' => ReportCardResource::collection($results['success']),
+                    'failed' => $results['failed'],
+                ],
             ]);
         } catch (\Exception $e) {
             return response()->json(['message' => $e->getMessage()], 422);

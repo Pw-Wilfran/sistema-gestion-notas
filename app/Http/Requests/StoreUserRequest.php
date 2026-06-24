@@ -29,7 +29,7 @@ class StoreUserRequest extends FormRequest
             'username'   => ['required', 'string', 'max:80', 'alpha_dash', 'unique:users,username'],
             'password'   => ['required', 'string', 'min:8', 'confirmed'],
             'is_active'  => ['boolean'],
-            'role_ids'   => ['nullable', 'array'],
+            'role_ids'   => ['required', 'array', 'min:1'],
             'role_ids.*' => ['integer', 'exists:roles,id'],
         ];
     }
@@ -48,6 +48,9 @@ class StoreUserRequest extends FormRequest
             'password.required'   => 'La contraseña es obligatoria.',
             'password.min'        => 'La contraseña debe tener al menos 8 caracteres.',
             'password.confirmed'  => 'Las contraseñas no coinciden.',
+            'role_ids.required'   => 'Debe asignar al menos un rol.',
+            'role_ids.min'        => 'Debe asignar al menos un rol.',
+            'role_ids.array'      => 'Los roles deben ser un arreglo.',
         ];
     }
 }

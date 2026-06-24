@@ -31,7 +31,7 @@ class UpdateStudentRequest extends FormRequest
         return [
             'first_name' => ['sometimes', 'string', 'max:100'],
             'last_name'  => ['sometimes', 'string', 'max:100'],
-            'email'      => ['sometimes', 'email', 'max:180',
+            'email'      => ['sometimes', 'nullable', 'email', 'max:180',
                                 Rule::unique('users', 'email')->ignore($userId)],
             'username'   => ['sometimes', 'string', 'max:80', 'alpha_dash',
                                 Rule::unique('users', 'username')->ignore($userId)],
@@ -40,6 +40,7 @@ class UpdateStudentRequest extends FormRequest
                                 Rule::unique('students', 'document')->ignore($studentId)],
             'birth_date' => ['sometimes', 'nullable', 'date', 'before:today'],
             'phone'      => ['sometimes', 'nullable', 'string', 'max:20'],
+            'address'    => ['sometimes', 'nullable', 'string', 'max:255'],
             'is_active'  => ['sometimes', 'boolean'],
         ];
     }

@@ -26,11 +26,15 @@ class UpdateUserRequest extends FormRequest
         $user = $this->route('user');
         $userId = $user?->id ?? $user;
 
+        // Check if user is a student
+        $isStudent = $user && $user->student()->exists();
+
         return [
             'first_name' => ['sometimes', 'string', 'max:100'],
             'last_name'  => ['sometimes', 'string', 'max:100'],
-            'email'      => ['sometimes', 'email', 'max:180',
-                                Rule::unique('users', 'email')->ignore($userId)],
+            'email'      => $isStudent 
+                ? ['sometimes', 'nullable', 'email', 'max:180', Rule::unique('users', 'email')->ignore($userId)]
+                : ['sometimes', 'required', 'email', 'max:180', Rule::unique('users', 'email')->ignore($userId)],
             'username'   => ['sometimes', 'string', 'max:80', 'alpha_dash',
                                 Rule::unique('users', 'username')->ignore($userId)],
             'password'   => ['sometimes', 'nullable', 'string', 'min:8', 'confirmed'],
