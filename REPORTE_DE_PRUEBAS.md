@@ -707,3 +707,46 @@
 - Los status comunes son: `ACTIVE`, `INACTIVE`, `CLOSED`
 - Las asistencias usan: `PRESENT`, `ABSENT`, `LATE`, `JUSTIFIED`
 
+Nuevos Endpoints
+
+- GET /api/report-cards/student/{enrollment}/period/{period}?preview=true (Previsualización)
+- GET /api/report-cards/student/{enrollment}/final (Generación final)
+- POST /api/report-cards/section/{section}/period/{period} (Generación masiva)
+
+### . Boletín Individual por Período
+Endpoint: GET /api/report-cards/student/{enrollment}/period/{period}
+
+- ¿Qué hace? : Genera el boletín de un estudiante específico para un periodo determinado.
+- Lógica : Solo consulta las notas del periodo solicitado, las inasistencias de ese periodo y las observaciones correspondientes. No muestra promedios finales ni columnas de otros periodos.
+- Parámetro Especial : Si agregas ?preview=true a la URL, el sistema te devolverá el PDF directamente en el navegador para verlo sin guardarlo en el servidor ni crear un registro en la base de datos.
+### 2. Boletín Individual Final (Anual)
+Endpoint: GET /api/report-cards/student/{enrollment}/final
+
+- ¿Qué hace? : Genera el boletín de resumen anual de un estudiante.
+- Lógica : Recopila las notas de todos los periodos del año académico, calcula la definitiva anual (usando los pesos de cada periodo), muestra el puesto en el grupo, el promedio final y el estado de promoción (si aprobó o reprobó el año).
+- Parámetro Especial : También soporta ?preview=true para ver el resumen anual antes de oficializarlo.
+### 3. Generación Masiva por Período (Curso Completo)
+Endpoint: POST /api/report-cards/section/{section}/period/{period}
+
+- ¿Qué hace? : Genera y guarda los boletines de todos los estudiantes activos de un curso (sección) para un periodo específico.
+- Lógica : Itera sobre la lista de estudiantes y dispara el proceso de generación para cada uno. Los archivos se guardan organizados por año y periodo en el almacenamiento (Storage).
+- Uso ideal : Cuando el director de grupo o la secretaría necesita imprimir todos los boletines de 6-1 al finalizar el primer periodo.
+### 4. Generación Masiva Final (Curso Completo)
+Endpoint: POST /api/report-cards/section/{section}/final
+
+- ¿Qué hace? : Genera y guarda los boletines finales de todos los estudiantes de un curso.
+- Lógica : Procesa el resumen anual de todo el grupo. Es el cierre definitivo del año para esa sección.
+- Uso ideal : Al finalizar el año escolar para entregar los certificados finales de notas.
+### 5. Descarga de Boletines Existentes
+Endpoint: GET /api/report-cards/{reportCard}/download
+
+- ¿Qué hace? : Descarga un archivo PDF que ya fue generado previamente.
+- Lógica : Busca el registro en la tabla REPORT_CARD y, si el archivo existe en el disco, inicia la descarga. Evita tener que regenerar el PDF cada vez que alguien quiera consultarlo.
+### 6. Listado y Detalles
+- GET /api/report-cards : Lista todos los boletines generados con paginación, mostrando quién lo generó, para qué estudiante y en qué fecha.
+- GET /api/report-cards/{reportCard} : Muestra la información técnica de un boletín específico (ruta del archivo, tipo, estado, tamaño, etc.).
+### Resumen de Características Pro
+1. Modo Preview : Al usar ?preview=true en los endpoints de estudiante, puedes probar cómo queda el diseño sin llenar el disco de archivos innecesarios.
+2. Organización de Archivos : Los PDFs se guardan en rutas estructuradas: report-cards/{año}/{periodo_o_final}/{nombre_archivo}.pdf .
+3. Métricas de Desempeño : La tabla de base de datos ahora guarda cuánto tiempo tardó en generarse cada PDF ( generated_seconds ) y su tamaño, lo que ayuda a monitorear la salud del servidor.
+4. Dinamismo Total : Si el colegio cambia de 3 a 4 periodos, los endpoints y el Blade se adaptan automáticamente sin tocar una sola línea de código, gracias al uso de ReportType.php y el DTO ReportCardData.php .

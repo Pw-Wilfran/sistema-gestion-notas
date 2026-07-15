@@ -63,7 +63,7 @@ class StudentService
                 $userData = [
                     'first_name' => $data['first_name'] ?? $student->user->first_name,
                     'last_name'  => $data['last_name'] ?? $student->user->last_name,
-                    'email'      => $data['email'] ?? null,
+                    'email'      => array_key_exists('email', $data) ? $data['email'] : $student->user->email,
                     'username'   => $data['username'] ?? $student->user->username,
                 ];
 
@@ -75,11 +75,11 @@ class StudentService
 
                 // 2. Actualizar datos del estudiante
                 $student->update([
-                    'document'   => $data['document'],
-                    'birth_date' => $data['birth_date'] ?? null,
-                    'phone'      => $data['phone'] ?? null,
-                    'address'    => $data['address'] ?? null,
-                    'is_active'  => $data['is_active'] ?? $student->is_active,
+                    'document'   => array_key_exists('document', $data) ? $data['document'] : $student->document,
+                    'birth_date' => array_key_exists('birth_date', $data) ? $data['birth_date'] : $student->birth_date,
+                    'phone'      => array_key_exists('phone', $data) ? $data['phone'] : $student->phone,
+                    'address'    => array_key_exists('address', $data) ? $data['address'] : $student->address,
+                    'is_active'  => array_key_exists('is_active', $data) ? $data['is_active'] : $student->is_active,
                 ]);
             });
 

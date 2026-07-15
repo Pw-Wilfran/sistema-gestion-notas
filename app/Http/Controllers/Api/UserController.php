@@ -69,7 +69,7 @@ class UserController extends Controller
             
             // Crear Teacher/Student/Guardian según los roles
             $roleNames = $user->roles()->pluck('name')->toArray();
-            if (in_array('TEACHER', $roleNames) && !$user->teacher()->exists()) {
+            if (in_array('DOCENTE', $roleNames) && !$user->teacher()->exists()) {
                 Teacher::create([
                     'user_id' => $user->id,
                     'first_name' => $user->first_name,
@@ -79,7 +79,7 @@ class UserController extends Controller
                     'is_active' => true,
                 ]);
             }
-            if (in_array('STUDENT', $roleNames) && !$user->student()->exists()) {
+            if (in_array('ESTUDIANTE', $roleNames) && !$user->student()->exists()) {
                 Student::create([
                     'user_id' => $user->id,
                     'first_name' => $user->first_name,
@@ -89,7 +89,7 @@ class UserController extends Controller
                     'is_active' => true,
                 ]);
             }
-            if (in_array('GUARDIAN', $roleNames) && !$user->guardian()->exists()) {
+            if (in_array('ACUDIENTE', $roleNames) && !$user->guardian()->exists()) {
                 Guardian::create([
                     'user_id' => $user->id,
                     'first_name' => $user->first_name,

@@ -1,0 +1,164 @@
+<?php
+
+namespace App\Services;
+
+use App\DTOs\ReportCardData;
+use App\DTOs\SubjectReportRow;
+use App\Enums\ReportType;
+use App\Models\Enrollment;
+use App\Models\Institution;
+use App\Models\Period;
+use App\Models\PeriodResult;
+use App\Models\FinalSubjectResult;
+use App\Models\ReportObservation;
+use App\Models\Attendance;
+use Illuminate\Support\Collection;
+
+class ReportDataBuilder
+{
+    public function __construct(
+        protected StudentSummaryService $summaryService
+    ) {}
+
+    /**
+     * Construye el DTO de datos para el boletín.
+     * Soporta carga masiva si se pasan colecciones de datos pre-cargados (opcional para optimización).
+     */
+    public function buildReportData(
+        Enrollment $enrollment,
+        ?Period $period = null,
+        ReportType $type = ReportType::PERIOD,
+        array $preloadedData = []
+    ): ReportCardData {
+        $institution = $preloadedData['institution'] ?? Institution::where('is_active', true)->first();
+        $academicYear = $enrollment->academicYear;
+        $gradingSystem = $academicYear->gradingSystem;
+
+        // 1. Determinar periodos a mostrar
+        $periods = $this->getPeriodsForReport($academicYear, $type, $period);
+
+        // 2. Obtener resultados y estructurar filas
+        $subjects = $this->buildSubjectRows($enrollment, $type, $period, $preloadedData);
+
+        // 3. Obtener resumen (usando el nuevo servicio)
+        $summary = $this->summaryService->make($enrollment, $type->isPeriod() ? $period : null);
+
+        // 4. Observación general
+        $generalObservation = $this->getGeneralObservation($enrollment, $type, $period, $preloadedData);
+
+        return new ReportCardData(
+            reportType: $type,
+            institution: (object) [
+                'name' => $institution->name,
+                'dane_code' => $institution->dane_code,
+                'nit' => $institution->nit,
+                'address' => $institution->address,
+                'phone' => $institution->phone,
+                'rector_name' => $institution->rector_name,
+            ],
+            student: (object) [
+                'full_name' => $enrollment->student->user->full_name,
+                'document' => $enrollment->student->user->username,
+            ],
+            section: (object) [
+                'name' => $enrollment->section->name,
+                'course_name' => $enrollment->section->course->name,
+                'shift' => $enrollment->section->shift,
+                'director_name' => $enrollment->section->directorTeacher?->user?->full_name ?? 'N/A',
+            ],
+            academicYear: (object) [
+                'year' => $academicYear->year,
+            ],
+            periods: $periods->map(fn($p) => (object)['id' => $p->id, 'name' => $p->name]),
+            subjects: $subjects,
+            summary: $summary,
+            gradingScales: $gradingSystem->gradingScales->map(fn($s) => (object)[
+                'name' => $s->name,
+                'min_score' => $s->min_score,
+                'max_score' => $s->max_score,
+            ]),
+            logoBase64: $preloadedData['logo'] ?? null,
+            signatures: [] // Implementar según necesidad
+        );
+    }
+
+    protected function getPeriodsForReport(object $academicYear, ReportType $type, ?Period $period): Collection
+    {
+        if ($type->isPeriod() && $period) {
+            return collect([$period]);
+        }
+
+        return Period::where('academic_year_id', $academicYear->id)
+            ->orderBy('number')
+            ->get();
+    }
+
+    protected function buildSubjectRows(Enrollment $enrollment, ReportType $type, ?Period $period, array $preloadedData): Collection
+    {
+        // Obtener resultados base según el tipo
+        if ($type->isPeriod()) {
+            $results = PeriodResult::with(['courseSubject.subject', 'courseSubject.academicAssignments.teacher.user'])
+                ->where('enrollment_id', $enrollment->id)
+                ->where('period_id', $period->id)
+                ->get();
+        } else {
+            $results = FinalSubjectResult::with(['courseSubject.subject', 'courseSubject.academicAssignments.teacher.user'])
+                ->where('enrollment_id', $enrollment->id)
+                ->get();
+        }
+
+        // Cargar asistencias y observaciones de forma eficiente
+        $attendances = Attendance::where('enrollment_id', $enrollment->id)
+            ->when($type->isPeriod(), fn($q) => $q->where('period_id', $period->id))
+            ->get()
+            ->groupBy('assignment_id');
+
+        $observations = ReportObservation::where('enrollment_id', $enrollment->id)
+            ->when($type->isPeriod(), fn($q) => $q->where('period_id', $period->id))
+            ->whereNotNull('course_subject_id')
+            ->get()
+            ->keyBy('course_subject_id');
+
+        // Si es FINAL, necesitamos los PeriodResult de todo el año para llenar las columnas
+        $allPeriodResults = $type->isFinal() 
+            ? PeriodResult::where('enrollment_id', $enrollment->id)->get()->groupBy('course_subject_id')
+            : collect();
+
+        return $results->map(function ($result) use ($type, $period, $attendances, $observations, $allPeriodResults) {
+            $courseSubject = $result->courseSubject;
+            $assignment = $courseSubject->academicAssignments->first();
+            
+            $scores = [];
+            if ($type->isPeriod()) {
+                $scores[$period->id] = $result->subject_average;
+            } else {
+                $coursePeriodResults = $allPeriodResults->get($result->course_subject_id, collect());
+                foreach ($coursePeriodResults as $pr) {
+                    $scores[$pr->period_id] = $pr->subject_average;
+                }
+            }
+
+            return new SubjectReportRow(
+                subjectId: $courseSubject->subject_id,
+                subjectName: $courseSubject->subject->name,
+                teacherName: $assignment?->teacher?->user?->full_name ?? 'N/A',
+                scores: $scores,
+                finalScore: $type->isFinal() ? $result->final_average : null,
+                absences: isset($attendances[$assignment?->id]) ? $attendances[$assignment->id]->count() : 0,
+                observation: $observations[$courseSubject->id]->observation ?? '',
+                performanceLevel: $result->gradingScale?->name
+            );
+        });
+    }
+
+    protected function getGeneralObservation(Enrollment $enrollment, ReportType $type, ?Period $period, array $preloadedData): string
+    {
+        $obs = ReportObservation::where('enrollment_id', $enrollment->id)
+            ->whereNull('course_subject_id')
+            ->when($type->isPeriod(), fn($q) => $q->where('period_id', $period->id))
+            ->when($type->isFinal(), fn($q) => $q->orderBy('period_id', 'desc'))
+            ->first();
+
+        return $obs?->observation ?? '';
+    }
+}

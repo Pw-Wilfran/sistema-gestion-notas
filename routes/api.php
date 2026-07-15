@@ -245,10 +245,18 @@ Route::middleware(['api', 'auth:sanctum'])->group(function () {
     // report cards
     Route::get('report-cards', [ReportCardController::class, 'index']);
     Route::get('report-cards/{reportCard}', [ReportCardController::class, 'show']);
-    Route::post('report-cards/generate', [ReportCardController::class, 'generate']);
     Route::get('report-cards/{reportCard}/download', [ReportCardController::class, 'download']);
-    Route::post('report-cards/{reportCard}/regenerate', [ReportCardController::class, 'regenerate']);
-    Route::post('sections/{sectionId}/report-cards/generate', [ReportCardController::class, 'generateForSection']);
-    Route::post('sections/{sectionId}/report-cards/generate-final', [ReportCardController::class, 'generateFinalForSection']);
+
+    // 1. Boletín por período de un estudiante
+    Route::get('report-cards/student/{enrollment}/period/{period}', [ReportCardController::class, 'studentPeriod']);
+    
+    // 2. Boletín final de un estudiante
+    Route::get('report-cards/student/{enrollment}/final', [ReportCardController::class, 'studentFinal']);
+    
+    // 3. Todos los boletines de un período para una sección
+    Route::post('report-cards/section/{section}/period/{period}', [ReportCardController::class, 'sectionPeriod']);
+    
+    // 4. Todos los boletines finales para una sección
+    Route::post('report-cards/section/{section}/final', [ReportCardController::class, 'sectionFinal']);
 
 });

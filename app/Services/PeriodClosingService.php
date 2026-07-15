@@ -170,7 +170,9 @@ class PeriodClosingService
                 ->get();
 
             foreach ($activities as $activity) {
-                foreach ($enrollments as $enrollment) {
+                // Only check enrollments in this assignment's section!
+                $relevantEnrollments = $enrollments->filter(fn($e) => $e->section_id === $assignment->section_id);
+                foreach ($relevantEnrollments as $enrollment) {
                     $grade = \App\Models\Grade::where('enrollment_id', $enrollment->id)
                         ->where('activity_id', $activity->id)
                         ->first();
@@ -222,7 +224,9 @@ class PeriodClosingService
                 continue;
             }
 
-            foreach ($enrollments as $enrollment) {
+            // Only check enrollments in this assignment's section!
+            $relevantEnrollments = $enrollments->filter(fn($e) => $e->section_id === $assignment->section_id);
+            foreach ($relevantEnrollments as $enrollment) {
                 $result = PeriodResult::where('enrollment_id', $enrollment->id)
                     ->where('period_id', $periodId)
                     ->where('course_subject_id', $assignment->course_subject_id)

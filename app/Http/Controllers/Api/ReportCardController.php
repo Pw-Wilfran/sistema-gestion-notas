@@ -3,130 +3,139 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\GenerateReportCardRequest;
 use App\Http\Resources\ReportCardResource;
 use App\Models\ReportCard;
+use App\Models\Enrollment;
+use App\Models\Section;
+use App\Models\Period;
 use App\Services\ReportCardService;
+use App\Enums\ReportType;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Auth;
 
 class ReportCardController extends Controller
 {
-    protected ReportCardService $reportCardService;
+    public function __construct(
+        protected ReportCardService $reportCardService
+    ) {}
 
-    public function __construct(ReportCardService $reportCardService)
+    public function index()
     {
-        $this->reportCardService = $reportCardService;
-    }
-
-    public function index(): AnonymousResourceCollection
-    {
-        $reportCards = ReportCard::with(['enrollment', 'period', 'generatedBy'])->latest()->paginate(20);
+        $reportCards = ReportCard::with(['enrollment.student.user', 'period', 'generatedBy'])
+            ->latest()
+            ->paginate(20);
         return ReportCardResource::collection($reportCards);
     }
 
-    public function show(ReportCard $reportCard): ReportCardResource
-    {
-        return new ReportCardResource($reportCard->load(['enrollment', 'period', 'generatedBy']));
-    }
-
-    public function generate(GenerateReportCardRequest $request): JsonResponse
+    /**
+     * 1. Boletín por período de un estudiante
+     */
+    public function studentPeriod(Request $request, Enrollment $enrollment, Period $period)
     {
         try {
-            $data = $request->validated();
-            $user = Auth::user();
-
-            $reportCard = $this->reportCardService->generate(
-                $data['enrollment_id'],
-                $data['period_id'] ?? null,
-                $data['report_type'],
-                $user
+            $preview = $request->boolean('preview');
+            $result = $this->reportCardService->generateForStudent(
+                $enrollment->id, 
+                $period->id, 
+                ReportType::PERIOD, 
+                $preview, 
+                Auth::user()
             );
 
+            if ($preview) {
+                return response($result, 200)
+                    ->header('Content-Type', 'application/pdf')
+                    ->header('Content-Disposition', 'inline; filename="preview.pdf"');
+            }
+
             return response()->json([
-                'message' => 'Report card generated successfully.',
-                'data' => new ReportCardResource($reportCard->load(['enrollment', 'period', 'generatedBy']))
+                'message' => 'Boletín de periodo generado correctamente.',
+                'data' => new ReportCardResource($result)
             ]);
         } catch (\Exception $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
     }
 
-    public function download(ReportCard $reportCard): \Symfony\Component\HttpFoundation\Response
+    /**
+     * 2. Boletín final de un estudiante
+     */
+    public function studentFinal(Request $request, Enrollment $enrollment)
+    {
+        try {
+            $preview = $request->boolean('preview');
+            $result = $this->reportCardService->generateForStudent(
+                $enrollment->id, 
+                null, 
+                ReportType::FINAL, 
+                $preview, 
+                Auth::user()
+            );
+
+            if ($preview) {
+                return response($result, 200)
+                    ->header('Content-Type', 'application/pdf')
+                    ->header('Content-Disposition', 'inline; filename="preview.pdf"');
+            }
+
+            return response()->json([
+                'message' => 'Boletín final generado correctamente.',
+                'data' => new ReportCardResource($result)
+            ]);
+        } catch (\Exception $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    /**
+     * 3. Todos los boletines de un período para una sección
+     */
+    public function sectionPeriod(Section $section, Period $period): JsonResponse
+    {
+        try {
+            $results = $this->reportCardService->generateForSection(
+                $section->id, 
+                $period->id, 
+                ReportType::PERIOD, 
+                Auth::user()
+            );
+            return response()->json([
+                'message' => count($results) . ' boletines de periodo generados para la sección.',
+                'count' => count($results)
+            ]);
+        } catch (\Exception $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    /**
+     * 4. Todos los boletines finales para una sección
+     */
+    public function sectionFinal(Section $section): JsonResponse
+    {
+        try {
+            $results = $this->reportCardService->generateForSection(
+                $section->id, 
+                null, 
+                ReportType::FINAL, 
+                Auth::user()
+            );
+            return response()->json([
+                'message' => count($results) . ' boletines finales generados para la sección.',
+                'count' => count($results)
+            ]);
+        } catch (\Exception $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    public function download(ReportCard $reportCard)
     {
         if (!$reportCard->report_path || !Storage::exists($reportCard->report_path)) {
-            abort(404, 'Report card file not found.');
+            abort(404, 'Archivo del boletín no encontrado.');
         }
-
         return Storage::download($reportCard->report_path);
-    }
-
-    public function regenerate(ReportCard $reportCard): JsonResponse
-    {
-        try {
-            $user = Auth::user();
-            $reportCard = $this->reportCardService->regenerate($reportCard, $user);
-
-            return response()->json([
-                'message' => 'Report card regenerated successfully.',
-                'data' => new ReportCardResource($reportCard->load(['enrollment', 'period', 'generatedBy']))
-            ]);
-        } catch (\Exception $e) {
-            return response()->json(['message' => $e->getMessage()], 422);
-        }
-    }
-
-    public function generateForSection(Request $request, int $sectionId): JsonResponse
-    {
-        $request->validate([
-            'period_id' => 'required|exists:periods,id',
-        ]);
-
-        try {
-            $user = Auth::user();
-            $results = $this->reportCardService->generateForSection(
-                $sectionId,
-                $request->period_id,
-                $user
-            );
-
-            return response()->json([
-                'message' => 'Report cards generated.',
-                'success_count' => count($results['success']),
-                'failed_count' => count($results['failed']),
-                'data' => [
-                    'success' => ReportCardResource::collection($results['success']),
-                    'failed' => $results['failed'],
-                ],
-            ]);
-        } catch (\Exception $e) {
-            return response()->json(['message' => $e->getMessage()], 422);
-        }
-    }
-
-    public function generateFinalForSection(int $sectionId): JsonResponse
-    {
-        try {
-            $user = Auth::user();
-            $results = $this->reportCardService->generateFinalForSection(
-                $sectionId,
-                $user
-            );
-
-            return response()->json([
-                'message' => 'Final report cards generated.',
-                'success_count' => count($results['success']),
-                'failed_count' => count($results['failed']),
-                'data' => [
-                    'success' => ReportCardResource::collection($results['success']),
-                    'failed' => $results['failed'],
-                ],
-            ]);
-        } catch (\Exception $e) {
-            return response()->json(['message' => $e->getMessage()], 422);
-        }
     }
 }
