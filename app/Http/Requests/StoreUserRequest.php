@@ -4,6 +4,9 @@ namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Contracts\Validation\Validator;
+use Illuminate\Support\Facades\Log;
 
 class StoreUserRequest extends FormRequest
 {
@@ -13,6 +16,19 @@ class StoreUserRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    /**
+     * Prepare the data for validation.
+     */
+    protected function prepareForValidation(): void
+    {
+        // Convert single role_id to array
+        if ($this->has('role_ids') && !is_array($this->input('role_ids'))) {
+            $this->merge([
+                'role_ids' => [$this->input('role_ids')]
+            ]);
+        }
     }
 
     /**
@@ -52,5 +68,17 @@ class StoreUserRequest extends FormRequest
             'role_ids.min'        => 'Debe asignar al menos un rol.',
             'role_ids.array'      => 'Los roles deben ser un arreglo.',
         ];
+    }
+
+    protected function failedValidation(Validator $validator)
+    {
+        Log::error('Validation failed for StoreUserRequest', [
+            'errors' => $validator->errors()->toArray(),
+            'input' => $this->all()
+        ]);
+        throw new HttpResponseException(response()->json([
+            'message' => 'Error de validación',
+            'errors' => $validator->errors()
+        ], 422));
     }
 }

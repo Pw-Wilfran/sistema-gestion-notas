@@ -25,9 +25,6 @@ class UserResource extends JsonResource
             'is_active'  => $this->is_active,
             'created_at' => $this->created_at,
             'roles'      => RoleResource::collection($this->whenLoaded('roles')),
-            'teacher'    => new TeacherResource($this->whenLoaded('teacher')),
-            'student'    => new StudentResource($this->whenLoaded('student')),
-            'guardian'   => new GuardianResource($this->whenLoaded('guardian')),
         ];
     }
 }

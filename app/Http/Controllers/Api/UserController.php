@@ -5,9 +5,6 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\User;
-use App\Models\Teacher;
-use App\Models\Student;
-use App\Models\Guardian;
 use App\Http\Resources\UserResource;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
@@ -51,59 +48,22 @@ class UserController extends Controller
     {
         return DB::transaction(function () use ($request) {
             $data = $request->validated();
-            
-            // Hash the password explicitly to be safe
+
             $data['password_hash'] = Hash::make($data['password']);
-            
-            // Remove password from data since it's not fillable
             unset($data['password']);
-            if (isset($data['password_confirmation'])) {
-                unset($data['password_confirmation']);
-            }
-            
+            unset($data['password_confirmation']);
+
+            $roleIds = $data['role_ids'];
+            unset($data['role_ids']);
+
+            $data['is_active'] = $data['is_active'] ?? true;
+
             $user = User::create($data);
+            $user->roles()->sync($roleIds);
 
-            if ($request->has('role_ids')) {
-                $user->roles()->sync($request->role_ids);
-            }
-            
-            // Crear Teacher/Student/Guardian según los roles
-            $roleNames = $user->roles()->pluck('name')->toArray();
-            if (in_array('DOCENTE', $roleNames) && !$user->teacher()->exists()) {
-                Teacher::create([
-                    'user_id' => $user->id,
-                    'first_name' => $user->first_name,
-                    'last_name' => $user->last_name,
-                    'document_type' => 'CC',
-                    'document_number' => 'T-' . $user->id,
-                    'is_active' => true,
-                ]);
-            }
-            if (in_array('ESTUDIANTE', $roleNames) && !$user->student()->exists()) {
-                Student::create([
-                    'user_id' => $user->id,
-                    'first_name' => $user->first_name,
-                    'last_name' => $user->last_name,
-                    'document_type' => 'CC',
-                    'document_number' => 'S-' . $user->id,
-                    'is_active' => true,
-                ]);
-            }
-            if (in_array('ACUDIENTE', $roleNames) && !$user->guardian()->exists()) {
-                Guardian::create([
-                    'user_id' => $user->id,
-                    'first_name' => $user->first_name,
-                    'last_name' => $user->last_name,
-                    'document_type' => 'CC',
-                    'document_number' => 'G-' . $user->id,
-                    'is_active' => true,
-                ]);
-            }
-            
-            // Registrar CREATE_USER en Auditoría
-            $this->logAudit('CREATE_USER', $user, null, $user->toArray());
-
-            return response()->json(new UserResource($user->load(['roles', 'teacher', 'student', 'guardian'])), 201);
+            return (new UserResource($user->load('roles')))
+                ->response()
+                ->setStatusCode(201);
         });
     }
 
@@ -186,20 +146,21 @@ class UserController extends Controller
     {
         $oldData = $user->toArray();
         
-        $request->validate([
+        // Convert single role_id to array
+        if ($request->has('role_ids') && !is_array($request->input('role_ids'))) {
+            $request->merge(['role_ids' => [$request->input('role_ids')]]);
+        }
+        
+        $validated = $request->validate([
             'role_ids'   => ['required', 'array', 'min:1'],
             'role_ids.*' => ['integer', 'exists:roles,id'],
         ]);
 
-        $user->roles()->sync(
-            $request->role_ids
-        );
+        $user->roles()->sync($validated['role_ids']);
         
         $this->logAudit('UPDATE_USER', $user, $oldData, $user->toArray());
 
-        return new UserResource(
-            $user->fresh()->load('roles')
-        );
+        return new UserResource($user->fresh()->load('roles'));
     }
     
     protected function logAudit($action, $user, $oldData, $newData)

@@ -31,13 +31,13 @@
 - `POST /api/master/users` - Crear usuario
   ```json
   {
-    "first_name": "Juan",
-    "last_name": "Pérez",
-    "email": "juan@ejemplo.com",
-    "username": "juanperez",
+    "first_name": "Juansss",
+    "last_name": "Pérezsss",
+    "email": "juanse@ejemplo.com",
+    "username": "juanperezss",
     "password": "contraseña123",
-    "password_confirmation": "contraseña123"
-    "roles_ids": [1]
+    "password_confirmation": "contraseña123",
+    "role_ids": [1, 2]
   }
   ```
 - `GET /api/master/users/{user}` - Ver usuario
