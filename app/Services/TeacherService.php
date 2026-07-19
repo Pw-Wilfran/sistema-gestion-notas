@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\User;
 use App\Models\Teacher;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use App\Models\Role;
 
 class TeacherService
@@ -22,7 +23,7 @@ class TeacherService
                     'last_name'     => $data['last_name'],
                     'email'         => $data['email'],
                     'username'      => $data['username'],
-                    'password_hash' => $data['password'], // El cast 'hashed' en User.php se encarga del hash
+                    'password_hash' => Hash::make($data['password']),
                     'is_active'     => $data['is_active'] ?? true,
                 ]);
 
@@ -56,19 +57,19 @@ class TeacherService
     {
         try {
             DB::transaction(function () use ($teacher, $data) {
-                // 1. Actualizar datos del usuario vinculado
-                $userData = [
-                    'first_name' => $data['first_name'],
-                    'last_name'  => $data['last_name'],
-                    'email'      => $data['email'],
-                    'username'   => $data['username'],
-                ];
+                // 1. Actualizar datos del usuario vinculado (usando instancia del modelo)
+                $user = $teacher->user;
+
+                $user->first_name = $data['first_name'] ?? $user->first_name;
+                $user->last_name  = $data['last_name'] ?? $user->last_name;
+                $user->email      = $data['email'] ?? $user->email;
+                $user->username   = $data['username'] ?? $user->username;
 
                 if (! empty($data['password'])) {
-                    $userData['password_hash'] = $data['password']; // Cast 'hashed' en User.php
+                    $user->password_hash = Hash::make($data['password']);
                 }
 
-                $teacher->user()->update($userData);
+                $user->save();
 
                 // 2. Actualizar datos del docente
                 $teacher->update([

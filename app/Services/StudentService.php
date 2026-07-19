@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\User;
 use App\Models\Student;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use App\Models\Role;
 
@@ -23,7 +24,7 @@ class StudentService
                     'last_name'     => $data['last_name'],
                     'email'         => $data['email'] ?? null,
                     'username'      => $data['username'],
-                    'password_hash' => $data['password'] ?? Str::random(20), // El cast 'hashed' en User.php se encarga del hash
+                    'password_hash' => Hash::make($data['password'] ?? Str::random(20)),
                     'is_active'     => $data['is_active'] ?? true,
                 ]);
 
@@ -59,19 +60,19 @@ class StudentService
     {
         try {
             DB::transaction(function () use ($student, $data) {
-                // 1. Actualizar datos del usuario vinculado
-                $userData = [
-                    'first_name' => $data['first_name'] ?? $student->user->first_name,
-                    'last_name'  => $data['last_name'] ?? $student->user->last_name,
-                    'email'      => array_key_exists('email', $data) ? $data['email'] : $student->user->email,
-                    'username'   => $data['username'] ?? $student->user->username,
-                ];
+                // 1. Actualizar datos del usuario vinculado (usando instancia del modelo)
+                $user = $student->user;
+
+                $user->first_name = $data['first_name'] ?? $user->first_name;
+                $user->last_name  = $data['last_name'] ?? $user->last_name;
+                $user->email      = array_key_exists('email', $data) ? $data['email'] : $user->email;
+                $user->username   = $data['username'] ?? $user->username;
 
                 if (! empty($data['password'])) {
-                    $userData['password_hash'] = $data['password']; // Cast 'hashed' en User.php
+                    $user->password_hash = Hash::make($data['password']);
                 }
 
-                $student->user()->update($userData);
+                $user->save();
 
                 // 2. Actualizar datos del estudiante
                 $student->update([

@@ -4,6 +4,10 @@ namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Contracts\Validation\Validator;
+use Illuminate\Support\Facades\Log;
+
 
 class StoreStudentRequest extends FormRequest
 {
@@ -55,5 +59,17 @@ class StoreStudentRequest extends FormRequest
             'birth_date.before'   => 'La fecha de nacimiento debe ser anterior a hoy.',
             'phone.regex'         => 'El teléfono no tiene un formato válido.',
         ];
+    }
+
+    protected function failedValidation(Validator $validator)
+    {
+        Log::error('Validation failed for StoreUserRequest', [
+            'errors' => $validator->errors()->toArray(),
+            'input' => $this->all()
+        ]);
+        throw new HttpResponseException(response()->json([
+            'message' => 'Error de validación',
+            'errors' => $validator->errors()
+        ], 422));
     }
 }

@@ -19,7 +19,7 @@ class GuardianService
                 'last_name' => $data['last_name'],
                 'email' => $data['email'],
                 'username' => $data['username'],
-                'password_hash' => $data['password'], 
+                'password_hash' => Hash::make($data['password']),
                 'is_active' => $data['is_active'] ?? true,
             ]);
 
@@ -48,19 +48,19 @@ class GuardianService
     {
         return DB::transaction(function () use ($guardian, $data) {
 
-            $guardian->user->update([
-                'first_name' => $data['first_name'],
-                'last_name' => $data['last_name'],
-                'email' => $data['email'],
-                'username' => $data['username'],
-                'is_active' => $data['is_active'] ?? true,
-            ]);
+            $user = $guardian->user;
+
+            $user->first_name = $data['first_name'] ?? $user->first_name;
+            $user->last_name  = $data['last_name'] ?? $user->last_name;
+            $user->email      = $data['email'] ?? $user->email;
+            $user->username   = $data['username'] ?? $user->username;
+            $user->is_active  = $data['is_active'] ?? $user->is_active;
 
             if (!empty($data['password'])) {
-                $guardian->user->update([
-                    'password_hash' => $data['password'], 
-                ]);
+                $user->password_hash = Hash::make($data['password']);
             }
+
+            $user->save();
 
             $guardian->update([
                 'document' => $data['document'],
