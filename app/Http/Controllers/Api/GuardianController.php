@@ -22,7 +22,7 @@ class GuardianController extends Controller
     public function index(Request $request): AnonymousResourceCollection
     {
         $guardians = Guardian::query()
-            ->with(['user.roles'])
+            ->with(['user.roles', 'students.user'])
             ->when($request->filled('search'), function ($query) use ($request) {
 
                 $query->where('document', 'like', "%{$request->search}%")
@@ -55,7 +55,7 @@ class GuardianController extends Controller
     public function show(Guardian $guardian): GuardianResource
     {
         return new GuardianResource(
-            $guardian->load('user.roles')
+            $guardian->load(['user.roles', 'students.user'])
         );
     }
 

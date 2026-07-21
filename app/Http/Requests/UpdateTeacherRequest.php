@@ -29,19 +29,34 @@ class UpdateTeacherRequest extends FormRequest
 
         return [
             // Datos del usuario base
-            'first_name' => ['sometimes', 'string', 'max:100'],
-            'last_name'  => ['sometimes', 'string', 'max:100'],
-            'email'      => ['sometimes', 'required', 'email', 'max:180',
-                                Rule::unique('users', 'email')->ignore($userId)],
-            'username'   => ['sometimes', 'string', 'max:80', 'alpha_dash',
-                                Rule::unique('users', 'username')->ignore($userId)],
-            'password'   => ['sometimes', 'nullable', 'string', 'min:8', 'confirmed'],
+            'first_name' => ['sometimes', 'required', 'string', 'max:100'],
+            'last_name'  => ['sometimes', 'required', 'string', 'max:100'],
+            'email'      => [
+                'sometimes',
+                'required',
+                'email',
+                'max:180',
+                Rule::unique('users', 'email')->ignore($userId)
+            ],
+            'username'   => [
+                'sometimes',
+                'required',
+                'string',
+                'max:80',
+                'alpha_dash',
+                Rule::unique('users', 'username')->ignore($userId)
+            ],
+            'password'   => ['nullable', 'string', 'min:8', 'confirmed'],
 
             // Datos del docente
-            'document'   => ['sometimes', 'string', 'max:30',
-                                Rule::unique('teachers', 'document')->ignore($teacherId)],
-            'specialty'  => ['sometimes', 'nullable', 'string', 'max:255'],
-            'phone'      => ['sometimes', 'nullable', 'string', 'max:20'],
+            'document'   => [
+                'sometimes',
+                'required',
+                'string',
+                'max:30',
+                Rule::unique('teachers', 'document')->ignore($teacherId)
+            ],
+            'phone'      => ['nullable', 'string', 'max:20'],
             'is_active'  => ['sometimes', 'boolean'],
         ];
     }

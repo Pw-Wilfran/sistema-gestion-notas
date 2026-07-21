@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use App\Http\Resources\StudentResource;
 
 class GuardianResource extends JsonResource
 {
@@ -37,6 +38,8 @@ class GuardianResource extends JsonResource
             ],
 
             'created_at' => $this->created_at,
+
+            'students' => StudentResource::collection($this->whenLoaded('students')),
         ];
     }
 }
