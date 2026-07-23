@@ -8,6 +8,7 @@ use App\Http\Requests\UpdateCourseSubjectRequest;
 use App\Http\Resources\CourseSubjectResource;
 use App\Models\CourseSubject;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use App\Services\CourseSubjectService;
 
@@ -17,11 +18,57 @@ class CourseSubjectController extends Controller
         private CourseSubjectService $service
     ) {}
 
-    public function index(): AnonymousResourceCollection
+    /**
+     * GET /api/master/course-subjects
+     *
+     * Filtros disponibles (query-params):
+     *   ?course_id=1          — filtra por grado
+     *   ?subject_id=3         — filtra por materia
+     *   ?is_active=true|false — filtra por estado
+     *   ?is_required=true     — solo obligatorias
+     *   ?search=matematica    — busca en nombre de materia o grado
+     *   ?per_page=all         — devuelve TODOS los registros sin paginar
+     *   ?per_page=20          — resultados por página (default: all)
+     *   ?sort=weekly_hours    — campo de orden
+     *   ?direction=desc       — dirección (asc|desc)
+     */
+    public function index(Request $request): AnonymousResourceCollection
     {
-        $courseSubjects = CourseSubject::with(['course', 'subject'])
-            ->latest()
-            ->paginate(20);
+        $query = CourseSubject::with(['course', 'subject.area'])
+            // ── Filtro por grado ──────────────────────────────────────────
+            ->when($request->filled('course_id'), fn ($q) =>
+                $q->where('course_id', $request->integer('course_id')))
+            // ── Filtro por materia ───────────────────────────────────────
+            ->when($request->filled('subject_id'), fn ($q) =>
+                $q->where('subject_id', $request->integer('subject_id')))
+            // ── Filtro por estado activo ─────────────────────────────────
+            ->when($request->filled('is_active'), fn ($q) =>
+                $q->where('is_active', filter_var($request->is_active, FILTER_VALIDATE_BOOLEAN)))
+            // ── Filtro por obligatoriedad ───────────────────────────────
+            ->when($request->filled('is_required'), fn ($q) =>
+                $q->where('is_required', filter_var($request->is_required, FILTER_VALIDATE_BOOLEAN)))
+            // ── Búsqueda por nombre de grado o materia ─────────────────────
+            ->when($request->filled('search'), function ($q) use ($request) {
+                $term = '%' . $request->search . '%';
+                $q->where(fn ($sub) =>
+                    $sub->whereHas('course', fn ($c) => $c->where('name', 'like', $term))
+                        ->orWhereHas('subject', fn ($s) => $s->where('name', 'like', $term))
+                );
+            })
+            // ── Ordenamiento dinámico ─────────────────────────────────────
+            ->when(
+                $request->filled('sort') &&
+                in_array($request->sort, ['weekly_hours', 'annual_hours', 'passing_score', 'course_id', 'subject_id']),
+                fn ($q) => $q->orderBy($request->sort, $request->input('direction', 'asc') === 'desc' ? 'desc' : 'asc'),
+                fn ($q) => $q->orderBy('course_id')->orderBy('subject_id')
+            );
+
+        // ── Paginación o colección completa ───────────────────────────────
+        $perPage = $request->input('per_page', 'all');
+
+        $courseSubjects = ($perPage === 'all')
+            ? $query->get()
+            : $query->paginate((int) $perPage);
 
         return CourseSubjectResource::collection($courseSubjects);
     }
@@ -33,13 +80,13 @@ class CourseSubjectController extends Controller
         );
 
         return new CourseSubjectResource(
-            $courseSubject->load(['course', 'subject'])
+            $courseSubject->load(['course', 'subject.area'])
         );
     }
 
     public function show(CourseSubject $courseSubject): CourseSubjectResource
     {
-        return new CourseSubjectResource($courseSubject->load(['course', 'subject']));
+        return new CourseSubjectResource($courseSubject->load(['course', 'subject.area']));
     }
 
     public function update(
@@ -52,7 +99,7 @@ class CourseSubjectController extends Controller
         );
 
         return new CourseSubjectResource(
-            $courseSubject->load(['course', 'subject'])
+            $courseSubject->load(['course', 'subject.area'])
         );
     }
 

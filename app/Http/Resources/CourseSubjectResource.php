@@ -16,14 +16,23 @@ class CourseSubjectResource extends JsonResource
     {
         return [
             'id'            => $this->id,
+
+            // ── Claves foráneas (útiles para forms) ──────────────────────
             'course_id'     => $this->course_id,
             'subject_id'    => $this->subject_id,
+
+            // ── Relaciones cargadas (eager-loaded) ───────────────────────
+            'course'        => new CourseResource($this->whenLoaded('course')),
             'subject'       => new SubjectResource($this->whenLoaded('subject')),
-            'weekly_hours'  => $this->weekly_hours,
-            'annual_hours'  => $this->annual_hours,
-            'passing_score' => $this->passing_score,
-            'is_required'   => $this->is_required,
-            'is_active'     => $this->is_active,
+
+            // ── Configuración horaria y académica ────────────────────────
+            'weekly_hours'  => (int) $this->weekly_hours,
+            'annual_hours'  => (int) $this->annual_hours,
+            'passing_score' => (float) $this->passing_score,
+
+            // ── Flags de estado ──────────────────────────────────────────
+            'is_required'   => (bool) $this->is_required,
+            'is_active'     => (bool) $this->is_active,
         ];
     }
 }

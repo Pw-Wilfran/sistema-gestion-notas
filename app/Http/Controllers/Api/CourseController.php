@@ -15,17 +15,30 @@ class CourseController extends Controller
 {
     /**
      * GET /api/master/courses
+     *
+     * Filtros disponibles (query-params):
+     *   ?search=6to          — busca por nombre de grado
+     *   ?is_active=true      — filtra por estado activo
+     *   ?per_page=all        — devuelve TODOS los grados sin paginar (default)
+     *   ?per_page=15         — pagina con N resultados por página
      */
     public function index(Request $request): AnonymousResourceCollection
     {
-        $courses = Course::query()
+        $query = Course::query()
             ->withCount('courseSubjects')
+            ->with('sections')
             ->when($request->filled('search'), fn ($q) =>
                 $q->where('name', 'like', "%{$request->search}%"))
             ->when($request->filled('is_active'), fn ($q) =>
                 $q->where('is_active', filter_var($request->is_active, FILTER_VALIDATE_BOOLEAN)))
-            ->orderBy('level')
-            ->paginate($request->integer('per_page', 15));
+            ->orderBy('level');
+
+        // ── Paginación o colección completa ───────────────────────────────
+        $perPage = $request->input('per_page', 'all');
+
+        $courses = ($perPage === 'all')
+            ? $query->get()
+            : $query->paginate((int) $perPage);
 
         return CourseResource::collection($courses);
     }
@@ -46,6 +59,7 @@ class CourseController extends Controller
     public function show(Course $course): CourseResource
     {
         $course->loadCount('courseSubjects');
+        $course->load('sections');
 
         return new CourseResource($course);
     }

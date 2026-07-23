@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use App\Http\Resources\SectionResource;
 
 class CourseResource extends JsonResource
 {
@@ -21,6 +22,7 @@ class CourseResource extends JsonResource
             'description'    => $this->description,
             'is_active'      => $this->is_active,
             'subjects_count' => $this->whenCounted('courseSubjects'),
+            'sections'       => SectionResource::collection($this->whenLoaded('sections')),
         ];
     }
 }
