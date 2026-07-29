@@ -31,6 +31,7 @@ use App\Http\Controllers\Api\RotationGroupController;
 use App\Http\Controllers\Api\CourseSubjectController;
 use App\Http\Controllers\Api\EnrollmentSubjectController;
 use App\Http\Controllers\Api\AcademicAssignmentController;
+use App\Http\Controllers\Api\AssignmentCatalogController;
 use App\Http\Controllers\Api\ActivityController;
 use App\Http\Controllers\Api\ReportObservationController;
 use App\Http\Controllers\Api\ReportCardController;
@@ -128,11 +129,17 @@ Route::middleware(['api', 'auth:sanctum'])->group(function () {
     Route::apiResource('academic-years', AcademicYearController::class);
     Route::patch('academic-years/{academic_year}/toggle', [AcademicYearController::class, 'toggle'])
         ->name('academic-years.toggle');
+    Route::patch('academic-years/{academic_year}/activate', [AcademicYearController::class, 'activate'])
+        ->name('academic-years.activate');
+    Route::patch('academic-years/{academic_year}/close', [AcademicYearController::class, 'close'])
+        ->name('academic-years.close');
 
     // Asignaciones académicas (anidadas bajo año académico para index/store)
     Route::prefix('academic-years/{academic_year}')->group(function () {
         Route::get('assignments', [AcademicAssignmentController::class, 'index']);
         Route::post('assignments', [AcademicAssignmentController::class, 'store']);
+        // Catálogos unificados: secciones, docentes, materias y grupos de rotación en 1 llamada
+        Route::get('assignment-catalogs', [AssignmentCatalogController::class, 'index']);
     });
 
     //periods

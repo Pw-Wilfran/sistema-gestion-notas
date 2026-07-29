@@ -7,11 +7,14 @@ use App\Http\Requests\StoreAcademicYearRequest;
 use App\Http\Requests\UpdateAcademicYearRequest;
 use App\Http\Resources\AcademicYearResource;
 use App\Models\AcademicYear;
+use App\Services\AcademicYearService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class AcademicYearController extends Controller
 {
+    public function __construct(private readonly AcademicYearService $service) {}
+
     public function index(): AnonymousResourceCollection
     {
         $years = AcademicYear::with('gradingSystem')
@@ -23,7 +26,7 @@ class AcademicYearController extends Controller
 
     public function store(StoreAcademicYearRequest $request): AcademicYearResource
     {
-        $year = AcademicYear::create($request->validated());
+        $year = $this->service->store($request->validated());
 
         return new AcademicYearResource($year->load('gradingSystem'));
     }
@@ -35,9 +38,9 @@ class AcademicYearController extends Controller
 
     public function update(UpdateAcademicYearRequest $request, AcademicYear $academicYear): AcademicYearResource
     {
-        $academicYear->update($request->validated());
+        $year = $this->service->update($academicYear, $request->validated());
 
-        return new AcademicYearResource($academicYear->load('gradingSystem'));
+        return new AcademicYearResource($year->load('gradingSystem'));
     }
 
     public function destroy(AcademicYear $academicYear): JsonResponse
@@ -45,5 +48,27 @@ class AcademicYearController extends Controller
         $academicYear->delete();
 
         return response()->json(['message' => 'Academic year deleted successfully.'], 200);
+    }
+
+    /**
+     * PATCH /academic-years/{academic_year}/activate
+     * Activa este año y desactiva todos los demás en una sola transacción.
+     */
+    public function activate(AcademicYear $academicYear): AcademicYearResource
+    {
+        $year = $this->service->activate($academicYear);
+
+        return new AcademicYearResource($year->load('gradingSystem'));
+    }
+
+    /**
+     * PATCH /academic-years/{academic_year}/close
+     * Cierra el año académico (estado histórico permanente).
+     */
+    public function close(AcademicYear $academicYear): AcademicYearResource
+    {
+        $year = $this->service->close($academicYear);
+
+        return new AcademicYearResource($year->load('gradingSystem'));
     }
 }

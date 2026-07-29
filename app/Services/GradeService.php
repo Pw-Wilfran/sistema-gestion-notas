@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+use App\Enums\AcademicYearStatus;
 use App\Models\Activity;
 use App\Models\Grade;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class GradeService
 {
@@ -15,13 +17,28 @@ class GradeService
     public function store(Activity $activity, array $gradesData, ?int $gradedBy = null): void
     {
         $gradedBy = $gradedBy ?? Auth::id();
-        
+
+        // Validar que la actividad pertenece a un período abierto
+        $period = $activity->period;
+        if (!$period || !$period->is_active) {
+            throw ValidationException::withMessages([
+                'activity' => 'No se pueden registrar notas en un período cerrado o inactivo.',
+            ]);
+        }
+
         // Obtener el sistema de calificación del año académico de la asignación
         $assignment = $activity->assignment;
         $gradingSystem = $assignment->academicYear->gradingSystem;
 
         if (!$gradingSystem) {
             throw new \Exception("No hay un sistema de calificación configurado para este año académico.");
+        }
+
+        // Validar que el año académico esté activo
+        if ($assignment->academicYear->status !== AcademicYearStatus::ACTIVE->value) {
+            throw ValidationException::withMessages([
+                'academic_year_id' => 'Solo se pueden registrar notas en un año académico activo.',
+            ]);
         }
 
         if (!$gradedBy) {

@@ -2,8 +2,10 @@
 
 namespace App\Services;
 
+use App\Enums\AcademicYearStatus;
 use App\Models\Activity;
 use App\Models\AcademicAssignment;
+use App\Models\AcademicYear;
 use App\Models\Period;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -16,6 +18,7 @@ class ActivityService
 
     public function create(AcademicAssignment $assignment, array $data): Activity
     {
+        $this->ensureYearIsActive($assignment->academic_year_id);
         $this->ensurePeriodBelongsToYear($data['period_id'], $assignment->academic_year_id);
         $this->ensurePercentageDoesNotExceed($assignment, $data['period_id'], $data['percentage']);
 
@@ -40,6 +43,8 @@ class ActivityService
 
     public function update(Activity $activity, array $data): Activity
     {
+        $this->ensureYearIsActive($activity->assignment->academic_year_id);
+
         // Si se cambia el porcentaje, verificar que el total no supere 100
         if (isset($data['percentage']) && (float) $data['percentage'] !== (float) $activity->percentage) {
             $this->ensurePercentageDoesNotExceed(
@@ -113,6 +118,17 @@ class ActivityService
     // ─────────────────────────────────────────
     //  PRIVATE GUARDS
     // ─────────────────────────────────────────
+
+    private function ensureYearIsActive(int $academicYearId): void
+    {
+        $year = AcademicYear::select('id', 'status')->findOrFail($academicYearId);
+
+        if ($year->status !== AcademicYearStatus::ACTIVE->value) {
+            throw ValidationException::withMessages([
+                'academic_year_id' => 'Solo se pueden crear o editar actividades en un año académico activo.',
+            ]);
+        }
+    }
 
     /**
      * El período debe pertenecer al año académico de la asignación.

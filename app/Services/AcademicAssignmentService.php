@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Enums\AcademicYearStatus;
 use App\Models\AcademicAssignment;
+use App\Models\AcademicYear;
 use App\Models\CourseSubject;
 use App\Models\Section;
 use Illuminate\Support\Facades\DB;
@@ -16,17 +18,19 @@ class AcademicAssignmentService
 
     public function create(array $data): AcademicAssignment
     {
+        $this->ensureYearIsOpen($data['academic_year_id']);
         $this->ensureNoDuplicate($data);
         $this->ensureSectionBelongsToCourseSubject($data);
+        $this->ensureSectionMatchesYear($data);
 
         return DB::transaction(function () use ($data) {
             return AcademicAssignment::create([
-                'teacher_id'       => $data['teacher_id'],
+                'teacher_id'        => $data['teacher_id'],
                 'course_subject_id' => $data['course_subject_id'],
-                'academic_year_id' => $data['academic_year_id'],
-                'section_id'       => $data['section_id'],
-                'rotation_group_id'=> $data['rotation_group_id'] ?? null,
-                'is_active'        => true,
+                'academic_year_id'  => $data['academic_year_id'],
+                'section_id'        => $data['section_id'],
+                'rotation_group_id' => $data['rotation_group_id'] ?? null,
+                'is_active'         => true,
             ]);
         });
     }
@@ -37,14 +41,16 @@ class AcademicAssignmentService
 
     public function update(AcademicAssignment $assignment, array $data): AcademicAssignment
     {
+        $this->ensureYearIsOpen($assignment->academic_year_id);
+
         // Si se cambia el docente, verificar que no genere duplicado
         if (isset($data['teacher_id']) && $data['teacher_id'] !== $assignment->teacher_id) {
             $this->ensureNoDuplicate(array_merge([
-                'teacher_id'       => $data['teacher_id'],
+                'teacher_id'        => $data['teacher_id'],
                 'course_subject_id' => $assignment->course_subject_id,
-                'academic_year_id' => $assignment->academic_year_id,
-                'section_id'       => $assignment->section_id,
-                'rotation_group_id'=> $assignment->rotation_group_id,
+                'academic_year_id'  => $assignment->academic_year_id,
+                'section_id'        => $assignment->section_id,
+                'rotation_group_id' => $assignment->rotation_group_id,
             ], $data), excludeId: $assignment->id);
         }
 
@@ -59,10 +65,13 @@ class AcademicAssignmentService
 
     /**
      * No eliminamos registros para mantener integridad del historial.
-     * Desactivamos la asignación y sus actividades.
+     * Bloquea si hay actividades con notas registradas.
      */
     public function deactivate(AcademicAssignment $assignment): AcademicAssignment
     {
+        $this->ensureYearIsOpen($assignment->academic_year_id);
+        $this->ensureNoGradesRegistered($assignment);
+
         DB::transaction(function () use ($assignment) {
             $assignment->activities()->update(['is_active' => false]);
             $assignment->update(['is_active' => false]);
@@ -78,10 +87,13 @@ class AcademicAssignmentService
     public function listForYear(int $academicYearId, array $filters = [])
     {
         $query = AcademicAssignment::with([
+                // Eager loading selectivo — solo columnas necesarias para la tabla
+                'teacher:id,user_id,document',
                 'teacher.user:id,first_name,last_name',
-                'courseSubject' => fn($q) => $q->with(['subject:id,name,code', 'course:id,name,level']),
-                'section:id,name,classroom',
-                'rotationGroup:id,name',
+                'section:id,course_id,name',          // course_id incluido para filtrado local en Angular
+                'section.course:id,name',
+                'courseSubject:id,course_id,subject_id,weekly_hours',
+                'courseSubject.subject:id,name,code',
                 'rotationGroup:id,name',
             ])
             ->forYear($academicYearId)
@@ -105,27 +117,56 @@ class AcademicAssignmentService
     public function findWithActivities(int $id): AcademicAssignment
     {
         return AcademicAssignment::with([
+            'teacher:id,user_id,document',
             'teacher.user:id,first_name,last_name',
+            'courseSubject:id,course_id,subject_id,weekly_hours,annual_hours',
             'courseSubject.subject:id,name,code',
-            'courseSubject.course:id,name,level',
+            'courseSubject.course:id,name',
             'rotationGroup:id,name',
-            'section:id,name,classroom',
+            'section:id,course_id,name',
             'activities' => fn ($q) => $q->active()->with('period:id,name,number'),
         ])->findOrFail($id);
     }
+
 
     // ─────────────────────────────────────────
     //  PRIVATE GUARDS
     // ─────────────────────────────────────────
 
+    /**
+     * El año debe estar ACTIVO para crear/editar/eliminar asignaciones.
+     * Devuelve mensajes diferenciados para CLOSED vs INACTIVE.
+     */
+    private function ensureYearIsOpen(int $academicYearId): void
+    {
+        $year = AcademicYear::select('id', 'status')->findOrFail($academicYearId);
+
+        if ($year->status === AcademicYearStatus::CLOSED->value) {
+            throw ValidationException::withMessages([
+                'academic_year_id' => 'El año académico está CERRADO. No se pueden crear, editar ni eliminar asignaciones en un año cerrado.',
+            ]);
+        }
+
+        if ($year->status !== AcademicYearStatus::ACTIVE->value) {
+            throw ValidationException::withMessages([
+                'academic_year_id' => 'Solo se pueden gestionar asignaciones en un año académico activo.',
+            ]);
+        }
+    }
+
     private function ensureNoDuplicate(array $data, ?int $excludeId = null): void
     {
-        $query = AcademicAssignment::where('teacher_id',        $data['teacher_id'])
-            ->where('course_subject_id', $data['course_subject_id'])
+        $query = AcademicAssignment::where('course_subject_id', $data['course_subject_id'])
             ->where('academic_year_id',  $data['academic_year_id'])
             ->where('section_id',        $data['section_id'])
-            ->where('rotation_group_id', $data['rotation_group_id'] ?? null)
             ->where('is_active', true);
+
+        // Manejar NULL de rotation_group_id explícitamente
+        if (is_null($data['rotation_group_id'] ?? null)) {
+            $query->whereNull('rotation_group_id');
+        } else {
+            $query->where('rotation_group_id', $data['rotation_group_id']);
+        }
 
         if ($excludeId) {
             $query->where('id', '!=', $excludeId);
@@ -133,7 +174,7 @@ class AcademicAssignmentService
 
         if ($query->exists()) {
             throw ValidationException::withMessages([
-                'teacher_id' => 'Ya existe una asignación activa con esos parámetros.',
+                'course_subject_id' => 'Ya existe una asignación activa para esta sección, materia y año académico.',
             ]);
         }
     }
@@ -149,6 +190,38 @@ class AcademicAssignmentService
         if ($courseSubject->course_id !== $section->course_id) {
             throw ValidationException::withMessages([
                 'section_id' => 'La sección no pertenece al curso de la materia seleccionada.',
+            ]);
+        }
+    }
+
+    /**
+     * Valida que SECTION.academic_year_id coincida exactamente con el academic_year_id de la asignación.
+     * Evita desnormalización inconsistente en el MER.
+     */
+    private function ensureSectionMatchesYear(array $data): void
+    {
+        $section = Section::select('id', 'academic_year_id')->findOrFail($data['section_id']);
+
+        if ($section->academic_year_id !== (int) $data['academic_year_id']) {
+            throw ValidationException::withMessages([
+                'section_id' => 'La sección no pertenece al año académico seleccionado.',
+            ]);
+        }
+    }
+
+    /**
+     * Bloquea la eliminación si la asignación tiene actividades con notas registradas.
+     * Evita dejar calificaciones huérfanas y corromper PERIOD_RESULT.
+     */
+    private function ensureNoGradesRegistered(AcademicAssignment $assignment): void
+    {
+        $hasGrades = $assignment->activities()
+            ->whereHas('grades')
+            ->exists();
+
+        if ($hasGrades) {
+            throw ValidationException::withMessages([
+                'assignment' => 'No se puede desactivar esta asignación porque tiene actividades con calificaciones registradas. Elimine primero las calificaciones.',
             ]);
         }
     }

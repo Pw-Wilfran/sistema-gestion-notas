@@ -5,6 +5,8 @@ namespace App\Http\Requests;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use App\Models\Section;
+use App\Models\AcademicAssignment;
 
 class StoreAcademicAssignmentRequest extends FormRequest
 {
@@ -44,6 +46,56 @@ class StoreAcademicAssignmentRequest extends FormRequest
                 'integer',
                 Rule::exists('rotation_groups', 'id')->where('is_active', true),
             ],
+        ];
+    }
+
+    /**
+     * Validaciones adicionales después de las reglas base.
+     * Necesario porque MySQL no detecta duplicados NULL con índice único compuesto.
+     */
+    public function after(): array
+    {
+        return [
+            function ($validator) {
+                // ── Guard 1: Coincidencia año académico ↔ sección ─────────────────────
+                $yearId    = (int) $this->route('academic_year');
+                $sectionId = (int) $this->input('section_id');
+
+                if ($sectionId) {
+                    $section = Section::select('id', 'academic_year_id')
+                        ->find($sectionId);
+
+                    if ($section && $section->academic_year_id !== $yearId) {
+                        $validator->errors()->add(
+                            'section_id',
+                            'La sección no pertenece al año académico seleccionado.'
+                        );
+                    }
+                }
+
+                // ── Guard 2: Duplicado con rotation_group_id = NULL ───────────────────
+                // MySQL permite múltiples NULLs en índices únicos; lo validamos a mano.
+                if ($validator->errors()->isEmpty()) {
+                    $rotationGroupId  = $this->input('rotation_group_id');
+                    $courseSubjectId  = (int) $this->input('course_subject_id');
+
+                    if (is_null($rotationGroupId)) {
+                        $exists = AcademicAssignment::where('academic_year_id',  $yearId)
+                            ->where('section_id',        $sectionId)
+                            ->where('course_subject_id', $courseSubjectId)
+                            ->whereNull('rotation_group_id')
+                            ->where('is_active', true)
+                            ->exists();
+
+                        if ($exists) {
+                            $validator->errors()->add(
+                                'course_subject_id',
+                                'Ya existe una asignación activa para esta materia, sección y año académico.'
+                            );
+                        }
+                    }
+                }
+            },
         ];
     }
 

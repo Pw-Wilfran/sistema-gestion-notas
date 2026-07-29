@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\AcademicYearStatus;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -32,7 +33,7 @@ class UpdateAcademicYearRequest extends FormRequest
             'year'              => ['sometimes', 'integer', 'min:2000', 'max:2100',
                                     Rule::unique('academic_years', 'year')->ignore($yearId)],
             'is_active'         => ['sometimes', 'boolean'],
-            'status'            => ['sometimes', Rule::in(['ACTIVE', 'INACTIVE', 'CLOSED'])],
+            'status'            => ['sometimes', Rule::in(AcademicYearStatus::values())],
             'start_date'        => ['sometimes', 'date'],
             'end_date'          => ['sometimes', 'date', 'after:start_date'],
         ];

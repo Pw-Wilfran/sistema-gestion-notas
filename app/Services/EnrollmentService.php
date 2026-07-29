@@ -2,12 +2,12 @@
 
 namespace App\Services;
 
+use App\Enums\AcademicYearStatus;
 use App\Models\Enrollment;
 use App\Models\Section;
 use App\Models\AcademicYear;
 use Illuminate\Support\Facades\DB;
-use App\Services\EnrollmentSubjectService;
-use Exception;
+use Illuminate\Validation\ValidationException;
 
 class EnrollmentService
 {
@@ -24,23 +24,26 @@ class EnrollmentService
                 $data['academic_year_id']
             );
 
-            if ($academicYear->status !== 'ACTIVE') {
-                throw new Exception(
-                    'The academic year is not active.'
-                );
+            if ($academicYear->status === AcademicYearStatus::CLOSED->value) {
+                throw ValidationException::withMessages([
+                    'academic_year_id' => 'No se pueden crear matrículas en un año académico cerrado.',
+                ]);
+            }
+
+            if ($academicYear->status !== AcademicYearStatus::ACTIVE->value) {
+                throw ValidationException::withMessages([
+                    'academic_year_id' => 'Solo se pueden crear matrículas en el año académico activo.',
+                ]);
             }
 
             $section = Section::findOrFail(
                 $data['section_id']
             );
 
-            if (
-                $section->academic_year_id !==
-                $academicYear->id
-            ) {
-                throw new Exception(
-                    'The section does not belong to the selected academic year.'
-                );
+            if ($section->academic_year_id !== $academicYear->id) {
+                throw ValidationException::withMessages([
+                    'section_id' => 'La sección no pertenece al año académico seleccionado.',
+                ]);
             }
 
             $exists = Enrollment::where(
@@ -54,9 +57,9 @@ class EnrollmentService
                 ->exists();
 
             if ($exists) {
-                throw new Exception(
-                    'Student is already enrolled in this academic year.'
-                );
+                throw ValidationException::withMessages([
+                    'student_id' => 'El estudiante ya tiene una matrícula en este año académico.',
+                ]);
             }
 
             $currentStudents = Enrollment::where(
@@ -66,12 +69,10 @@ class EnrollmentService
                 ->where('status', 'ACTIVE')
                 ->count();
 
-            if (
-                $currentStudents >= $section->capacity
-            ) {
-                throw new Exception(
-                    'Section capacity reached.'
-                );
+            if ($currentStudents >= $section->capacity) {
+                throw ValidationException::withMessages([
+                    'section_id' => 'La sección ha alcanzado su capacidad máxima de estudiantes.',
+                ]);
             }
 
             $listNumber = Enrollment::where(

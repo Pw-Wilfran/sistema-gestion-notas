@@ -5,7 +5,10 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreAcademicAssignmentRequest;
 use App\Http\Requests\UpdateAcademicAssignmentRequest;
+use App\Http\Resources\AcademicAssignmentListResource;
+use App\Http\Resources\AcademicAssignmentResource;
 use App\Models\AcademicAssignment;
+use App\Models\AcademicYear;
 use App\Services\AcademicAssignmentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,16 +22,28 @@ class AcademicAssignmentController extends Controller
     /**
      * GET /academic-years/{yearId}/assignments
      * Lista todas las asignaciones activas de un año académico.
+     * Devuelve una respuesta plana con metadatos del año y filtros activos.
      */
     public function index(Request $request, int $yearId): JsonResponse
     {
-        $assignments = $this->service->listForYear($yearId, $request->only([
-            'teacher_id',
-            'section_id',
-            'course_subject_id',
-        ]));
+        $filters = $request->only(['teacher_id', 'section_id', 'course_subject_id']);
 
-        return response()->json($assignments);
+        $academicYear = AcademicYear::select('id', 'year')->findOrFail($yearId);
+
+        $assignments = $this->service->listForYear($yearId, $filters);
+
+        return response()->json([
+            'academic_year' => [
+                'id'   => $academicYear->id,
+                'year' => $academicYear->year,
+            ],
+            'filters' => [
+                'teacher_id'       => $filters['teacher_id']        ?? null,
+                'section_id'       => $filters['section_id']        ?? null,
+                'course_subject_id'=> $filters['course_subject_id'] ?? null,
+            ],
+            'data' => AcademicAssignmentListResource::collection($assignments),
+        ]);
     }
 
     /**
@@ -41,7 +56,7 @@ class AcademicAssignmentController extends Controller
         $assignment = $this->service->create($data);
 
         return response()->json(
-            $this->service->findWithActivities($assignment->id),
+            new AcademicAssignmentResource($this->service->findWithActivities($assignment->id)),
             201
         );
     }
@@ -52,7 +67,7 @@ class AcademicAssignmentController extends Controller
     public function show(AcademicAssignment $assignment): JsonResponse
     {
         return response()->json(
-            $this->service->findWithActivities($assignment->id)
+            new AcademicAssignmentResource($this->service->findWithActivities($assignment->id))
         );
     }
 

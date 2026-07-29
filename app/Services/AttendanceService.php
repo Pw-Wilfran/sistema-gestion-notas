@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\AcademicYearStatus;
 use App\Models\Attendance;
 use App\Models\Period;
 use Illuminate\Support\Facades\Auth;
@@ -19,6 +20,7 @@ class AttendanceService
         $this->ensurePeriodIsOpen($data['period_id']);
         $this->ensureDateIsInPeriod($data['date'], $data['period_id']);
         $this->ensureAssignmentIsActive($data['assignment_id']);
+        $this->ensureYearIsActive($data['assignment_id']);
         $recordedBy = Auth::id();
 
         DB::transaction(function () use ($data, $recordedBy) {
@@ -60,6 +62,7 @@ class AttendanceService
         $this->ensurePeriodIsOpen($data['period_id']);
         $this->ensureDateIsInPeriod($data['date'], $data['period_id']);
         $this->ensureAssignmentIsActive($data['assignment_id']);
+        $this->ensureYearIsActive($data['assignment_id']);
         $this->ensureEnrollmentIsActive($data['enrollment_id']);
         $this->ensureStudentBelongsToAssignment($data['enrollment_id'], $data['assignment_id']);
         $this->ensureNoDuplicate($data['enrollment_id'], $data['assignment_id'], $data['date']);
@@ -217,6 +220,22 @@ class AttendanceService
         if (!$enrollment->is_active) {
             throw ValidationException::withMessages([
                 'enrollment_id' => 'No se puede registrar asistencia: la matrícula del estudiante está inactiva.'
+            ]);
+        }
+    }
+
+    /**
+     * Regla: El año académico de la asignación debe estar activo.
+     */
+    private function ensureYearIsActive(int $assignmentId): void
+    {
+        $assignment = \App\Models\AcademicAssignment::select('id', 'academic_year_id')
+            ->with(['academicYear:id,status'])
+            ->findOrFail($assignmentId);
+
+        if ($assignment->academicYear->status !== AcademicYearStatus::ACTIVE->value) {
+            throw ValidationException::withMessages([
+                'assignment_id' => 'No se puede registrar asistencia en un año académico que no está activo.',
             ]);
         }
     }
