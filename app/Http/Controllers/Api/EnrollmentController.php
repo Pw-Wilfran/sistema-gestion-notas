@@ -6,55 +6,172 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreEnrollmentRequest;
 use App\Http\Requests\UpdateEnrollmentRequest;
 use App\Http\Resources\EnrollmentResource;
+use App\Models\AcademicYear;
 use App\Models\Enrollment;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use App\Services\EnrollmentService;
+use Illuminate\Http\JsonResponse;
 
 class EnrollmentController extends Controller
 {
-
     public function __construct(
         private EnrollmentService $service
     ) {}
 
-    public function index(): AnonymousResourceCollection
+    // ─────────────────────────────────────────────────────────────────────────
+    //  GET /academic-years/{academic_year}/enrollments
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Listado de matrículas del año académico.
+     * Soporta filtros: ?section_id=, ?status=, ?search=
+     *
+     * Devuelve: academic_year + filters + summary + data[] (con permissions por item).
+     */
+    public function index(AcademicYear $academicYear): JsonResponse
     {
-        $enrollments = Enrollment::with(['student.user', 'section.course', 'academicYear', 'enrollmentSubjects.courseSubject.subject', 'enrollmentSubjects.rotationGroup',])
-            ->latest()
-            ->paginate(20);
+        $sectionId = request('section_id');
+        $status    = request('status');
+        $search    = request('search');
 
-        return EnrollmentResource::collection($enrollments);
-    }
+        $query = Enrollment::where('academic_year_id', $academicYear->id)
+            ->with(['student.user', 'section.course'])
+            ->withCount(['grades', 'attendances'])
+            ->when($sectionId, fn($q) => $q->where('section_id', $sectionId))
+            ->when($status,    fn($q) => $q->where('status', $status))
+            ->when($search,    fn($q) => $q->whereHas('student.user', function ($q) use ($search) {
+                $q->where('full_name', 'like', "%{$search}%")
+                  ->orWhere('document', 'like', "%{$search}%");
+            }))
+            ->orderBy('list_number');
 
-    public function store(
-        StoreEnrollmentRequest $request
-    ) {
-        $enrollment = $this->service->create(
-            $request->validated()
+        $enrollments = $query->get();
+
+        // Summary calculado en backend
+        $summary = [
+            'total'     => $enrollments->count(),
+            'active'    => $enrollments->where('status', 'ACTIVE')->count(),
+            'withdrawn' => $enrollments->where('status', 'WITHDRAWN')->count(),
+        ];
+
+        $data = $enrollments->map(fn(Enrollment $enrollment) =>
+            (new EnrollmentResource($enrollment))->toArray(request())
         );
 
-        return new EnrollmentResource(
-            $enrollment
+        return response()->json([
+            'academic_year' => [
+                'id'     => $academicYear->id,
+                'year'   => $academicYear->year,
+                'status' => $academicYear->status,
+            ],
+            'meta' => [
+                'can_create' => $academicYear->status === 'ACTIVE',
+            ],
+            'filters' => [
+                'section_id' => $sectionId ? (int) $sectionId : null,
+                'status'     => $status,
+                'search'     => $search,
+            ],
+            'summary' => $summary,
+            'data'    => $data,
+        ]);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  POST /academic-years/{academic_year}/enrollments
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Crea una matrícula. El año académico viene de la ruta.
+     * Genera automáticamente los EnrollmentSubjects.
+     */
+    public function store(StoreEnrollmentRequest $request, AcademicYear $academicYear): JsonResponse
+    {
+        $enrollment = $this->service->create($request->validated(), $academicYear);
+
+        return response()->json(
+            (new EnrollmentResource($enrollment->load(['student.user', 'section.course'])))->toArray(request()),
+            201
         );
     }
 
-    public function show(Enrollment $enrollment): EnrollmentResource
+    // ─────────────────────────────────────────────────────────────────────────
+    //  GET /enrollments/{enrollment}
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Detalle completo: datos del estudiante + sección + año + materias + permissions.
+     */
+    public function show(Enrollment $enrollment): JsonResponse
     {
-        return new EnrollmentResource($enrollment->load(['student.user', 'section.course', 'academicYear', 'enrollmentSubjects.courseSubject.subject', 'enrollmentSubjects.rotationGroup']));
+        $enrollment->load([
+            'student.user',
+            'student.guardians.user',
+            'section.course',
+            'academicYear',
+            'enrollmentSubjects.courseSubject.subject',
+        ]);
+
+        return response()->json(
+            (new EnrollmentResource($enrollment))->withDetails()->toArray(request())
+        );
     }
 
-    public function update(UpdateEnrollmentRequest $request, Enrollment $enrollment): EnrollmentResource
-    {
-        $enrollment->update($request->validated());
+    // ─────────────────────────────────────────────────────────────────────────
+    //  PUT /enrollments/{enrollment}
+    // ─────────────────────────────────────────────────────────────────────────
 
-        return new EnrollmentResource($enrollment->load(['student', 'section', 'academicYear']));
+    /**
+     * Edita campos permitidos: section_id, enrollment_date, observations, status.
+     * Nunca permite cambiar student_id ni academic_year_id.
+     */
+    public function update(UpdateEnrollmentRequest $request, Enrollment $enrollment): JsonResponse
+    {
+        $enrollment = $this->service->update($enrollment, $request->validated());
+
+        return response()->json(
+            (new EnrollmentResource($enrollment->load(['student.user', 'section.course'])))->toArray(request())
+        );
     }
 
+    // ─────────────────────────────────────────────────────────────────────────
+    //  DELETE /enrollments/{enrollment}
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Elimina la matrícula SOLO si no tiene datos académicos (notas, asistencia).
+     * Si ya tiene historia, usar /withdraw en su lugar.
+     */
     public function destroy(Enrollment $enrollment): JsonResponse
     {
+        if (!$this->service->canDelete($enrollment)) {
+            return response()->json([
+                'message' => 'No se puede eliminar esta matrícula porque tiene información académica registrada. Use la opción de retiro en su lugar.',
+            ], 422);
+        }
+
+        $enrollment->enrollmentSubjects()->delete();
         $enrollment->delete();
 
-        return response()->json(['message' => 'Enrollment deleted successfully.'], 200);
+        return response()->json([
+            'message' => 'Matrícula eliminada correctamente.',
+        ]);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  POST /enrollments/{enrollment}/withdraw
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Retira un estudiante (ACTIVE → WITHDRAWN).
+     * Más seguro que eliminar: mantiene el historial académico intacto.
+     */
+    public function withdraw(Enrollment $enrollment): JsonResponse
+    {
+        $enrollment = $this->service->withdraw($enrollment);
+
+        return response()->json([
+            'message'    => 'Estudiante retirado correctamente.',
+            'enrollment' => (new EnrollmentResource($enrollment->load(['student.user', 'section.course'])))->toArray(request()),
+        ]);
     }
 }

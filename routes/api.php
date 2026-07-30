@@ -140,23 +140,30 @@ Route::middleware(['api', 'auth:sanctum'])->group(function () {
         Route::post('assignments', [AcademicAssignmentController::class, 'store']);
         // Catálogos unificados: secciones, docentes, materias y grupos de rotación en 1 llamada
         Route::get('assignment-catalogs', [AssignmentCatalogController::class, 'index']);
+
+        // Períodos anidados bajo año académico
+        Route::get('periods',  [PeriodController::class, 'index']);
+        Route::post('periods', [PeriodController::class, 'store']);
+
+        // Eventos académicos anidados bajo año académico
+        Route::get('events',  [AcademicEventController::class, 'index']);
+        Route::post('events', [AcademicEventController::class, 'store']);
+
+        // Matrículas anidadas bajo año académico
+        Route::get('enrollments',  [EnrollmentController::class, 'index']);
+        Route::post('enrollments', [EnrollmentController::class, 'store']);
     });
 
-    //periods
-        Route::apiResource('periods', PeriodController::class);
-        Route::patch('periods/{period}/toggle', [PeriodController::class, 'toggle'])
-            ->name('periods.toggle');
-        Route::post('periods/close', [PeriodClosingController::class, 'close']);
-    
-    //enrollments
-    Route::apiResource('enrollments', EnrollmentController::class);
-    Route::patch('enrollments/{enrollment}/toggle', [EnrollmentController::class, 'toggle'])
-        ->name('enrollments.toggle');
+    // Matrículas — acciones individuales
+    Route::get('enrollments/{enrollment}',              [EnrollmentController::class, 'show']);
+    Route::put('enrollments/{enrollment}',              [EnrollmentController::class, 'update']);
+    Route::delete('enrollments/{enrollment}',           [EnrollmentController::class, 'destroy']);
+    Route::post('enrollments/{enrollment}/withdraw',    [EnrollmentController::class, 'withdraw']);
 
-    //academic events
-    Route::apiResource('academic-events', AcademicEventController::class);
-    Route::patch('academic-events/{academic_event}/toggle', [AcademicEventController::class, 'toggle'])
-        ->name('academic-events.toggle');
+    // Eventos académicos — acciones individuales
+    Route::get('events/{academicEvent}',    [AcademicEventController::class, 'show']);
+    Route::put('events/{academicEvent}',    [AcademicEventController::class, 'update']);
+    Route::delete('events/{academicEvent}', [AcademicEventController::class, 'destroy']);
 
     //rotation groups
     Route::apiResource('rotation-groups', RotationGroupController::class);
@@ -217,10 +224,22 @@ Route::middleware(['api', 'auth:sanctum'])->group(function () {
     Route::post('assignments/{assignment}/calculate-results', [PeriodResultController::class, 'calculateAssignment']);
     Route::post('sections/{section}/calculate-results', [PeriodResultController::class, 'calculateSection']);
 
-    // period closing
+    // period closing — show individual
     Route::get('period-closings/{periodClosing}', [PeriodClosingController::class, 'show']);
-    Route::post('period-closings/close', [PeriodClosingController::class, 'close']);
-    Route::post('periods/{period}/reopen', [PeriodClosingController::class, 'reopen']);
+
+    // ── Acciones sobre períodos individuales ──────────────────────────────────
+    // GET    /periods/{period}            -> Detalle con statistics + permissions
+    // PUT    /periods/{period}            -> Editar (validaciones por estado en PeriodService)
+    // DELETE /periods/{period}            -> Eliminar (solo INACTIVE sin actividades)
+    // POST   /periods/{period}/activate   -> Activar (valida orden y estado)
+    // POST   /periods/{period}/close      -> Cerrar (lanza cierre completo)
+    // POST   /periods/{period}/reopen     -> Reabrir (reversa del cierre)
+    Route::get('periods/{period}',           [PeriodController::class, 'show']);
+    Route::put('periods/{period}',           [PeriodController::class, 'update']);
+    Route::delete('periods/{period}',        [PeriodController::class, 'destroy']);
+    Route::post('periods/{period}/activate', [PeriodController::class, 'activate']);
+    Route::post('periods/{period}/close',    [PeriodClosingController::class, 'close']);
+    Route::post('periods/{period}/reopen',   [PeriodClosingController::class, 'reopen']);
 
     // report observations
     Route::apiResource('report-observations', ReportObservationController::class);

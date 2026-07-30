@@ -8,29 +8,32 @@ use Illuminate\Validation\Rule;
 
 class UpdateEnrollmentRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
     /**
-     * Get the validation rules that apply to the request.
-     *
      * @return array<string, ValidationRule|array<mixed>|string>
+     *
+     * NOTA: No se permite cambiar student_id ni academic_year_id.
+     *       Eso rompería todas las relaciones históricas (notas, asistencia, etc.).
+     *       Solo se puede reubicar de sección, ajustar la fecha u observación, o cambiar estado.
      */
     public function rules(): array
     {
         return [
-            'student_id'       => ['sometimes', 'integer', 'exists:students,id'],
-            'section_id'       => ['sometimes', 'integer', 'exists:sections,id'],
-            'academic_year_id' => ['sometimes', 'integer', 'exists:academic_years,id'],
-            'status'           => ['sometimes', Rule::in(['ACTIVE', 'INACTIVE', 'CLOSED'])],
-            'enrollment_date'  => ['sometimes', 'date'],
-            'list_number'      => ['sometimes', 'nullable', 'integer', 'min:1'],
-            'is_active'        => ['sometimes', 'boolean'],
+            'section_id'      => ['sometimes', 'integer', 'exists:sections,id'],
+            'enrollment_date' => ['sometimes', 'date'],
+            'observations'    => ['sometimes', 'nullable', 'string', 'max:500'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'section_id.exists'   => 'La sección seleccionada no existe.',
+            'enrollment_date.date'=> 'La fecha de matrícula no es válida.',
         ];
     }
 }

@@ -4,33 +4,39 @@ namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class StoreEnrollmentRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
     /**
-     * Get the validation rules that apply to the request.
-     *
      * @return array<string, ValidationRule|array<mixed>|string>
+     *
+     * NOTA: academic_year_id viene de la ruta ({academic_year}).
+     *       status, is_active y list_number los asigna el backend.
      */
     public function rules(): array
     {
         return [
-            'student_id'       => ['required', 'integer', 'exists:students,id'],
-            'section_id'       => ['required', 'integer', 'exists:sections,id'],
-            'academic_year_id' => ['required', 'integer', 'exists:academic_years,id'],
-            'status'           => ['required', Rule::in(['ACTIVE', 'INACTIVE', 'CLOSED'])],
-            'enrollment_date'  => ['required', 'date'],
-            'list_number'      => ['nullable', 'integer', 'min:1'],
-            'is_active'        => ['boolean'],
+            'student_id'      => ['required', 'integer', 'exists:students,id'],
+            'section_id'      => ['required', 'integer', 'exists:sections,id'],
+            'enrollment_date' => ['required', 'date'],
+            'observations'    => ['nullable', 'string', 'max:500'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'student_id.required'      => 'El estudiante es obligatorio.',
+            'student_id.exists'        => 'El estudiante seleccionado no existe.',
+            'section_id.required'      => 'La sección es obligatoria.',
+            'section_id.exists'        => 'La sección seleccionada no existe.',
+            'enrollment_date.required' => 'La fecha de matrícula es obligatoria.',
+            'enrollment_date.date'     => 'La fecha de matrícula no es válida.',
         ];
     }
 }

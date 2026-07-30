@@ -8,30 +8,35 @@ use Illuminate\Validation\Rule;
 
 class UpdateAcademicEventRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
     /**
-     * Get the validation rules that apply to the request.
-     *
      * @return array<string, ValidationRule|array<mixed>|string>
+     *
+     * NOTA: No se permite cambiar academic_year_id (el evento ya pertenece a un año).
+     *       No se expone created_by ni is_active al cliente.
+     *       Las restricciones por fecha (no editar eventos pasados) las maneja el controller.
      */
     public function rules(): array
     {
         return [
-            'academic_year_id' => ['sometimes', 'integer', 'exists:academic_years,id'],
-            'title'            => ['sometimes', 'string', 'max:200'],
-            'description'      => ['sometimes', 'nullable', 'string'],
-            'start_date'       => ['sometimes', 'date'],
-            'end_date'         => ['sometimes', 'date', 'after_or_equal:start_date'],
-            'type'             => ['sometimes', Rule::in(['HOLIDAY','EXAM','MEETING','REPORT_DELIVERY','RECOVERY','GENERAL'])],
-            'created_by'       => ['sometimes', 'integer', 'exists:users,id'],
-            'is_active'        => ['sometimes', 'boolean'],
+            'title'       => ['sometimes', 'string', 'max:150'],
+            'description' => ['sometimes', 'nullable', 'string'],
+            'start_date'  => ['sometimes', 'date'],
+            'end_date'    => ['sometimes', 'nullable', 'date', 'after_or_equal:start_date'],
+            'type'        => ['sometimes', Rule::in(['HOLIDAY', 'EXAM', 'MEETING', 'REPORT_DELIVERY', 'RECOVERY', 'GENERAL'])],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'title.max'               => 'El título no puede superar 150 caracteres.',
+            'end_date.after_or_equal' => 'La fecha de fin debe ser igual o posterior a la fecha de inicio.',
+            'type.in'                 => 'El tipo de evento no es válido.',
         ];
     }
 }

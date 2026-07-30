@@ -2,58 +2,58 @@
 
 namespace App\Services;
 
-use App\Enums\AcademicYearStatus;
+use App\Models\AcademicYear;
 use App\Models\Enrollment;
 use App\Models\Section;
-use App\Models\AcademicYear;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class EnrollmentService
 {
-
     public function __construct(
         private EnrollmentSubjectService $enrollmentSubjectService
     ) {}
 
-    public function create(array $data): Enrollment
+    // ─────────────────────────────────────────────────────────────────────────
+    //  CREAR
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Crea una matrícula y genera automáticamente los EnrollmentSubjects.
+     *
+     * @param array $data  Campos validados: student_id, section_id, enrollment_date, observations?
+     * @param AcademicYear $academicYear  Viene de la ruta, no del body.
+     */
+    public function create(array $data, AcademicYear $academicYear): Enrollment
     {
-        return DB::transaction(function () use ($data) {
+        return DB::transaction(function () use ($data, $academicYear) {
 
-            $academicYear = AcademicYear::findOrFail(
-                $data['academic_year_id']
-            );
-
-            if ($academicYear->status === AcademicYearStatus::CLOSED->value) {
+            // 1. Año académico no puede estar CLOSED
+            if ($academicYear->status === 'CLOSED') {
                 throw ValidationException::withMessages([
-                    'academic_year_id' => 'No se pueden crear matrículas en un año académico cerrado.',
+                    'academic_year' => 'No se pueden crear matrículas en un año académico cerrado.',
                 ]);
             }
 
-            if ($academicYear->status !== AcademicYearStatus::ACTIVE->value) {
+            // 2. El año debe estar ACTIVE para matricular
+            if ($academicYear->status !== 'ACTIVE') {
                 throw ValidationException::withMessages([
-                    'academic_year_id' => 'Solo se pueden crear matrículas en el año académico activo.',
+                    'academic_year' => 'Solo se pueden crear matrículas en el año académico activo.',
                 ]);
             }
 
-            $section = Section::findOrFail(
-                $data['section_id']
-            );
+            $section = Section::findOrFail($data['section_id']);
 
+            // 3. La sección debe pertenecer al mismo año académico
             if ($section->academic_year_id !== $academicYear->id) {
                 throw ValidationException::withMessages([
                     'section_id' => 'La sección no pertenece al año académico seleccionado.',
                 ]);
             }
 
-            $exists = Enrollment::where(
-                'student_id',
-                $data['student_id']
-            )
-                ->where(
-                    'academic_year_id',
-                    $data['academic_year_id']
-                )
+            // 4. El estudiante no puede tener otra matrícula en el mismo año
+            $exists = Enrollment::where('student_id', $data['student_id'])
+                ->where('academic_year_id', $academicYear->id)
                 ->exists();
 
             if ($exists) {
@@ -62,40 +62,117 @@ class EnrollmentService
                 ]);
             }
 
-            $currentStudents = Enrollment::where(
-                'section_id',
-                $section->id
-            )
+            // 5. La sección no puede estar sobre su capacidad
+            $currentStudents = Enrollment::where('section_id', $section->id)
                 ->where('status', 'ACTIVE')
                 ->count();
 
-            if ($currentStudents >= $section->capacity) {
+            if ($section->capacity && $currentStudents >= $section->capacity) {
                 throw ValidationException::withMessages([
-                    'section_id' => 'La sección ha alcanzado su capacidad máxima de estudiantes.',
+                    'section_id' => "La sección {$section->name} ha alcanzado su capacidad máxima ({$section->capacity} estudiantes).",
                 ]);
             }
 
-            $listNumber = Enrollment::where(
-                'section_id',
-                $section->id
-            )->max('list_number') + 1;
+            // Número de lista automático (máximo actual + 1)
+            $listNumber = Enrollment::where('section_id', $section->id)->max('list_number') + 1;
 
             $enrollment = Enrollment::create([
-                'student_id' => $data['student_id'],
-                'section_id' => $data['section_id'],
-                'academic_year_id' => $data['academic_year_id'],
-                'enrollment_date' => $data['enrollment_date'],
-                'list_number' => $listNumber,
-                'status' => 'ACTIVE',
-                'is_active' => true,
+                'student_id'       => $data['student_id'],
+                'section_id'       => $data['section_id'],
+                'academic_year_id' => $academicYear->id,
+                'enrollment_date'  => $data['enrollment_date'],
+                'observations'     => $data['observations'] ?? null,
+                'list_number'      => $listNumber,
+                'status'           => 'ACTIVE',
+                'is_active'        => true,
             ]);
 
-            $this->enrollmentSubjectService
-                ->generateForEnrollment(
-                    $enrollment->load('section')
-                );
+            // Generar automáticamente los EnrollmentSubjects (materias)
+            $this->enrollmentSubjectService->generateForEnrollment(
+                $enrollment->load('section')
+            );
 
             return $enrollment;
         });
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  ACTUALIZAR
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Actualiza una matrícula validando el cambio de sección.
+     */
+    public function update(Enrollment $enrollment, array $data): Enrollment
+    {
+        if ($enrollment->status === 'WITHDRAWN') {
+            throw ValidationException::withMessages([
+                'enrollment' => 'No se puede modificar una matrícula retirada.',
+            ]);
+        }
+
+        if (isset($data['section_id']) && $data['section_id'] != $enrollment->section_id) {
+            $newSection = Section::findOrFail($data['section_id']);
+
+            if ($newSection->academic_year_id !== $enrollment->academic_year_id) {
+                throw ValidationException::withMessages([
+                    'section_id' => 'La nueva sección no pertenece al mismo año académico de la matrícula.',
+                ]);
+            }
+
+            if ($newSection->capacity) {
+                $currentStudents = Enrollment::where('section_id', $newSection->id)
+                    ->where('status', 'ACTIVE')
+                    ->count();
+
+                if ($currentStudents >= $newSection->capacity) {
+                    throw ValidationException::withMessages([
+                        'section_id' => "La sección {$newSection->name} ha alcanzado su capacidad máxima ({$newSection->capacity} estudiantes).",
+                    ]);
+                }
+            }
+        }
+
+        $enrollment->update($data);
+
+        return $enrollment->fresh();
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  RETIRAR
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Cambia el estado de la matrícula a WITHDRAWN.
+     * Más seguro que eliminar: mantiene el historial académico.
+     */
+    public function withdraw(Enrollment $enrollment): Enrollment
+    {
+        if ($enrollment->status !== 'ACTIVE') {
+            throw ValidationException::withMessages([
+                'enrollment' => 'Solo se puede retirar una matrícula que esté activa.',
+            ]);
+        }
+
+        $enrollment->update([
+            'status'    => 'WITHDRAWN',
+            'is_active' => false,
+        ]);
+
+        return $enrollment->fresh();
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  ELIMINAR
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Verifica si la matrícula puede eliminarse (sin datos académicos).
+     */
+    public function canDelete(Enrollment $enrollment): bool
+    {
+        return !$enrollment->grades()->exists()
+            && !$enrollment->attendances()->exists()
+            && !$enrollment->periodResults()->exists();
     }
 }

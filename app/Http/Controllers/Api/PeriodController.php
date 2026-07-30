@@ -6,44 +6,134 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StorePeriodRequest;
 use App\Http\Requests\UpdatePeriodRequest;
 use App\Http\Resources\PeriodResource;
+use App\Models\AcademicYear;
 use App\Models\Period;
+use App\Services\PeriodService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class PeriodController extends Controller
 {
-    public function index(): AnonymousResourceCollection
+    public function __construct(private readonly PeriodService $service) {}
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  GET /academic-years/{academic_year}/periods
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Lista todos los períodos de un año académico.
+     * Devuelve: academic_year + summary + data[] con permissions por item.
+     */
+    public function index(AcademicYear $academicYear): JsonResponse
     {
-        $periods = Period::with('academicYear')
+        $periods = Period::where('academic_year_id', $academicYear->id)
+            ->withCount('activities')   // evita N+1 en can_delete
             ->orderBy('number')
-            ->paginate(20);
+            ->get();
 
-        return PeriodResource::collection($periods);
+        // Summary calculado en backend (Angular no lo calcula)
+        $activePeriod = $periods->firstWhere('status', 'ACTIVE');
+        $summary = [
+            'total_periods'    => $periods->count(),
+            'active_period'    => $activePeriod?->id,
+            'total_percentage' => (float) $periods->sum('percentage'),
+        ];
+
+        $data = $periods->map(function (Period $period) {
+            // activities_count viene del withCount — sin query adicional por período
+            return (new PeriodResource($period))
+                ->withHasActivities($period->activities_count > 0)
+                ->toArray(request());
+        });
+
+        return response()->json([
+            'academic_year' => [
+                'id'     => $academicYear->id,
+                'year'   => $academicYear->year,
+                'status' => $academicYear->status,
+            ],
+            'summary' => $summary,
+            'data'    => $data,
+        ]);
     }
 
-    public function store(StorePeriodRequest $request): PeriodResource
+    // ─────────────────────────────────────────────────────────────────────────
+    //  POST /academic-years/{academic_year}/periods
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Crea un nuevo período dentro del año académico indicado.
+     */
+    public function store(StorePeriodRequest $request, AcademicYear $academicYear): JsonResponse
     {
-        $period = Period::create($request->validated());
+        $period = $this->service->store($academicYear, $request->validated());
 
-        return new PeriodResource($period->load('academicYear'));
+        return response()->json(
+            (new PeriodResource($period))->toArray(request()),
+            201
+        );
     }
 
-    public function show(Period $period): PeriodResource
+    // ─────────────────────────────────────────────────────────────────────────
+    //  GET /periods/{period}
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Detalle de un período: incluye statistics + permissions.
+     */
+    public function show(Period $period): JsonResponse
     {
-        return new PeriodResource($period->load('academicYear'));
+        $resource = (new PeriodResource($period))->withStatistics();
+
+        return response()->json($resource->toArray(request()));
     }
 
-    public function update(UpdatePeriodRequest $request, Period $period): PeriodResource
+    // ─────────────────────────────────────────────────────────────────────────
+    //  PUT /periods/{period}
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Actualiza un período. Las restricciones por estado las maneja PeriodService.
+     */
+    public function update(UpdatePeriodRequest $request, Period $period): JsonResponse
     {
-        $period->update($request->validated());
+        $period = $this->service->update($period, $request->validated());
 
-        return new PeriodResource($period->load('academicYear'));
+        return response()->json(
+            (new PeriodResource($period))->toArray(request())
+        );
     }
 
+    // ─────────────────────────────────────────────────────────────────────────
+    //  DELETE /periods/{period}
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Elimina un período (solo si está INACTIVE y sin actividades).
+     */
     public function destroy(Period $period): JsonResponse
     {
-        $period->delete();
+        $this->service->destroy($period);
 
-        return response()->json(['message' => 'Period deleted successfully.'], 200);
+        return response()->json([
+            'message' => 'Período eliminado correctamente.',
+        ]);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  POST /periods/{period}/activate
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Activa un período. Valida orden, estado del año y que no haya otro activo.
+     */
+    public function activate(Period $period): JsonResponse
+    {
+        $result = $this->service->activate($period);
+
+        return response()->json([
+            'message'         => 'Período activado correctamente.',
+            'current_period'  => $result['current_period'],
+            'previous_period' => $result['previous_period'],
+        ]);
     }
 }

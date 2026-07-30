@@ -3,7 +3,6 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class ClosePeriodRequest extends FormRequest
 {
@@ -12,26 +11,25 @@ class ClosePeriodRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true; // TODO: Add real authorization logic
+        return true;
     }
 
     /**
      * Get the validation rules that apply to the request.
+     *
+     * NOTA: El period_id viene de la ruta: POST /periods/{period}/close
+     *       Ya no se recibe en el body. Solo se acepta observations (opcional).
      *
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
         return [
-            'period_id' => [
-                'required',
-                'exists:periods,id'
-            ],
             'observations' => [
                 'nullable',
                 'string',
-                'max:1000'
-            ]
+                'max:1000',
+            ],
         ];
     }
 }
