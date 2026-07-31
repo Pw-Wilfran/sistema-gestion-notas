@@ -28,21 +28,20 @@ class ActivityController extends Controller
             'period_id' => ['nullable', 'integer', 'exists:periods,id'],
         ]);
 
+        $query = Activity::with('period:id,name,number')
+            ->withCount('grades')
+            ->forAssignment($assignment->id)
+            ->active();
+
         if ($request->filled('period_id')) {
-            $activities = $this->service->listForAssignmentAndPeriod(
-                $assignment->id,
-                $request->integer('period_id')
-            );
-        } else {
-            $activities = Activity::with('period:id,name,number')
-                ->forAssignment($assignment->id)
-                ->active()
-                ->orderBy('period_id')
-                ->orderBy('due_date')
-                ->get();
+            $query->forPeriod($request->integer('period_id'));
         }
 
-        return response()->json($activities);
+        $activities = $query->orderBy('period_id')
+            ->orderBy('due_date')
+            ->get();
+
+        return response()->json(\App\Http\Resources\ActivityResource::collection($activities));
     }
 
     /**
@@ -73,32 +72,25 @@ class ActivityController extends Controller
 
         $activity = $this->service->create($assignment, $data);
 
-        return response()->json($activity->load('period:id,name,number'), 201);
+        return response()->json(new \App\Http\Resources\ActivityResource($activity->load('period:id,name,number')->loadCount('grades')), 201);
     }
 
     /**
-     * GET /assignments/{assignment}/activities/{activity}
+     * GET /activities/{activity}
      */
-    public function show(AcademicAssignment $assignment, Activity $activity): JsonResponse
+    public function show(Activity $activity): JsonResponse
     {
-        $this->ensureActivityBelongsToAssignment($activity, $assignment);
-
-        return response()->json($activity->load([
+        return response()->json(new \App\Http\Resources\ActivityResource($activity->load([
             'period:id,name,number',
-            'grades',
-        ]));
+            'assignment'
+        ])->loadCount('grades')));
     }
 
     /**
-     * PUT /assignments/{assignment}/activities/{activity}
+     * PUT /activities/{activity}
      */
-    public function update(
-        UpdateActivityRequest $request,
-        AcademicAssignment $assignment,
-        Activity $activity
-    ): JsonResponse {
-        $this->ensureActivityBelongsToAssignment($activity, $assignment);
-
+    public function update(UpdateActivityRequest $request, Activity $activity): JsonResponse 
+    {
         // Regla 9: Bloquear si el periodo está cerrado
         if ($activity->period->status === 'CLOSED') {
             throw ValidationException::withMessages([
@@ -108,16 +100,14 @@ class ActivityController extends Controller
 
         $updated = $this->service->update($activity, $request->validated());
 
-        return response()->json($updated->load('period:id,name,number'));
+        return response()->json(new \App\Http\Resources\ActivityResource($updated->load('period:id,name,number')->loadCount('grades')));
     }
 
     /**
-     * DELETE /assignments/{assignment}/activities/{activity}
+     * DELETE /activities/{activity}
      */
-    public function destroy(AcademicAssignment $assignment, Activity $activity): JsonResponse
+    public function destroy(Activity $activity): JsonResponse
     {
-        $this->ensureActivityBelongsToAssignment($activity, $assignment);
-
         // Regla 9: Bloquear si el periodo está cerrado
         if ($activity->period->status === 'CLOSED') {
             throw ValidationException::withMessages([
@@ -128,18 +118,5 @@ class ActivityController extends Controller
         $this->service->deactivate($activity);
 
         return response()->json(['message' => 'Actividad desactivada correctamente.']);
-    }
-
-    // ─────────────────────────────────────────
-    //  PRIVATE
-    // ─────────────────────────────────────────
-
-    private function ensureActivityBelongsToAssignment(Activity $activity, AcademicAssignment $assignment): void
-    {
-        abort_if(
-            $activity->assignment_id !== $assignment->id,
-            404,
-            'La actividad no pertenece a esta asignación.'
-        );
     }
 }

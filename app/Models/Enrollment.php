@@ -16,12 +16,14 @@ class Enrollment extends Model
         'academic_year_id',
         'status',
         'enrollment_date',
+        'observations',
         'list_number',
         'is_active',
     ];
 
     protected $casts = [
         'enrollment_date' => 'date',
+        'observations'    => 'string',
         'is_active'       => 'boolean',
     ];
 

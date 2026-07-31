@@ -17,8 +17,9 @@ return new class extends Migration
             $table->unsignedBigInteger('student_id');
             $table->unsignedBigInteger('section_id');
             $table->unsignedBigInteger('academic_year_id');
-            $table->enum('status', ['ACTIVE', 'INACTIVE', 'CLOSED'])->default('ACTIVE');
+            $table->enum('status', ['ACTIVE', 'WITHDRAWN', 'INACTIVE', 'CLOSED'])->default('ACTIVE');
             $table->date('enrollment_date');
+            $table->text('observations')->nullable();
             $table->unsignedSmallInteger('list_number')->nullable();
             $table->boolean('is_active')->default(true);
 

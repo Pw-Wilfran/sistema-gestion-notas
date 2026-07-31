@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\ReportType;
 use App\Models\Period;
 use App\Models\Enrollment;
 use App\Models\CourseSubject;
@@ -102,10 +103,11 @@ class AcademicSimulationSeeder extends Seeder
         foreach ($enrollments as $enrollment) {
             foreach ($periods as $period) {
                 try {
-                    app(\App\Services\ReportCardService::class)->generate(
+                    app(\App\Services\ReportCardService::class)->generateForStudent(
                         $enrollment->id,
                         $period->id,
-                        'PERIOD',
+                        ReportType::PERIOD,
+                        false,
                         $admin
                     );
                 } catch (\Exception $e) {
@@ -113,10 +115,11 @@ class AcademicSimulationSeeder extends Seeder
                 }
             }
             try {
-                app(\App\Services\ReportCardService::class)->generate(
+                app(\App\Services\ReportCardService::class)->generateForStudent(
                     $enrollment->id,
                     null,
-                    'FINAL',
+                    ReportType::FINAL,
+                    false,
                     $admin
                 );
             } catch (\Exception $e) {

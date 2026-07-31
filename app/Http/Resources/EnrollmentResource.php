@@ -48,8 +48,12 @@ class EnrollmentResource extends JsonResource
             'section' => [
                 'id'       => $this->section?->id,
                 'name'     => $this->section?->name,
-                'course'   => $this->section?->course?->name,
                 'capacity' => $this->section?->capacity,
+                'course'=> [
+                    'id'=> $this->section?->course?->id,
+                    'name' => $this->section?->course?->name,
+                ]
+                
             ],
 
             'permissions' => [
