@@ -114,7 +114,7 @@ class AcademicAssignmentService
         return $query->orderBy('section_id')->get();
     }
 
-    public function findWithActivities(int $id): AcademicAssignment
+    public function findForDashboard(int $id): AcademicAssignment
     {
         return AcademicAssignment::with([
             'teacher:id,user_id,document',
@@ -124,8 +124,18 @@ class AcademicAssignmentService
             'courseSubject.course:id,name',
             'rotationGroup:id,name',
             'section:id,course_id,name',
-            'activities' => fn ($q) => $q->active()->with('period:id,name,number'),
-        ])->findOrFail($id);
+            'academicYear:id,year',
+            'academicYear.periods' => function ($q) {
+                $q->select('id', 'academic_year_id', 'name', 'number', 'status')
+                  ->where('is_active', true)
+                  ->orderBy('number');
+            },
+        ])
+        ->withCount([
+            'activities as activities_count' => fn($q) => $q->active(),
+            'grades as grades_registered' // This uses the hasManyThrough relation
+        ])
+        ->findOrFail($id);
     }
 
 

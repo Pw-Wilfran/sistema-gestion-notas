@@ -56,7 +56,7 @@ class AcademicAssignmentController extends Controller
         $assignment = $this->service->create($data);
 
         return response()->json(
-            new AcademicAssignmentResource($this->service->findWithActivities($assignment->id)),
+            new AcademicAssignmentResource($this->service->findForDashboard($assignment->id)),
             201
         );
     }
@@ -67,7 +67,7 @@ class AcademicAssignmentController extends Controller
     public function show(AcademicAssignment $assignment): JsonResponse
     {
         return response()->json(
-            new AcademicAssignmentResource($this->service->findWithActivities($assignment->id))
+            new AcademicAssignmentResource($this->service->findForDashboard($assignment->id))
         );
     }
 

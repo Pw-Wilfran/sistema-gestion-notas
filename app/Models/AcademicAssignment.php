@@ -74,6 +74,14 @@ class AcademicAssignment extends Model
     }
 
     /**
+     * Relación 1:N — Una asignación tiene varias calificaciones a través de sus actividades.
+     */
+    public function grades()
+    {
+        return $this->hasManyThrough(Grade::class, Activity::class, 'assignment_id', 'activity_id');
+    }
+
+    /**
      * Relación 1:N — Una asignación tiene registros de asistencia.
      */
     public function attendances()
@@ -129,4 +137,46 @@ class AcademicAssignment extends Model
             ->sum('percentage');
     }
 
+    /**
+     * Retorna el número de estudiantes de esta asignación.
+     */
+    public function getStudentsCount(): int
+    {
+        if ($this->rotation_group_id) {
+            return \App\Models\EnrollmentSubject::where('rotation_group_id', $this->rotation_group_id)
+                ->where('course_subject_id', $this->course_subject_id)
+                ->where('is_active', true)
+                ->count();
+        }
+
+        return \App\Models\Enrollment::where('section_id', $this->section_id)
+            ->where('is_active', true)
+            ->count();
+    }
+
+    /**
+     * Retorna las matrículas (estudiantes) de esta asignación.
+     * Soporta tanto grupos de rotación como secciones regulares.
+     */
+    public function getEnrollments()
+    {
+        if ($this->rotation_group_id) {
+            // Estudiantes de un grupo de rotación
+            $enrollmentIds = \App\Models\EnrollmentSubject::where('rotation_group_id', $this->rotation_group_id)
+                ->where('course_subject_id', $this->course_subject_id)
+                ->where('is_active', true)
+                ->pluck('enrollment_id');
+
+            return \App\Models\Enrollment::with('student.user')
+                ->whereIn('id', $enrollmentIds)
+                ->where('is_active', true)
+                ->get();
+        }
+
+        // Estudiantes de una sección regular
+        return \App\Models\Enrollment::with('student.user')
+            ->where('section_id', $this->section_id)
+            ->where('is_active', true)
+            ->get();
+    }
 }

@@ -16,7 +16,6 @@ return new class extends Migration
 
             $table->unsignedBigInteger('enrollment_id');
             $table->unsignedBigInteger('activity_id');
-            $table->unsignedBigInteger('course_subject_id');
             $table->unsignedBigInteger('graded_by'); // FK -> users.id_user
             $table->decimal('value', 5, 2);
             $table->timestamps(); // created_at + updated_at
@@ -29,10 +28,6 @@ return new class extends Migration
                 ->references('id')->on('activities')
                 ->onDelete('cascade');
 
-            $table->foreign('course_subject_id')
-                ->references('id')->on('course_subjects')
-                ->onDelete('restrict');
-
             $table->foreign('graded_by')
                 ->references('id')->on('users')
                 ->onDelete('restrict');
@@ -40,7 +35,7 @@ return new class extends Migration
             // Un estudiante solo puede tener una nota por actividad
             $table->unique(['enrollment_id', 'activity_id'], 'uq_grade_enrollment_activity');
 
-            $table->index(['enrollment_id', 'course_subject_id']);
+            $table->index(['enrollment_id']);
 
         });
     }

@@ -156,4 +156,14 @@ class User extends Authenticatable
     {
         return $this->email;
     }
+
+    /**
+     * Verifica si el usuario tiene un rol específico.
+     * @param string $roleName
+     * @return bool
+     */
+    public function hasRole(string $roleName): bool
+    {
+        return $this->roles()->where('name', $roleName)->exists();
+    }
 }

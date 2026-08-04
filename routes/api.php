@@ -33,11 +33,9 @@ use App\Http\Controllers\Api\EnrollmentSubjectController;
 use App\Http\Controllers\Api\AcademicAssignmentController;
 use App\Http\Controllers\Api\AssignmentCatalogController;
 use App\Http\Controllers\Api\ActivityController;
+use App\Http\Controllers\Api\ActivityGradebookController;
 use App\Http\Controllers\Api\ReportObservationController;
 use App\Http\Controllers\Api\ReportCardController;
-
-
-
 
 
 // Auth routes
@@ -206,9 +204,11 @@ Route::middleware(['api', 'auth:sanctum'])->group(function () {
     Route::post('assignments/{assignment}/activities', [ActivityController::class, 'store']);
     Route::get('assignments/{assignment}/activities/summary', [ActivityController::class, 'summary']);
 
-    // grades
-    Route::get('activities/{activity}/grades', [GradeController::class, 'index']);
-    Route::post('activities/{activity}/grades', [GradeController::class, 'store']);
+    // gradebook (Reemplaza a los antiguos de notas por actividad)
+    Route::get('activities/{activity}/gradebook', [ActivityGradebookController::class, 'show']);
+    Route::put('activities/{activity}/gradebook', [ActivityGradebookController::class, 'update']);
+
+    // grades individuales (actualizar, eliminar)
     Route::apiResource('grades', GradeController::class)->only(['update', 'destroy']);
 
     // attendance

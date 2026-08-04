@@ -12,7 +12,6 @@ class Grade extends Model
     protected $fillable = [
         'enrollment_id',
         'activity_id',
-        'course_subject_id',
         'graded_by',
         'value',
     ];
@@ -41,13 +40,7 @@ class Grade extends Model
         return $this->belongsTo(Activity::class, 'activity_id');
     }
 
-    /**
-     * Relación N:1 — Pertenece a una materia-grado.
-     */
-    public function courseSubject()
-    {
-        return $this->belongsTo(CourseSubject::class, 'course_subject_id');
-    }
+
 
     /**
      * Relación N:1 — Fue calificada por un usuario.
