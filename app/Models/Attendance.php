@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AttendanceStatus;
 use Illuminate\Database\Eloquent\Model;
 
 class Attendance extends Model
@@ -22,7 +23,7 @@ class Attendance extends Model
 
     protected $casts = [
         'date'   => 'date',
-        'status' => 'string', // ENUM: PRESENT, ABSENT, LATE, JUSTIFIED
+        'status' => AttendanceStatus::class,
     ];
 
     // ─── RELACIONES ───────────────────────────────────────────

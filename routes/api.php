@@ -213,9 +213,11 @@ Route::middleware(['api', 'auth:sanctum'])->group(function () {
 
     // attendance
     Route::get('assignments/{assignment}/attendances', [AttendanceController::class, 'index']);
+    Route::get('assignments/{assignment}/attendances/form', [AttendanceController::class, 'form']);
+    Route::post('attendances/bulk', [AttendanceController::class, 'storeBulk']);
+    Route::put('attendances/bulk', [AttendanceController::class, 'storeBulk']);
+    Route::get('enrollments/{enrollment}/attendances', [AttendanceController::class, 'studentHistory']);
     Route::get('enrollments/{enrollment}/attendance-stats', [AttendanceController::class, 'studentStats']);
-    Route::post('attendances/bulk', [AttendanceController::class, 'store']);
-    Route::apiResource('attendances', AttendanceController::class)->only(['show', 'update', 'destroy']);
 
     // period results - NO CRUD MANUAL, solo lectura y cálculo
     Route::get('period-results', [PeriodResultController::class, 'index']);

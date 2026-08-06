@@ -114,7 +114,6 @@ class ActivityGradebookService
             $upsertData[] = [
                 'enrollment_id'     => $grade['enrollment_id'],
                 'activity_id'       => $activity->id,
-                'course_subject_id' => $courseSubjectId,
                 'value'             => $val,
                 'graded_by'         => $gradedBy,
                 'created_at'        => $now,
