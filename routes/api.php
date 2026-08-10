@@ -249,7 +249,7 @@ Route::middleware(['api', 'auth:sanctum'])->group(function () {
     // recoveries
     Route::get('recoveries', [RecoveryController::class, 'index']);
     Route::get('recoveries/{recovery}', [RecoveryController::class, 'show']);
-    Route::post('recoveries/check-eligibility', [RecoveryController::class, 'checkEligibility']);
+    Route::get('assignments/{assignment}/recoveries/form', [RecoveryController::class, 'form']);
     Route::post('recoveries', [RecoveryController::class, 'store']);
     Route::put('recoveries/{recovery}', [RecoveryController::class, 'update']);
     Route::patch('recoveries/{recovery}', [RecoveryController::class, 'update']);

@@ -22,12 +22,12 @@ class AcademicStructureSeeder extends Seeder
         
         // 2. Crear Cursos
         $courses = [
-            ['name' => '6°', 'level' => 6],
-            ['name' => '7°', 'level' => 7],
-            ['name' => '8°', 'level' => 8],
-            ['name' => '9°', 'level' => 9],
-            ['name' => '10°', 'level' => 10],
-            ['name' => '11°', 'level' => 11],
+            ['name' => '6°', 'level' => 6, 'academic_stage' => 'BASIC_SECONDARY'],
+            ['name' => '7°', 'level' => 7, 'academic_stage' => 'BASIC_SECONDARY'],
+            ['name' => '8°', 'level' => 8, 'academic_stage' => 'BASIC_SECONDARY'],
+            ['name' => '9°', 'level' => 9, 'academic_stage' => 'BASIC_SECONDARY'],
+            ['name' => '10°', 'level' => 10, 'academic_stage' => 'ACADEMIC'],
+            ['name' => '11°', 'level' => 11, 'academic_stage' => 'ACADEMIC'],
         ];
 
         $courseModels = [];
@@ -35,6 +35,7 @@ class AcademicStructureSeeder extends Seeder
             $courseModels[] = Course::create([
                 'name' => $courseData['name'],
                 'level' => $courseData['level'],
+                'academic_stage' => $courseData['academic_stage'],
                 'is_active' => true,
             ]);
         }

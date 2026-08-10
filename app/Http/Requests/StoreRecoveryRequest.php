@@ -15,7 +15,7 @@ class StoreRecoveryRequest extends FormRequest
     {
         return [
             'enrollment_id'     => ['required', 'exists:enrollments,id'],
-            'course_subject_id' => ['required', 'exists:course_subjects,id'],
+            'assignment_id'     => ['required', 'exists:academic_assignments,id'],
             'period_id'         => ['required', 'exists:periods,id'],
             'teacher_id'        => ['required', 'exists:teachers,id'],
             'recovery_score'    => ['required', 'numeric', 'min:0'],

@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Enums\ReportType;
+use App\Enums\RecoveryStatus;
 use App\Models\Period;
 use App\Models\Enrollment;
 use App\Models\CourseSubject;
@@ -84,19 +85,26 @@ class AcademicSimulationSeeder extends Seeder
                 ->orderBy('id', 'desc')
                 ->first();
                 
-            Recovery::create([
-                'enrollment_id' => $failedResult->enrollment_id,
-                'course_subject_id' => $failedResult->course_subject_id,
-                'period_id' => $periodResult ? $periodResult->period_id : Period::first()->id,
-                'teacher_id' => \App\Models\Teacher::inRandomOrder()->first()->id,
-                'previous_score' => $failedResult->final_average,
-                'recovery_score' => fake()->randomFloat(2, 3.0, 5.0),
-                'final_score' => fake()->randomFloat(2, 3.0, 5.0),
-                'recovery_date' => fake()->date(),
-                'status' => 'PENDING',
-                'attempt_number' => 1,
-                'created_by' => $admin->id,
-            ]);
+            $enrollment = Enrollment::find($failedResult->enrollment_id);
+            $assignment = AcademicAssignment::where('course_subject_id', $failedResult->course_subject_id)
+                ->where('section_id', $enrollment->section_id)
+                ->first();
+
+            if ($assignment) {
+                Recovery::create([
+                    'enrollment_id' => $failedResult->enrollment_id,
+                    'assignment_id' => $assignment->id,
+                    'period_id' => $periodResult ? $periodResult->period_id : Period::first()->id,
+                    'teacher_id' => $assignment->teacher_id,
+                    'previous_score' => $failedResult->final_average,
+                    'recovery_score' => fake()->randomFloat(2, 3.0, 5.0),
+                    'final_score' => fake()->randomFloat(2, 3.0, 5.0),
+                    'recovery_date' => fake()->date(),
+                    'status' => RecoveryStatus::COMPLETED,
+                    'attempt_number' => 1,
+                    'created_by' => $admin->id,
+                ]);
+            }
         }
 
         $this->command->info('Generando boletines...');

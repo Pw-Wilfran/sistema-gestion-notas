@@ -4,35 +4,33 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreRecoveryRequest;
+use App\Http\Requests\UpdateRecoveryRequest;
 use App\Http\Resources\RecoveryResource;
 use App\Models\Recovery;
+use App\Models\AcademicAssignment;
+use App\Models\PeriodResult;
+use App\Models\PeriodClosing;
 use App\Services\RecoveryService;
+use App\Enums\RecoveryStatus;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
-use App\Http\Requests\UpdateRecoveryRequest;
-
 class RecoveryController extends Controller
 {
-    protected RecoveryService $recoveryService;
-
-    public function __construct(RecoveryService $recoveryService)
-    {
-        $this->recoveryService = $recoveryService;
-    }
+    public function __construct(
+        protected RecoveryService $recoveryService
+    ) {}
 
     /**
      * GET /api/recoveries
      */
     public function index(Request $request): AnonymousResourceCollection
     {
-        $recoveries = Recovery::with(['enrollment.student.user', 'courseSubject.subject', 'period', 'teacher.user', 'creator'])
+        $recoveries = Recovery::with(['enrollment.student.user', 'assignment.courseSubject.subject', 'period', 'teacher.user', 'creator'])
             ->when($request->enrollment_id, fn($q) => $q->where('enrollment_id', $request->enrollment_id))
             ->when($request->period_id, fn($q) => $q->where('period_id', $request->period_id))
-            ->when($request->section_id, function($q) use ($request) {
-                $q->whereHas('enrollment', fn($sq) => $sq->where('section_id', $request->section_id));
-            })
+            ->when($request->assignment_id, fn($q) => $q->where('assignment_id', $request->assignment_id))
             ->when($request->status, fn($q) => $q->where('status', $request->status))
             ->latest()
             ->paginate($request->per_page ?? 20);
@@ -41,24 +39,79 @@ class RecoveryController extends Controller
     }
 
     /**
-     * POST /api/recoveries/check-eligibility
-     * Verifica si un estudiante es elegible para recuperación.
+     * GET /api/assignments/{assignment}/recoveries/form
+     * Retorna únicamente estudiantes reprobados elegibles para recuperación.
      */
-    public function checkEligibility(Request $request): JsonResponse
+    public function form(Request $request, AcademicAssignment $assignment): JsonResponse
     {
         $request->validate([
-            'enrollment_id'     => ['required', 'exists:enrollments,id'],
-            'course_subject_id' => ['required', 'exists:course_subjects,id'],
-            'period_id'         => ['required', 'exists:periods,id'],
+            'period_id' => ['required', 'exists:periods,id'],
         ]);
 
-        $result = $this->recoveryService->isEligibleForRecovery(
-            $request->enrollment_id,
-            $request->course_subject_id,
-            $request->period_id
-        );
+        $periodId = $request->period_id;
+        $period = \App\Models\Period::findOrFail($periodId);
+        
+        $assignment->load(['courseSubject.subject', 'section']);
 
-        return response()->json($result);
+        // Validar que el periodo está cerrado y las recuperaciones habilitadas
+        $periodClosing = PeriodClosing::where('period_id', $periodId)->first();
+        if (!$periodClosing || !$periodClosing->grades_closed || !$periodClosing->recoveries_enabled) {
+            return response()->json([
+                'message' => 'El registro de recuperaciones no está habilitado para este periodo.',
+                'data' => []
+            ], 403);
+        }
+
+        $gradingSystem = $assignment->section->academicYear->gradingSystem;
+        $passingScore = $gradingSystem ? (float) $gradingSystem->passing_score : 3.0;
+
+        $failedResults = PeriodResult::with('enrollment.student.user')
+            ->where('period_id', $periodId)
+            ->where('course_subject_id', $assignment->course_subject_id)
+            ->where('subject_average', '<', $passingScore)
+            ->get();
+            
+        $totalFailed = $failedResults->count();
+        $recoveriesCreated = 0;
+
+        $eligibleStudents = $failedResults->map(function ($result) use ($assignment, $periodId, $passingScore, &$recoveriesCreated) {
+            $hasRecovery = Recovery::where('enrollment_id', $result->enrollment_id)
+                ->where('assignment_id', $assignment->id)
+                ->where('period_id', $periodId)
+                ->where('status', '!=', RecoveryStatus::CANCELLED)
+                ->exists();
+
+            if ($hasRecovery) {
+                $recoveriesCreated++;
+                return null;
+            }
+
+            return [
+                'enrollment_id'  => $result->enrollment_id,
+                'student_name'   => $result->enrollment->student->user->full_name ?? 'N/A',
+                'current_grade' => (float) $result->subject_average,
+                'passing_score'  => $passingScore,
+                'already_has_recovery' => false
+            ];
+        })->filter()->values();
+
+        return response()->json([
+            'assignment' => [
+                'id' => $assignment->id,
+                'subject' => $assignment->courseSubject?->subject?->name ?? 'N/A',
+                'section' => $assignment->section?->name ?? 'N/A'
+            ],
+            'period' => [
+                'id' => $period->id,
+                'name' => $period->name
+            ],
+            'summary' => [
+                'failed_students' => $totalFailed,
+                'recoveries_created' => $recoveriesCreated,
+                'remaining' => $totalFailed - $recoveriesCreated
+            ],
+            'students' => $eligibleStudents
+        ]);
     }
 
     /**
@@ -71,7 +124,7 @@ class RecoveryController extends Controller
 
             return response()->json([
                 'message' => 'Recuperación registrada exitosamente.',
-                'data'    => new RecoveryResource($recovery->load(['enrollment.student.user', 'courseSubject.subject', 'period', 'teacher.user']))
+                'data'    => new RecoveryResource($recovery->load(['enrollment.student.user', 'assignment.courseSubject.subject', 'period', 'teacher.user']))
             ], 201);
         } catch (\Exception $e) {
             return response()->json(['message' => $e->getMessage()], 422);
@@ -83,7 +136,7 @@ class RecoveryController extends Controller
      */
     public function show(Recovery $recovery): RecoveryResource
     {
-        return new RecoveryResource($recovery->load(['enrollment.student.user', 'courseSubject.subject', 'period', 'teacher.user', 'creator']));
+        return new RecoveryResource($recovery->load(['enrollment.student.user', 'assignment.courseSubject.subject', 'period', 'teacher.user', 'creator']));
     }
 
     /**
@@ -96,7 +149,7 @@ class RecoveryController extends Controller
 
             return response()->json([
                 'message' => 'Recuperación actualizada exitosamente.',
-                'data'    => new RecoveryResource($updated->load(['enrollment.student.user', 'courseSubject.subject', 'period', 'teacher.user']))
+                'data'    => new RecoveryResource($updated->load(['enrollment.student.user', 'assignment.courseSubject.subject', 'period', 'teacher.user']))
             ]);
         } catch (\Exception $e) {
             return response()->json(['message' => $e->getMessage()], 422);
@@ -113,7 +166,7 @@ class RecoveryController extends Controller
 
             return response()->json([
                 'message' => 'Recuperación cancelada exitosamente. El resultado del periodo ha sido restaurado.',
-                'data'    => new RecoveryResource($cancelled->load(['enrollment.student.user', 'courseSubject.subject', 'period', 'teacher.user']))
+                'data'    => new RecoveryResource($cancelled->load(['enrollment.student.user', 'assignment.courseSubject.subject', 'period', 'teacher.user']))
             ]);
         } catch (\Exception $e) {
             return response()->json(['message' => $e->getMessage()], 422);
@@ -122,10 +175,42 @@ class RecoveryController extends Controller
 
     /**
      * DELETE /api/recoveries/{recovery}
-     * No se recomienda permitir eliminar una recuperación.
      */
     public function destroy(Recovery $recovery): JsonResponse
     {
-        return response()->json(['message' => 'La eliminación de recuperaciones no está permitida por integridad académica. En su lugar, use la cancelación.'], 403);
+        return response()->json(['message' => 'La eliminación de recuperaciones no está permitida por integridad académica. En su lugar, use la edición o cancelación.'], 403);
+    }
+    
+    /**
+     * GET /api/recoveries/statistics
+     */
+    public function statistics(Request $request): JsonResponse
+    {
+        $query = Recovery::query();
+        
+        if ($request->period_id) {
+            $query->where('period_id', $request->period_id);
+        }
+        if ($request->assignment_id) {
+            $query->where('assignment_id', $request->assignment_id);
+        }
+        
+        $total = (clone $query)->count();
+        $completed = (clone $query)->where('status', RecoveryStatus::COMPLETED)->count();
+        $pending = (clone $query)->where('status', RecoveryStatus::PENDING)->count();
+        $cancelled = (clone $query)->where('status', RecoveryStatus::CANCELLED)->count();
+        
+        // Asumiendo que tenemos una manera de saber si aprobaron.
+        // Como guardamos la nota final, podemos comparar, pero requeriría el grading system.
+        // Simplificado:
+        
+        return response()->json([
+            'data' => [
+                'total' => $total,
+                'completed' => $completed,
+                'pending' => $pending,
+                'cancelled' => $cancelled,
+            ]
+        ]);
     }
 }

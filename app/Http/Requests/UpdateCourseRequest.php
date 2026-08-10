@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use App\Enums\AcademicStage;
 
 class UpdateCourseRequest extends FormRequest
 {
@@ -27,10 +28,11 @@ class UpdateCourseRequest extends FormRequest
         $courseId = $course?->id ?? $course;
 
         return [
-            'name'        => ['sometimes', 'string', 'max:60'],
-            'level'       => ['sometimes', 'integer', 'min:1', 'max:13',
+            'name'           => ['sometimes', 'string', 'max:60'],
+            'level'          => ['sometimes', 'integer', 'min:1', 'max:13',
                                 Rule::unique('courses', 'level')->ignore($courseId)],
-            'description' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'academic_stage' => ['sometimes', Rule::enum(AcademicStage::class)],
+            'description'    => ['sometimes', 'nullable', 'string', 'max:255'],
             'is_active'   => ['sometimes', 'boolean'],
         ];
     }

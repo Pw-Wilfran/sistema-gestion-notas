@@ -29,6 +29,8 @@ class CourseController extends Controller
             ->with('sections')
             ->when($request->filled('search'), fn ($q) =>
                 $q->where('name', 'like', "%{$request->search}%"))
+            ->when($request->filled('academic_stage'), fn ($q) =>
+                $q->where('academic_stage', $request->academic_stage))
             ->when($request->filled('is_active'), fn ($q) =>
                 $q->where('is_active', filter_var($request->is_active, FILTER_VALIDATE_BOOLEAN)))
             ->orderBy('level');

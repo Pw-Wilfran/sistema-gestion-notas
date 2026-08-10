@@ -19,6 +19,7 @@ class CourseResource extends JsonResource
             'id'             => $this->id,
             'name'           => $this->name,
             'level'          => $this->level,
+            'academic_stage' => $this->academic_stage,
             'description'    => $this->description,
             'is_active'      => $this->is_active,
             'subjects_count' => $this->whenCounted('courseSubjects'),

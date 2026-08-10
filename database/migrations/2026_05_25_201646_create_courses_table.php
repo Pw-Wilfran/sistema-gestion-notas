@@ -16,6 +16,11 @@ return new class extends Migration
 
             $table->string('name', 60);          // "Décimo", "Once"
             $table->unsignedTinyInteger('level'); // 10, 11
+            $table->enum('academic_stage', [
+                'BASIC_SECONDARY',
+                'ACADEMIC',
+                'TECHNICAL',
+            ]);
             $table->string('description', 255)->nullable();
             $table->boolean('is_active')->default(true);
 

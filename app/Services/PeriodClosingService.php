@@ -224,8 +224,8 @@ class PeriodClosingService
                 continue;
             }
 
-            // Only check enrollments in this assignment's section!
-            $relevantEnrollments = $enrollments->filter(fn($e) => $e->section_id === $assignment->section_id);
+            // Obtener los estudiantes que realmente pertenecen a esta asignación
+            $relevantEnrollments = $assignment->getEnrollments();
             foreach ($relevantEnrollments as $enrollment) {
                 $result = PeriodResult::where('enrollment_id', $enrollment->id)
                     ->where('period_id', $periodId)

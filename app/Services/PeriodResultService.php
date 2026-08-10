@@ -97,10 +97,8 @@ class PeriodResultService
         // Validar que las actividades sumen 100%
         $this->validateActivityPercentages($assignment->id, $period->id);
 
-        // Obtener todos los estudiantes matriculados en esta sección
-        $enrollments = Enrollment::where('section_id', $assignment->section_id)
-            ->active()
-            ->get();
+        // Obtener todos los estudiantes matriculados en esta asignación (soporta grupos de rotación)
+        $enrollments = $assignment->getEnrollments();
 
         if ($enrollments->isEmpty()) {
             throw ValidationException::withMessages([
@@ -279,7 +277,7 @@ class PeriodResultService
 
         // 3. Verificar si existe una recuperación
         $recovery = \App\Models\Recovery::where('enrollment_id', $enrollment->id)
-            ->where('course_subject_id', $assignment->course_subject_id)
+            ->where('assignment_id', $assignment->id)
             ->where('period_id', $period->id)
             ->first();
 

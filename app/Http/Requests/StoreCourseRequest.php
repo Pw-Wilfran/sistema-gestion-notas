@@ -4,6 +4,8 @@ namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+use App\Enums\AcademicStage;
 
 class StoreCourseRequest extends FormRequest
 {
@@ -23,9 +25,10 @@ class StoreCourseRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name'        => ['required', 'string', 'max:60'],
-            'level'       => ['required', 'integer', 'min:1', 'max:13', 'unique:courses,level'],
-            'description' => ['nullable', 'string', 'max:255'],
+            'name'           => ['required', 'string', 'max:60'],
+            'level'          => ['required', 'integer', 'min:1', 'max:13', 'unique:courses,level'],
+            'academic_stage' => ['required', Rule::enum(AcademicStage::class)],
+            'description'    => ['nullable', 'string', 'max:255'],
             'is_active'   => ['boolean'],
         ];
     }

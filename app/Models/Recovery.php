@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use App\Enums\RecoveryStatus;
 
 class Recovery extends Model
 {
@@ -11,7 +12,7 @@ class Recovery extends Model
 
     protected $fillable = [
         'enrollment_id',
-        'course_subject_id',
+        'assignment_id',
         'period_id',
         'teacher_id',
         'previous_score',
@@ -33,6 +34,7 @@ class Recovery extends Model
         'recovery_date'  => 'date',
         'created_at'     => 'datetime',
         'attempt_number' => 'integer',
+        'status'         => RecoveryStatus::class,
     ];
 
     // ─── RELACIONES ───────────────────────────────────────────
@@ -54,11 +56,11 @@ class Recovery extends Model
     }
 
     /**
-     * Relación N:1 — Pertenece a una materia-grado.
+     * Relación N:1 — Pertenece a una asignación académica.
      */
-    public function courseSubject()
+    public function assignment()
     {
-        return $this->belongsTo(CourseSubject::class, 'course_subject_id');
+        return $this->belongsTo(AcademicAssignment::class, 'assignment_id');
     }
 
     /**

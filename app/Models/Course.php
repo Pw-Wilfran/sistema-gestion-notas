@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use App\Enums\AcademicStage;
 
 class Course extends Model
 {
@@ -12,12 +13,14 @@ class Course extends Model
     protected $fillable = [
         'name',
         'level',
+        'academic_stage',
         'description',
         'is_active',
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
+        'academic_stage' => AcademicStage::class,
     ];
 
     // ─── RELACIONES ───────────────────────────────────────────

@@ -15,7 +15,7 @@ return new class extends Migration
             $table->id();
 
             $table->unsignedBigInteger('enrollment_id');
-            $table->unsignedBigInteger('course_subject_id');
+            $table->unsignedBigInteger('assignment_id');
             $table->unsignedBigInteger('period_id');
             $table->unsignedBigInteger('teacher_id');
             $table->decimal('previous_score', 5, 2)->nullable();
@@ -27,15 +27,15 @@ return new class extends Migration
             $table->text('observations')->nullable();
             $table->unsignedTinyInteger('attempt_number')->default(1);
             $table->unsignedBigInteger('created_by')->nullable();
-            $table->enum('status', ['PENDING', 'APPROVED', 'FAILED'])->default('PENDING');
+            $table->enum('status', ['PENDING', 'COMPLETED', 'CANCELLED'])->default('PENDING');
             $table->timestamp('created_at')->useCurrent();
 
             $table->foreign('enrollment_id')
                 ->references('id')->on('enrollments')
                 ->onDelete('cascade');
 
-            $table->foreign('course_subject_id')
-                ->references('id')->on('course_subjects')
+            $table->foreign('assignment_id')
+                ->references('id')->on('academic_assignments')
                 ->onDelete('restrict');
 
             $table->foreign('period_id')
@@ -50,10 +50,10 @@ return new class extends Migration
                 ->references('id')->on('users')
                 ->onDelete('set null');
 
-            $table->unique(['enrollment_id', 'course_subject_id', 'period_id', 'attempt_number'], 'uq_recovery_attempt');
+            $table->unique(['enrollment_id', 'assignment_id', 'period_id', 'attempt_number'], 'uq_recovery_attempt');
             
             $table->index('enrollment_id');
-            $table->index('course_subject_id');
+            $table->index('assignment_id');
             $table->index('teacher_id');
             $table->index('status');
 

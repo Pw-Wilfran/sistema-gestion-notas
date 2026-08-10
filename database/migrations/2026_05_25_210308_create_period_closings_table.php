@@ -17,6 +17,8 @@ return new class extends Migration
             $table->unsignedBigInteger('period_id')->unique(); // 1:1 con periods
             $table->unsignedBigInteger('closed_by');           // FK -> users
             $table->timestamp('closed_at')->useCurrent();
+            $table->boolean('grades_closed')->default(true);
+            $table->boolean('recoveries_enabled')->default(false);
             $table->text('observations')->nullable();
 
             $table->foreign('period_id')

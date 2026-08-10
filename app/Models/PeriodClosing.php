@@ -13,6 +13,8 @@ class PeriodClosing extends Model
         'period_id',
         'closed_by',
         'closed_at',
+        'grades_closed',
+        'recoveries_enabled',
         'observations',
         'total_students',
         'total_results_generated',
