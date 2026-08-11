@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Http\Resources\PeriodResultResource;
 use App\Models\AcademicAssignment;
 use App\Models\Period;
 use App\Models\PeriodResult;
@@ -11,7 +10,6 @@ use App\Models\Section;
 use App\Services\PeriodResultService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class PeriodResultController extends Controller
 {
@@ -22,43 +20,7 @@ class PeriodResultController extends Controller
         $this->resultService = $resultService;
     }
 
-    /**
-     * GET /api/period-results
-     * Lista de resultados del periodo con filtros.
-     */
-    public function index(Request $request): AnonymousResourceCollection
-    {
-        $results = PeriodResult::with([
-            'enrollment.student.user',
-            'period',
-            'courseSubject.subject',
-            'gradingScale'
-        ])
-            ->when($request->enrollment_id, fn($q) => $q->where('enrollment_id', $request->enrollment_id))
-            ->when($request->period_id, fn($q) => $q->where('period_id', $request->period_id))
-            ->when($request->course_subject_id, fn($q) => $q->where('course_subject_id', $request->course_subject_id))
-            ->when($request->approval_status, fn($q) => $q->where('approval_status', $request->approval_status))
-            ->latest()
-            ->paginate($request->per_page ?? 20);
-
-        return PeriodResultResource::collection($results);
-    }
-
-    /**
-     * GET /api/period-results/{period_result}
-     * Detalle de un resultado del periodo.
-     */
-    public function show(PeriodResult $periodResult): PeriodResultResource
-    {
-        return new PeriodResultResource(
-            $periodResult->load([
-                'enrollment.student.user',
-                'period',
-                'courseSubject.subject',
-                'gradingScale'
-            ])
-        );
-    }
+    // Métodos GET removidos a favor del nuevo ResultController
 
     /**
      * POST /api/periods/{period}/calculate-results

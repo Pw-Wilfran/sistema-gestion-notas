@@ -158,12 +158,15 @@ class User extends Authenticatable
     }
 
     /**
-     * Verifica si el usuario tiene un rol específico.
-     * @param string $roleName
+     * Verifica si el usuario tiene un rol o uno de varios roles.
+     * @param string|array $roleNames
      * @return bool
      */
-    public function hasRole(string $roleName): bool
+    public function hasRole(string|array $roleNames): bool
     {
-        return $this->roles()->where('name', $roleName)->exists();
+        if (is_array($roleNames)) {
+            return $this->roles()->whereIn('name', $roleNames)->exists();
+        }
+        return $this->roles()->where('name', $roleNames)->exists();
     }
 }

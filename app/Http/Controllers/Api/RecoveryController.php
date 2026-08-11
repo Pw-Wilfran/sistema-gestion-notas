@@ -50,7 +50,7 @@ class RecoveryController extends Controller
 
         $periodId = $request->period_id;
         $period = \App\Models\Period::findOrFail($periodId);
-        
+
         $assignment->load(['courseSubject.subject', 'section']);
 
         // Validar que el periodo está cerrado y las recuperaciones habilitadas
@@ -70,7 +70,7 @@ class RecoveryController extends Controller
             ->where('course_subject_id', $assignment->course_subject_id)
             ->where('subject_average', '<', $passingScore)
             ->get();
-            
+
         $totalFailed = $failedResults->count();
         $recoveriesCreated = 0;
 
@@ -180,30 +180,30 @@ class RecoveryController extends Controller
     {
         return response()->json(['message' => 'La eliminación de recuperaciones no está permitida por integridad académica. En su lugar, use la edición o cancelación.'], 403);
     }
-    
+
     /**
      * GET /api/recoveries/statistics
      */
     public function statistics(Request $request): JsonResponse
     {
         $query = Recovery::query();
-        
+
         if ($request->period_id) {
             $query->where('period_id', $request->period_id);
         }
         if ($request->assignment_id) {
             $query->where('assignment_id', $request->assignment_id);
         }
-        
+
         $total = (clone $query)->count();
         $completed = (clone $query)->where('status', RecoveryStatus::COMPLETED)->count();
         $pending = (clone $query)->where('status', RecoveryStatus::PENDING)->count();
         $cancelled = (clone $query)->where('status', RecoveryStatus::CANCELLED)->count();
-        
+
         // Asumiendo que tenemos una manera de saber si aprobaron.
         // Como guardamos la nota final, podemos comparar, pero requeriría el grading system.
         // Simplificado:
-        
+
         return response()->json([
             'data' => [
                 'total' => $total,

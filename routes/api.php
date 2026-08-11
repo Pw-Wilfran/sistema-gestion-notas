@@ -219,9 +219,22 @@ Route::middleware(['api', 'auth:sanctum'])->group(function () {
     Route::get('enrollments/{enrollment}/attendances', [AttendanceController::class, 'studentHistory']);
     Route::get('enrollments/{enrollment}/attendance-stats', [AttendanceController::class, 'studentStats']);
 
+    // ─── Resultados (Angular Consolidado) ─────────────────────────────────
+    Route::prefix('results')->group(function () {
+        // Resultados de un período por sección
+        Route::get('periods/{period}', [ResultController::class, 'period']);
+        
+        // Resultados de una materia/asignación
+        Route::get('assignments/{assignment}/period/{period}', [ResultController::class, 'subject']);
+        
+        // Resultados finales de una sección
+        Route::get('final', [ResultController::class, 'final']);
+        
+        // Detalle final de un estudiante
+        Route::get('final/{enrollment}', [ResultController::class, 'studentFinal']);
+    });
+
     // period results - NO CRUD MANUAL, solo lectura y cálculo
-    Route::get('period-results', [PeriodResultController::class, 'index']);
-    Route::get('period-results/{period_result}', [PeriodResultController::class, 'show']);
     Route::post('periods/{period}/calculate-results', [PeriodResultController::class, 'calculate']);
     Route::post('assignments/{assignment}/calculate-results', [PeriodResultController::class, 'calculateAssignment']);
     Route::post('sections/{section}/calculate-results', [PeriodResultController::class, 'calculateSection']);
@@ -257,15 +270,11 @@ Route::middleware(['api', 'auth:sanctum'])->group(function () {
     Route::delete('recoveries/{recovery}', [RecoveryController::class, 'destroy']); // Bloqueado, pero está definido
 
     // final subject results
-    Route::get('final-subject-results', [FinalSubjectResultController::class, 'index']);
-    Route::get('final-subject-results/{final_subject_result}', [FinalSubjectResultController::class, 'show']);
     Route::post('final-subject-results/calculate', [FinalSubjectResultController::class, 'calculate']);
     Route::post('sections/{section}/calculate-final-subject-results', [FinalSubjectResultController::class, 'calculate']);
     Route::post('academic-years/{academic_year}/calculate-final-subject-results', [FinalSubjectResultController::class, 'calculate']);
 
     // final results
-    Route::get('final-results', [FinalResultController::class, 'index']);
-    Route::get('final-results/{final_result}', [FinalResultController::class, 'show']);
     Route::post('final-results/calculate', [FinalResultController::class, 'calculate']);
     Route::post('sections/{section}/calculate-final-results', [FinalResultController::class, 'calculate']);
     Route::post('academic-years/{academic_year}/calculate-final-results', [FinalResultController::class, 'calculate']);

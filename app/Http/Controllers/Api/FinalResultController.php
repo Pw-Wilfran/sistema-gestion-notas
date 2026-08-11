@@ -4,12 +4,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CalculateFinalResultRequest;
-use App\Http\Resources\FinalResultResource;
 use App\Models\FinalResult;
 use App\Services\FinalResultService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class FinalResultController extends Controller
 {
@@ -20,32 +18,7 @@ class FinalResultController extends Controller
         $this->finalService = $finalService;
     }
 
-    /**
-     * GET /api/final-results
-     */
-    public function index(Request $request): AnonymousResourceCollection
-    {
-        $results = FinalResult::with(['enrollment.student.user', 'gradingScale'])
-            ->when($request->enrollment_id, fn($q) => $q->where('enrollment_id', $request->enrollment_id))
-            ->when($request->section_id, function($q) use ($request) {
-                $q->whereHas('enrollment', fn($sq) => $sq->where('section_id', $request->section_id));
-            })
-            ->when($request->academic_year_id, function($q) use ($request) {
-                $q->whereHas('enrollment.section', fn($sq) => $sq->where('academic_year_id', $request->academic_year_id));
-            })
-            ->orderBy('ranking_position', 'asc')
-            ->paginate($request->per_page ?? 20);
-
-        return FinalResultResource::collection($results);
-    }
-
-    /**
-     * GET /api/final-results/{final_result}
-     */
-    public function show(FinalResult $finalResult): FinalResultResource
-    {
-        return new FinalResultResource($finalResult->load(['enrollment.student.user', 'gradingScale']));
-    }
+    // Métodos GET removidos a favor del nuevo ResultController
 
     /**
      * POST /api/final-results/calculate

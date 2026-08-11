@@ -25,7 +25,7 @@ class AttendancePolicy
         }
 
         // Permitimos acceso a admin si tiene el rol en base de datos
-        return $user->hasRole('ADMINISTRADOR') || $user->hasRole('super-admin');
+        return $user->hasRole('ADMINISTRADOR') || $user->hasRole('ADMINISTRADOR');
     }
 
     /**

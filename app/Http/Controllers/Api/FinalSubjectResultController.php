@@ -4,12 +4,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CalculateFinalSubjectResultRequest;
-use App\Http\Resources\FinalSubjectResultResource;
 use App\Models\FinalSubjectResult;
 use App\Services\FinalSubjectResultService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class FinalSubjectResultController extends Controller
 {
@@ -20,33 +18,7 @@ class FinalSubjectResultController extends Controller
         $this->finalService = $finalService;
     }
 
-    /**
-     * GET /api/final-subject-results
-     */
-    public function index(Request $request): AnonymousResourceCollection
-    {
-        $results = FinalSubjectResult::with(['enrollment.student.user', 'courseSubject.subject', 'gradingScale'])
-            ->when($request->enrollment_id, fn($q) => $q->where('enrollment_id', $request->enrollment_id))
-            ->when($request->course_subject_id, fn($q) => $q->where('course_subject_id', $request->course_subject_id))
-            ->when($request->section_id, function($q) use ($request) {
-                $q->whereHas('enrollment', fn($sq) => $sq->where('section_id', $request->section_id));
-            })
-            ->when($request->academic_year_id, function($q) use ($request) {
-                $q->whereHas('enrollment.section', fn($sq) => $sq->where('academic_year_id', $request->academic_year_id));
-            })
-            ->latest()
-            ->paginate($request->per_page ?? 20);
-
-        return FinalSubjectResultResource::collection($results);
-    }
-
-    /**
-     * GET /api/final-subject-results/{finalSubjectResult}
-     */
-    public function show(FinalSubjectResult $finalSubjectResult): FinalSubjectResultResource
-    {
-        return new FinalSubjectResultResource($finalSubjectResult->load(['enrollment.student.user', 'courseSubject.subject', 'gradingScale']));
-    }
+    // Métodos GET removidos a favor del nuevo ResultController
 
     /**
      * POST /api/final-subject-results/calculate
