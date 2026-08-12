@@ -23,30 +23,50 @@ class ReportCardController extends Controller
 
     public function index(Request $request)
     {
-        $query = ReportCard::with(['enrollment.student.user', 'period', 'generatedBy'])
-            ->latest();
+        $request->validate([
+            'report_type' => 'required|in:PERIOD,FINAL',
+            'period_id' => 'required_if:report_type,PERIOD',
+        ]);
 
-        // Filtrar por período
-        if ($request->has('period_id')) {
-            $query->where('period_id', $request->period_id);
+        $reportType = $request->report_type;
+        $periodId = $request->period_id;
+
+        $query = Enrollment::with([
+            'student.user',
+            'section.course',
+            'academicYear',
+            'reportCards' => function ($q) use ($reportType, $periodId) {
+                $q->where('report_type', $reportType);
+                if ($reportType === 'PERIOD') {
+                    $q->where('period_id', $periodId);
+                }
+            }
+        ]);
+
+        if ($request->filled('academic_year_id')) {
+            $query->where('academic_year_id', $request->academic_year_id);
         }
 
-        // Filtrar por sección (a través de la matrícula)
-        if ($request->has('section_id')) {
-            $query->whereHas('enrollment', function ($q) use ($request) {
-                $q->where('section_id', $request->section_id);
+        if ($request->filled('course_id')) {
+            $query->whereHas('section', function ($q) use ($request) {
+                $q->where('course_id', $request->course_id);
             });
         }
 
-        // Filtrar por año académico (a través de la matrícula)
-        if ($request->has('academic_year_id')) {
-            $query->whereHas('enrollment', function ($q) use ($request) {
-                $q->where('academic_year_id', $request->academic_year_id);
+        if ($request->filled('section_id')) {
+            $query->where('section_id', $request->section_id);
+        }
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->whereHas('student.user', function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('last_name', 'like', "%{$search}%");
             });
         }
 
-        $reportCards = $query->paginate($request->integer('per_page', 20));
-        return ReportCardResource::collection($reportCards);
+        $enrollments = $query->paginate(50);
+        return \App\Http\Resources\EnrollmentReportCardResource::collection($enrollments);
     }
 
     public function show(ReportCard $reportCard)
@@ -170,6 +190,9 @@ class ReportCardController extends Controller
 
         return response()->download($absolutePath, $fileName, [
             'Content-Type' => 'application/pdf',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0, post-check=0, pre-check=0',
+            'Pragma' => 'no-cache',
+            'Expires' => '0',
         ]);
     }
 }

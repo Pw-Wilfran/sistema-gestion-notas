@@ -49,15 +49,20 @@ class ReportDataBuilder
         // 5. Preparar Logo (Base64 recomendado para PDFs)
         $logoBase64 = $preloadedData['logo_url'] ?? null;
         if (!$logoBase64 && !empty($institution->logo_url)) {
-            try {
-                $response = \Illuminate\Support\Facades\Http::timeout(5)->get($institution->logo_url);
-                if ($response->successful()) {
-                    $mimeType = $response->header('Content-Type') ?? 'image/jpeg';
-                    $logoBase64 = 'data:' . $mimeType . ';base64,' . base64_encode($response->body());
+            $cacheKey = 'institution_logo_base64_' . md5($institution->logo_url);
+            
+            $logoBase64 = \Illuminate\Support\Facades\Cache::remember($cacheKey, now()->addHours(24), function () use ($institution) {
+                try {
+                    $response = \Illuminate\Support\Facades\Http::timeout(5)->get($institution->logo_url);
+                    if ($response->successful()) {
+                        $mimeType = $response->header('Content-Type') ?? 'image/jpeg';
+                        return 'data:' . $mimeType . ';base64,' . base64_encode($response->body());
+                    }
+                } catch (\Exception $e) {
+                    // Si falla la descarga, retorna null
                 }
-            } catch (\Exception $e) {
-                // Si falla la descarga desde Cloudinary, ignorar silenciosamente y seguir sin logo
-            }
+                return null;
+            });
         }
 
         return new ReportCardData(
