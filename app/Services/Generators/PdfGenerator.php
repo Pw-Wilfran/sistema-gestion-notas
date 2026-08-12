@@ -29,12 +29,15 @@ class PdfGenerator
     }
 
     /**
-     * Genera y guarda el PDF en el storage.
+     * Genera y guarda el PDF en el disco privado del storage.
+     * Los boletínes son documentos sensibles: se guardan en el disco 'local'
+     * (storage/app/private) para que NO sean accesibles por URL directa.
+     * El único acceso es a través del endpoint autenticado de descarga.
      */
     public function generateAndStore(ReportCardData $data, string $path): string
     {
         $content = $this->render($data);
-        Storage::put($path, $content);
+        Storage::disk('local')->put($path, $content);
         return $path;
     }
 }

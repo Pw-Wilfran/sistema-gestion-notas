@@ -46,6 +46,20 @@ class ReportDataBuilder
         // 4. Observación general
         $generalObservation = $this->getGeneralObservation($enrollment, $type, $period, $preloadedData);
 
+        // 5. Preparar Logo (Base64 recomendado para PDFs)
+        $logoBase64 = $preloadedData['logo_url'] ?? null;
+        if (!$logoBase64 && !empty($institution->logo_url)) {
+            try {
+                $response = \Illuminate\Support\Facades\Http::timeout(5)->get($institution->logo_url);
+                if ($response->successful()) {
+                    $mimeType = $response->header('Content-Type') ?? 'image/jpeg';
+                    $logoBase64 = 'data:' . $mimeType . ';base64,' . base64_encode($response->body());
+                }
+            } catch (\Exception $e) {
+                // Si falla la descarga desde Cloudinary, ignorar silenciosamente y seguir sin logo
+            }
+        }
+
         return new ReportCardData(
             reportType: $type,
             institution: (object) [
@@ -55,16 +69,21 @@ class ReportDataBuilder
                 'address' => $institution->address,
                 'phone' => $institution->phone,
                 'rector_name' => $institution->rector_name,
+                'resolution' => $institution->resolution,
+                'city' => $institution->city,
+                'district' => $institution->district,
             ],
             student: (object) [
                 'full_name' => $enrollment->student->user->full_name,
                 'document' => $enrollment->student->user->username,
+                'list_number' => $enrollment->list_number,
             ],
             section: (object) [
                 'name' => $enrollment->section->name,
                 'course_name' => $enrollment->section->course->name,
                 'shift' => $enrollment->section->shift,
                 'director_name' => $enrollment->section->directorTeacher?->user?->full_name ?? 'N/A',
+                'academic_program' => $enrollment->section->academic_program,
             ],
             academicYear: (object) [
                 'year' => $academicYear->year,
@@ -77,39 +96,47 @@ class ReportDataBuilder
                 'min_score' => $s->min_score,
                 'max_score' => $s->max_score,
             ]),
-            logoBase64: $preloadedData['logo'] ?? null,
+            generalObservation: $generalObservation,
+            logoBase64: $logoBase64,
             signatures: [] // Implementar según necesidad
         );
     }
 
     protected function getPeriodsForReport(object $academicYear, ReportType $type, ?Period $period): Collection
     {
+        $query = Period::where('academic_year_id', $academicYear->id)
+            ->orderBy('number');
+
         if ($type->isPeriod() && $period) {
-            return collect([$period]);
+            $query->where('number', '<=', $period->number);
         }
 
-        return Period::where('academic_year_id', $academicYear->id)
-            ->orderBy('number')
-            ->get();
+        return $query->get();
     }
 
     protected function buildSubjectRows(Enrollment $enrollment, ReportType $type, ?Period $period, array $preloadedData): Collection
     {
-        // Obtener resultados base según el tipo
+        $periodsQuery = Period::where('academic_year_id', $enrollment->academic_year_id);
+        if ($type->isPeriod() && $period) {
+            $periodsQuery->where('number', '<=', $period->number);
+        }
+        $relevantPeriodIds = $periodsQuery->pluck('id');
+
+        // Obtener resultados base (materias a mostrar) según el tipo
         if ($type->isPeriod()) {
-            $results = PeriodResult::with(['courseSubject.subject', 'courseSubject.academicAssignments.teacher.user'])
+            $baseResults = PeriodResult::with(['courseSubject.subject', 'courseSubject.academicAssignments.teacher.user'])
                 ->where('enrollment_id', $enrollment->id)
                 ->where('period_id', $period->id)
                 ->get();
         } else {
-            $results = FinalSubjectResult::with(['courseSubject.subject', 'courseSubject.academicAssignments.teacher.user'])
+            $baseResults = FinalSubjectResult::with(['courseSubject.subject', 'courseSubject.academicAssignments.teacher.user'])
                 ->where('enrollment_id', $enrollment->id)
                 ->get();
         }
 
-        // Cargar asistencias y observaciones de forma eficiente
+        // Cargar asistencias (acumuladas) y observaciones de forma eficiente
         $attendances = Attendance::where('enrollment_id', $enrollment->id)
-            ->when($type->isPeriod(), fn($q) => $q->where('period_id', $period->id))
+            ->whereIn('period_id', $relevantPeriodIds)
             ->get()
             ->groupBy('assignment_id');
 
@@ -119,23 +146,20 @@ class ReportDataBuilder
             ->get()
             ->keyBy('course_subject_id');
 
-        // Si es FINAL, necesitamos los PeriodResult de todo el año para llenar las columnas
-        $allPeriodResults = $type->isFinal() 
-            ? PeriodResult::where('enrollment_id', $enrollment->id)->get()->groupBy('course_subject_id')
-            : collect();
+        // Necesitamos los PeriodResult de los periodos relevantes para llenar las columnas
+        $allPeriodResults = PeriodResult::where('enrollment_id', $enrollment->id)
+            ->whereIn('period_id', $relevantPeriodIds)
+            ->get()
+            ->groupBy('course_subject_id');
 
-        return $results->map(function ($result) use ($type, $period, $attendances, $observations, $allPeriodResults) {
+        return $baseResults->map(function ($result) use ($type, $period, $attendances, $observations, $allPeriodResults) {
             $courseSubject = $result->courseSubject;
             $assignment = $courseSubject->academicAssignments->first();
             
             $scores = [];
-            if ($type->isPeriod()) {
-                $scores[$period->id] = $result->subject_average;
-            } else {
-                $coursePeriodResults = $allPeriodResults->get($result->course_subject_id, collect());
-                foreach ($coursePeriodResults as $pr) {
-                    $scores[$pr->period_id] = $pr->subject_average;
-                }
+            $coursePeriodResults = $allPeriodResults->get($result->course_subject_id, collect());
+            foreach ($coursePeriodResults as $pr) {
+                $scores[$pr->period_id] = $pr->subject_average;
             }
 
             return new SubjectReportRow(

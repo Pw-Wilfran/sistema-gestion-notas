@@ -21,12 +21,38 @@ class ReportCardController extends Controller
         protected ReportCardService $reportCardService
     ) {}
 
-    public function index()
+    public function index(Request $request)
     {
-        $reportCards = ReportCard::with(['enrollment.student.user', 'period', 'generatedBy'])
-            ->latest()
-            ->paginate(20);
+        $query = ReportCard::with(['enrollment.student.user', 'period', 'generatedBy'])
+            ->latest();
+
+        // Filtrar por período
+        if ($request->has('period_id')) {
+            $query->where('period_id', $request->period_id);
+        }
+
+        // Filtrar por sección (a través de la matrícula)
+        if ($request->has('section_id')) {
+            $query->whereHas('enrollment', function ($q) use ($request) {
+                $q->where('section_id', $request->section_id);
+            });
+        }
+
+        // Filtrar por año académico (a través de la matrícula)
+        if ($request->has('academic_year_id')) {
+            $query->whereHas('enrollment', function ($q) use ($request) {
+                $q->where('academic_year_id', $request->academic_year_id);
+            });
+        }
+
+        $reportCards = $query->paginate($request->integer('per_page', 20));
         return ReportCardResource::collection($reportCards);
+    }
+
+    public function show(ReportCard $reportCard)
+    {
+        $reportCard->load(['enrollment.student.user', 'period', 'generatedBy']);
+        return new ReportCardResource($reportCard);
     }
 
     /**
@@ -133,9 +159,17 @@ class ReportCardController extends Controller
 
     public function download(ReportCard $reportCard)
     {
-        if (!$reportCard->report_path || !Storage::exists($reportCard->report_path)) {
+        if (!$reportCard->report_path || !Storage::disk('local')->exists($reportCard->report_path)) {
             abort(404, 'Archivo del boletín no encontrado.');
         }
-        return Storage::download($reportCard->report_path);
+
+        // El archivo está en storage/app/private/ (disco local, acceso privado).
+        // Se sirve a través de este endpoint autenticado — nunca por URL directa.
+        $absolutePath = Storage::disk('local')->path($reportCard->report_path);
+        $fileName = basename($absolutePath);
+
+        return response()->download($absolutePath, $fileName, [
+            'Content-Type' => 'application/pdf',
+        ]);
     }
 }

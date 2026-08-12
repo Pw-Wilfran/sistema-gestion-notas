@@ -16,6 +16,10 @@ class ReportCard extends Model
         'generated_at',
         'report_path',
         'report_type',
+        'status',
+        'generated_seconds',
+        'file_size',
+        'checksum',
     ];
 
     protected $casts = [

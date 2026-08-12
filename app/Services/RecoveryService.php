@@ -3,11 +3,13 @@
 namespace App\Services;
 
 use App\Models\Recovery;
+use App\Models\Period;
 use App\Models\PeriodResult;
 use App\Models\GradingScale;
 use App\Enums\RecoveryStatus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class RecoveryService
@@ -15,7 +17,9 @@ class RecoveryService
     public function __construct(
         protected RecoveryBusinessRules $rules,
         protected RecoveryCalculator $calculator,
-        protected AuditService $audit
+        protected AuditService $audit,
+        protected FinalSubjectResultService $finalSubjectResultService,
+        protected FinalResultService $finalResultService
     ) {}
 
     /**
@@ -162,10 +166,15 @@ class RecoveryService
     }
 
     /**
-     * Sincroniza el resultado de la recuperación con la tabla de resultados de periodo.
+     * Sincroniza el resultado de la recuperación con PERIOD_RESULT y dispara
+     * la recalculación en cascada de FINAL_SUBJECT_RESULT y FINAL_RESULT
+     * si todos los períodos del año académico ya están cerrados.
+     *
+     * Flujo: Recovery → PERIOD_RESULT → FINAL_SUBJECT_RESULT → FINAL_RESULT
      */
     private function syncWithPeriodResult(PeriodResult $periodResult, float $finalScore, $gradingSystem): void
     {
+        // 1. Actualizar PERIOD_RESULT con la nota de la recuperación
         $scale = GradingScale::where('grading_system_id', $gradingSystem->id)
             ->where('min_score', '<=', $finalScore)
             ->where('max_score', '>=', $finalScore)
@@ -176,7 +185,78 @@ class RecoveryService
             'grading_scale_id' => $scale?->id,
             'approval_status'  => $finalScore >= $gradingSystem->passing_score ? 'APPROVED' : 'FAILED',
         ]);
-        
-        // TODO: En un futuro, disparar recalculación de FinalSubjectResult y FinalResult (FinalResultService)
+
+        // 2. Disparar recalculación en cascada solo si TODOS los períodos del año
+        //    ya están cerrados. Si hay períodos abiertos, la recuperación solo
+        //    afecta el PERIOD_RESULT y los resultados finales se calcularán
+        //    cuando se cierren los períodos restantes.
+        $this->triggerCascadeRecalculation($periodResult, $gradingSystem);
+    }
+
+    /**
+     * Recalcula FINAL_SUBJECT_RESULT y FINAL_RESULT si todos los períodos
+     * del año académico ya están cerrados (estado CLOSED).
+     *
+     * Esta condición garantiza que:
+     * - No se lanzan excepciones de validación por períodos abiertos.
+     * - El boletín siempre refleja los resultados consolidados correctamente.
+     * - Una recuperación tardía actualiza toda la cadena de resultados.
+     */
+    private function triggerCascadeRecalculation(PeriodResult $periodResult, $gradingSystem): void
+    {
+        $enrollmentId    = $periodResult->enrollment_id;
+        $courseSubjectId = $periodResult->course_subject_id;
+
+        // Obtener el año académico a través del período
+        $period = Period::with('academicYear')->find($periodResult->period_id);
+
+        if (!$period || !$period->academicYear) {
+            return;
+        }
+
+        $academicYearId = $period->academic_year_id;
+
+        // Verificar si todos los períodos del año están cerrados
+        $hasOpenPeriods = Period::where('academic_year_id', $academicYearId)
+            ->where('is_active', true)
+            ->where('status', '!=', 'CLOSED')
+            ->exists();
+
+        if ($hasOpenPeriods) {
+            // El año aún tiene períodos activos: la recuperación modifica el
+            // PERIOD_RESULT pero los resultados finales se calcularán cuando
+            // se complete el cierre del año académico. No hay que hacer nada más.
+            Log::info("Recovery: PERIOD_RESULT actualizado para enrollment={$enrollmentId}, subject={$courseSubjectId}. " .
+                      "Recalculación de resultados finales pendiente (hay períodos abiertos).");
+            return;
+        }
+
+        // Todos los períodos están cerrados: recalcular en cascada
+        try {
+            // Paso A: Recalcular resultado final de la materia
+            $this->finalSubjectResultService->calculateForStudentAndSubject(
+                $enrollmentId,
+                $courseSubjectId
+            );
+
+            Log::info("Recovery: FINAL_SUBJECT_RESULT recalculado para enrollment={$enrollmentId}, subject={$courseSubjectId}.");
+
+            // Paso B: Recalcular resultado final general del estudiante
+            $this->finalResultService->calculateForStudent($enrollmentId);
+
+            // Paso C: Recalcular el ranking de la sección (ya que el promedio cambió)
+            $enrollment = \App\Models\Enrollment::find($enrollmentId);
+            if ($enrollment) {
+                $this->finalResultService->calculateRanking($enrollment->section_id);
+            }
+
+            Log::info("Recovery: FINAL_RESULT y ranking recalculados para enrollment={$enrollmentId}.");
+
+        } catch (\Exception $e) {
+            // Logueamos el error sin romper la transacción principal de la recuperación.
+            // La recuperación ya fue guardada correctamente; el recálculo final
+            // puede reintentarse manualmente si fuera necesario.
+            Log::error("Recovery: Error en recalculación en cascada para enrollment={$enrollmentId}: " . $e->getMessage());
+        }
     }
 }

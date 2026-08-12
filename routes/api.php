@@ -50,7 +50,7 @@ Route::middleware(['api', 'auth:sanctum'])->group(function () {
 
     //users
     Route::apiResource('users', UserController::class);
-    Route::put('users/{user}/roles',[UserController::class, 'syncRoles']);
+    Route::put('users/{user}/roles', [UserController::class, 'syncRoles']);
 
     //students
     Route::apiResource('students', StudentController::class);
@@ -63,7 +63,7 @@ Route::middleware(['api', 'auth:sanctum'])->group(function () {
     Route::apiResource('teachers', TeacherController::class);
     Route::patch('teachers/{teacher}/toggle', [TeacherController::class, 'toggle'])
         ->name('teachers.toggle');
-    
+
     //guardian
     Route::apiResource('guardians', GuardianController::class);
 
@@ -223,13 +223,13 @@ Route::middleware(['api', 'auth:sanctum'])->group(function () {
     Route::prefix('results')->group(function () {
         // Resultados de un período por sección
         Route::get('periods/{period}', [ResultController::class, 'period']);
-        
+
         // Resultados de una materia/asignación
         Route::get('assignments/{assignment}/period/{period}', [ResultController::class, 'subject']);
-        
+
         // Resultados finales de una sección
         Route::get('final', [ResultController::class, 'final']);
-        
+
         // Detalle final de un estudiante
         Route::get('final/{enrollment}', [ResultController::class, 'studentFinal']);
     });
@@ -278,22 +278,21 @@ Route::middleware(['api', 'auth:sanctum'])->group(function () {
     Route::post('final-results/calculate', [FinalResultController::class, 'calculate']);
     Route::post('sections/{section}/calculate-final-results', [FinalResultController::class, 'calculate']);
     Route::post('academic-years/{academic_year}/calculate-final-results', [FinalResultController::class, 'calculate']);
-    
+
     // report cards
     Route::get('report-cards', [ReportCardController::class, 'index']);
     Route::get('report-cards/{reportCard}', [ReportCardController::class, 'show']);
     Route::get('report-cards/{reportCard}/download', [ReportCardController::class, 'download']);
 
-    // 1. Boletín por período de un estudiante
-    Route::get('report-cards/student/{enrollment}/period/{period}', [ReportCardController::class, 'studentPeriod']);
-    
-    // 2. Boletín final de un estudiante
-    Route::get('report-cards/student/{enrollment}/final', [ReportCardController::class, 'studentFinal']);
-    
+    // 1. Boletín por período de un estudiante (POST = genera el PDF)
+    Route::post('report-cards/student/{enrollment}/period/{period}', [ReportCardController::class, 'studentPeriod']);
+
+    // 2. Boletín final de un estudiante (POST = genera el PDF)
+    Route::post('report-cards/student/{enrollment}/final', [ReportCardController::class, 'studentFinal']);
+
     // 3. Todos los boletines de un período para una sección
     Route::post('report-cards/section/{section}/period/{period}', [ReportCardController::class, 'sectionPeriod']);
-    
+
     // 4. Todos los boletines finales para una sección
     Route::post('report-cards/section/{section}/final', [ReportCardController::class, 'sectionFinal']);
-
 });

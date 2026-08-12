@@ -17,6 +17,7 @@ class ReportCardData
         public Collection $subjects, // Collection of SubjectReportRow
         public object $summary,
         public Collection $gradingScales,
+        public string $generalObservation = '',
         public ?string $logoBase64 = null,
         public array $signatures = []
     ) {}

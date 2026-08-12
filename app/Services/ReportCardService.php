@@ -6,11 +6,15 @@ use App\Models\Enrollment;
 use App\Models\Period;
 use App\Models\Section;
 use App\Models\ReportCard;
+use App\Models\PeriodResult;
+use App\Models\FinalSubjectResult;
+use App\Models\FinalResult;
 use App\Models\User;
 use App\Enums\ReportType;
 use App\Services\Generators\PdfGenerator;
 use App\Repositories\ReportCardRepository;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class ReportCardService
 {
@@ -22,6 +26,7 @@ class ReportCardService
 
     /**
      * Genera o previsualiza el boletín de un estudiante.
+     * Valida que los resultados académicos existan antes de intentar generar.
      */
     public function generateForStudent(
         int $enrollmentId,
@@ -33,6 +38,9 @@ class ReportCardService
         $enrollment = Enrollment::with(['student.user', 'section.course', 'academicYear.gradingSystem.gradingScales'])->findOrFail($enrollmentId);
         $period = $periodId ? Period::findOrFail($periodId) : null;
         
+        // Validar prerrequisitos antes de generar
+        $this->validatePrerequisites($enrollment, $period, $type);
+
         $data = $this->dataBuilder->buildReportData($enrollment, $period, $type);
 
         if ($preview) {
@@ -45,7 +53,8 @@ class ReportCardService
         $this->pdfGenerator->generateAndStore($data, $path);
         
         $duration = microtime(true) - $startTime;
-        $fullPath = storage_path("app/public/{$path}");
+        // Leer métricas del disco 'local' (privado, mismo donde guarda PdfGenerator)
+        $fullPath = \Illuminate\Support\Facades\Storage::disk('local')->path($path);
         $fileSize = file_exists($fullPath) ? filesize($fullPath) : null;
         $checksum = file_exists($fullPath) ? md5_file($fullPath) : null;
 
@@ -101,5 +110,42 @@ class ReportCardService
         );
 
         return "report-cards/{$yearId}/{$folder}/{$fileName}";
+    }
+
+    /**
+     * Valida que existan los resultados académicos necesarios antes de generar el boletín.
+     * Evita generar un PDF vacío sin dar error claro al usuario.
+     */
+    protected function validatePrerequisites(Enrollment $enrollment, ?Period $period, ReportType $type): void
+    {
+        if ($type->isPeriod()) {
+            // Para boletín de período: verificar que existan PeriodResult
+            $hasPeriodResults = PeriodResult::where('enrollment_id', $enrollment->id)
+                ->where('period_id', $period->id)
+                ->exists();
+
+            if (!$hasPeriodResults) {
+                throw ValidationException::withMessages([
+                    'period_id' => 'No existen resultados de período calculados para este estudiante. Calcule los resultados antes de generar el boletín.',
+                ]);
+            }
+        } else {
+            // Para boletín final: verificar que existan FinalSubjectResult y FinalResult
+            $hasFinalSubjectResults = FinalSubjectResult::where('enrollment_id', $enrollment->id)->exists();
+
+            if (!$hasFinalSubjectResults) {
+                throw ValidationException::withMessages([
+                    'enrollment_id' => 'No existen resultados finales por materia para este estudiante. Consolide los resultados finales antes de generar el boletín.',
+                ]);
+            }
+
+            $hasFinalResult = FinalResult::where('enrollment_id', $enrollment->id)->exists();
+
+            if (!$hasFinalResult) {
+                throw ValidationException::withMessages([
+                    'enrollment_id' => 'No existe el resultado final general para este estudiante. Calcule el resultado final antes de generar el boletín.',
+                ]);
+            }
+        }
     }
 }

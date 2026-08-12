@@ -80,13 +80,65 @@ class UpdateInstitutionRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'name.string'              => 'El nombre debe ser una cadena de texto.',
+            'name.max'                 => 'El nombre no puede tener más de 255 caracteres.',
+
+            'slogan.string'            => 'El eslogan debe ser una cadena de texto.',
+            'slogan.max'               => 'El eslogan no puede tener más de 255 caracteres.',
+
+            'resolution.string'        => 'La resolución debe ser una cadena de texto.',
+            'resolution.max'           => 'La resolución no puede tener más de 255 caracteres.',
+
+            'dane_code.string'         => 'El código DANE debe ser texto.',
+            'dane_code.max'            => 'El código DANE no puede tener más de 50 caracteres.',
             'dane_code.unique'         => 'Ya existe una institución con ese código DANE.',
+
+            'icfes_code.string'        => 'El código ICFES debe ser texto.',
+            'icfes_code.max'           => 'El código ICFES no puede tener más de 50 caracteres.',
+
+            'nit.string'               => 'El NIT debe ser texto.',
+            'nit.max'                  => 'El NIT no puede tener más de 50 caracteres.',
             'nit.unique'               => 'Ya existe una institución con ese NIT.',
+
+            'department.string'        => 'El departamento debe ser texto.',
+            'department.max'           => 'El departamento no puede tener más de 100 caracteres.',
+
+            'city.string'              => 'La ciudad debe ser texto.',
+            'city.max'                 => 'La ciudad no puede tener más de 100 caracteres.',
+
+            'district.string'          => 'El barrio o distrito debe ser texto.',
+            'district.max'             => 'El barrio o distrito no puede tener más de 100 caracteres.',
+
+            'address.string'           => 'La dirección debe ser texto.',
+            'address.max'              => 'La dirección no puede tener más de 255 caracteres.',
+
+            'phone.string'             => 'El teléfono debe ser texto.',
+            'phone.max'                => 'El teléfono no puede tener más de 20 caracteres.',
             'phone.regex'              => 'El teléfono no tiene un formato válido.',
+
             'email.email'              => 'El correo electrónico no es válido.',
+            'email.max'                => 'El correo electrónico no puede tener más de 255 caracteres.',
+
             'website.url'              => 'El sitio web debe ser una URL válida.',
-            'primary_color.regex'      => 'El color principal debe tener un formato HEX válido.',
-            'secondary_color.regex'    => 'El color secundario debe tener un formato HEX válido.',
+            'website.max'              => 'El sitio web no puede tener más de 255 caracteres.',
+
+            'logo.image'               => 'El logo debe ser una imagen.',
+            'logo.mimes'               => 'El logo debe ser un archivo de tipo: jpg, jpeg, png, webp.',
+            'logo.max'                 => 'El logo no debe pesar más de 10MB.',
+
+            'logo_public_id.string'    => 'El ID público del logo debe ser texto.',
+            'logo_public_id.max'       => 'El ID público del logo no puede tener más de 255 caracteres.',
+
+            'rector_name.string'       => 'El nombre del rector debe ser texto.',
+            'rector_name.max'          => 'El nombre del rector no puede tener más de 255 caracteres.',
+
+            'report_header.string'     => 'El encabezado del reporte debe ser texto.',
+            'report_footer.string'     => 'El pie de página del reporte debe ser texto.',
+
+            'primary_color.regex'      => 'El color principal debe tener un formato HEX válido (ej. #FFFFFF o #FFF).',
+            'secondary_color.regex'    => 'El color secundario debe tener un formato HEX válido (ej. #FFFFFF o #FFF).',
+
+            'is_active.boolean'        => 'El estado debe ser verdadero o falso.',
         ];
     }
 }
