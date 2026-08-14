@@ -279,6 +279,10 @@ Route::middleware(['api', 'auth:sanctum'])->group(function () {
     Route::post('sections/{section}/calculate-final-results', [FinalResultController::class, 'calculate']);
     Route::post('academic-years/{academic_year}/calculate-final-results', [FinalResultController::class, 'calculate']);
 
+    // certificates
+    Route::get('certificates/enrollment/{enrollment}', [App\Http\Controllers\Api\CertificateController::class, 'enrollment']);
+    Route::get('certificates/grades/{enrollment}', [App\Http\Controllers\Api\CertificateController::class, 'grades']);
+
     // report cards
     Route::get('report-cards', [ReportCardController::class, 'index']);
     Route::get('report-cards/{reportCard}', [ReportCardController::class, 'show']);

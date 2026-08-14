@@ -34,49 +34,54 @@
             vertical-align: middle;
         }
 
-        .t-header {
-            margin-bottom: 10px;
+        .header-table {
+            width: 100%;
+            margin-bottom: 5px;
         }
 
-        .logo-cell {
-            width: 56px;
+        .header-logo {
+            width: 15%;
+            text-align: left;
+            vertical-align: middle;
         }
 
-        .logo-img {
-            width: 50px;
-            height: 50px;
+        .header-logo img {
+            max-width: 90px;
+            max-height: 90px;
             border-radius: 25px;
         }
 
-        .logo-placeholder {
-            width: 50px;
-            height: 50px;
-            background-color: #f1f5f9;
-            border: 1px solid #e2e8f0;
-            border-radius: 25px;
-        }
-
-        .title-cell {
+        .header-text {
+            width: 70%;
             text-align: center;
-            padding-right: 56px;
+            vertical-align: middle;
         }
 
-        .title-cell h1 {
-            font-size: 13px;
+        .header-empty {
+            width: 15%;
+        }
+
+        .header-title {
+            font-size: 16px;
             font-weight: bold;
             text-transform: uppercase;
-            margin-bottom: 2px;
+            margin-bottom: 0px; /* Reduced margin */
+            color: #0f172a;
         }
 
-        .title-cell h2 {
-            font-size: 9px;
-            color: #475569;
-            margin-bottom: 2px;
+        .header-info {
+            font-size: 10px; /* Smaller info text */
+            line-height: 1.1; /* Tighter line height */
+            color: #1e293b;
         }
 
-        .title-cell p {
-            font-size: 8px;
-            color: #64748b;
+        .header-codes {
+            text-align: center;
+            font-size: 13px; /* Medium sized bottom codes */
+            font-weight: bold;
+            margin-top: 2px; /* Reduced margin */
+            margin-bottom: 10px;
+            color: #0f172a;
         }
 
         .student-card {
@@ -243,31 +248,32 @@
 </head>
 
 <body>
-    <table class="t-header">
+    <table class="header-table">
         <tr>
-            <td class="logo-cell">
+            <td class="header-logo">
                 @if ($data->logoBase64)
-                    <img src="{{ $data->logoBase64 }}" class="logo-img">
+                    <img src="{{ $data->logoBase64 }}" alt="Logo">
                 @else
-                    <div class="logo-placeholder"></div>
+                    <div style="width: 80px; height: 80px; background: #eee; border: 1px solid #ccc; text-align: center; line-height: 80px; font-size: 10px; color: #999; border-radius: 25px;">LOGO</div>
                 @endif
             </td>
-            <td class="title-cell">
-                <div style="font-size: 11px; font-weight: bold; margin-bottom: 3px;">BOLETÍN DE NOTAS</div>
-                <h1>{{ $data->institution->name }}</h1>
-                <p style="line-height: 1.4;">
-                    <strong>DANE:</strong> {{ $data->institution->dane_code }} | 
-                    <strong>Resolución vigente:</strong> {{ $data->institution->resolution ?? 'N.º 01108 de febrero 17 de 2010' }}<br>
-                    <strong>Naturaleza:</strong> Oficial | 
-                    <strong>Municipio:</strong> {{ $data->institution->city ?? 'Santander de Quilichao' }}<br>
-                    <strong>Resguardo:</strong> {{ $data->institution->district ?? 'Indígena de Canoas' }} | 
-                    <strong>Vereda:</strong> {{ $data->institution->address ?? 'Las vueltas' }}<br>
-                    <strong>NIT:</strong> {{ $data->institution->nit }} | 
-                    <strong>Celular:</strong> {{ $data->institution->phone }}
-                </p>
+            <td class="header-text">
+                <div class="header-title">
+                    {{ $data->institution->name ?? 'INSTITUCIÓN EDUCATIVA' }}
+                </div>
+                <div class="header-info">
+                    Resolución Vigente {{ $data->institution->resolution ?? 'N/A' }}, Oficial<br>
+                    {{ $data->institution->city ?? 'Santander de Quilichao' }}, Resguardo {{ $data->institution->district ?? 'Indígena de Canoas' }}, Vereda {{ $data->institution->address ?? 'Las Vueltas' }}<br>
+                    NIT: {{ $data->institution->nit ?? 'N/A' }} &nbsp;&nbsp; DANE: {{ $data->institution->dane_code ?? 'N/A' }} &nbsp;&nbsp; Celular: {{ $data->institution->phone ?? 'N/A' }}
+                </div>
             </td>
+            <td class="header-empty"></td>
         </tr>
     </table>
+    
+    <div class="header-codes">
+        NIT: {{ $data->institution->nit ?? 'N/A' }} &nbsp;&nbsp;&nbsp; DANE: {{ $data->institution->dane_code ?? 'N/A' }} &nbsp;&nbsp;&nbsp; BOLETÍN DE NOTAS
+    </div>
 
     <div class="student-card">
         <table class="t-student">
