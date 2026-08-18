@@ -27,6 +27,7 @@ class InstitutionController extends Controller
                 $q->where(function ($query) use ($search) {
                     $query
                         ->where('name', 'like', "%{$search}%")
+                        ->orWhere('official_name', 'like', "%{$search}%")
                         ->orWhere('slogan', 'like', "%{$search}%")
                         ->orWhere('dane_code', 'like', "%{$search}%")
                         ->orWhere('icfes_code', 'like', "%{$search}%")

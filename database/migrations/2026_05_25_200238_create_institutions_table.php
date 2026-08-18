@@ -15,6 +15,7 @@ return new class extends Migration
             $table->id();
 
             $table->string('name');
+            $table->string('official_name')->nullable();
             $table->string('slogan')->nullable();
             $table->string('resolution')->nullable();
             $table->string('dane_code')->nullable();

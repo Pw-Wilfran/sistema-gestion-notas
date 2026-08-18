@@ -20,6 +20,7 @@ class BaseDataSeeder extends Seeder
         // 1. Crear Institución
         Institution::create([
             'name' => 'Institución Educativa Chayuce Yat Juan Tama',
+            'official_name' => 'Institución Educativa Chayuce Yat Juan Tama',
             'dane_code' => '419698002329',
             'resolution' => '01108 de Febrero 17 de 2010',
             'address' => 'Santander de Quilichao, Resguardo Indígena de Canoas, Vereda las vueltas',

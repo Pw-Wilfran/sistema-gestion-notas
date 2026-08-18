@@ -11,6 +11,7 @@ class Institution extends Model
 
     protected $fillable = [
         'name',
+        'official_name',
         'slogan',
         'resolution',
         'dane_code',

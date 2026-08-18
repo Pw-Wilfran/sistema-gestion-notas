@@ -28,6 +28,7 @@ class UpdateInstitutionRequest extends FormRequest
 
         return [
             'name'              => ['sometimes', 'string', 'max:255'],
+            'official_name'     => ['sometimes', 'nullable', 'string', 'max:255'],
             'slogan'            => ['sometimes', 'nullable', 'string', 'max:255'],
             'resolution'        => ['sometimes', 'nullable', 'string', 'max:255'],
             'dane_code'         => [
@@ -82,6 +83,9 @@ class UpdateInstitutionRequest extends FormRequest
         return [
             'name.string'              => 'El nombre debe ser una cadena de texto.',
             'name.max'                 => 'El nombre no puede tener más de 255 caracteres.',
+
+            'official_name.string'     => 'El nombre oficial debe ser una cadena de texto.',
+            'official_name.max'        => 'El nombre oficial no puede tener más de 255 caracteres.',
 
             'slogan.string'            => 'El eslogan debe ser una cadena de texto.',
             'slogan.max'               => 'El eslogan no puede tener más de 255 caracteres.',

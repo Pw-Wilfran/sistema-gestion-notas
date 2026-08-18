@@ -18,6 +18,7 @@ class InstitutionResource extends JsonResource
             'id'                => $this->id,
 
             'name'              => $this->name,
+            'official_name'     => $this->official_name,
             'slogan'            => $this->slogan,
             'resolution'        => $this->resolution,
 

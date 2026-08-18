@@ -17,7 +17,6 @@
 
         .header-table {
             width: 100%;
-            margin-bottom: 5px;
         }
 
         .header-logo {
@@ -58,7 +57,7 @@
             text-align: center;
             font-size: 13px; /* Medium sized bottom codes */
             font-weight: bold;
-            margin-top: 2px; /* Reduced margin */
+            margin-top: 0px; /* Reduced margin */
             margin-bottom: 20px;
         }
 

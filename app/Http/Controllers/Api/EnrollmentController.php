@@ -30,6 +30,7 @@ class EnrollmentController extends Controller
     public function index(AcademicYear $academicYear): JsonResponse
     {
         $sectionId = request('section_id');
+        $courseId  = request('course_id');
         $status    = request('status');
         $search    = request('search');
 
@@ -37,10 +38,13 @@ class EnrollmentController extends Controller
             ->with(['student.user', 'section.course'])
             ->withCount(['grades', 'attendances'])
             ->when($sectionId, fn($q) => $q->where('section_id', $sectionId))
+            ->when($courseId,  fn($q) => $q->whereHas('section', fn($q) => $q->where('course_id', $courseId)))
             ->when($status,    fn($q) => $q->where('status', $status))
             ->when($search,    fn($q) => $q->whereHas('student.user', function ($q) use ($search) {
-                $q->where('full_name', 'like', "%{$search}%")
-                  ->orWhere('document', 'like', "%{$search}%");
+                $q->where('first_name', 'like', "%{$search}%")
+                  ->orWhere('last_name', 'like', "%{$search}%")
+                  ->orWhere('document', 'like', "%{$search}%")
+                  ->orWhereRaw("CONCAT(first_name, ' ', last_name) LIKE ?", ["%{$search}%"]);
             }))
             ->orderBy('list_number');
 
@@ -53,8 +57,8 @@ class EnrollmentController extends Controller
             'withdrawn' => $enrollments->where('status', 'WITHDRAWN')->count(),
         ];
 
-        $data = $enrollments->map(fn(Enrollment $enrollment) =>
-            (new EnrollmentResource($enrollment))->toArray(request())
+        $data = $enrollments->map(
+            fn(Enrollment $enrollment) => (new EnrollmentResource($enrollment))->toArray(request())
         );
 
         return response()->json([
@@ -68,6 +72,7 @@ class EnrollmentController extends Controller
             ],
             'filters' => [
                 'section_id' => $sectionId ? (int) $sectionId : null,
+                'course_id'  => $courseId  ? (int) $courseId  : null,
                 'status'     => $status,
                 'search'     => $search,
             ],

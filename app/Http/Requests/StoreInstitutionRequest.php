@@ -24,6 +24,7 @@ class StoreInstitutionRequest extends FormRequest
     {
         return [
             'name'              => ['required', 'string', 'max:255'],
+            'official_name'     => ['nullable', 'string', 'max:255'],
             'slogan'            => ['nullable', 'string', 'max:255'],
             'resolution'        => ['nullable', 'string', 'max:255'],
 
@@ -75,6 +76,9 @@ class StoreInstitutionRequest extends FormRequest
             'name.required'            => 'El nombre de la institución es obligatorio.',
             'name.string'              => 'El nombre debe ser una cadena de texto.',
             'name.max'                 => 'El nombre no puede tener más de 255 caracteres.',
+
+            'official_name.string'     => 'El nombre oficial debe ser una cadena de texto.',
+            'official_name.max'        => 'El nombre oficial no puede tener más de 255 caracteres.',
 
             'slogan.string'            => 'El eslogan debe ser una cadena de texto.',
             'slogan.max'               => 'El eslogan no puede tener más de 255 caracteres.',

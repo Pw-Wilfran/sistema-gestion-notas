@@ -6,8 +6,8 @@
     <title>Boletín de Notas - {{ $data->student->full_name }}</title>
     <style>
         @page {
-            size: letter portrait;
-            margin: 0.38in 0.42in 2.10in 0.42in;
+            size: 8.5in 11in;
+            margin: 0.25in 0.35in 1.20in 0.35in;
         }
 
         * {
@@ -46,8 +46,8 @@
         }
 
         .header-logo img {
-            max-width: 90px;
-            max-height: 90px;
+            max-width: 80px;
+            max-height: 80px;
             border-radius: 25px;
         }
 
@@ -62,25 +62,28 @@
         }
 
         .header-title {
-            font-size: 16px;
+            font-size: 14px;
             font-weight: bold;
             text-transform: uppercase;
-            margin-bottom: 0px; /* Reduced margin */
+            margin-bottom: 0px;
+            /* Reduced margin */
             color: #0f172a;
         }
 
         .header-info {
-            font-size: 10px; /* Smaller info text */
-            line-height: 1.1; /* Tighter line height */
+            font-size: 9px;
+            /* Smaller info text */
+            line-height: 1.0;
+            /* Tighter line height */
             color: #1e293b;
         }
 
         .header-codes {
             text-align: center;
-            font-size: 13px; /* Medium sized bottom codes */
+            font-size: 12px;
             font-weight: bold;
-            margin-top: 2px; /* Reduced margin */
-            margin-bottom: 10px;
+            margin-top: 0px;
+            margin-bottom: 5px;
             color: #0f172a;
         }
 
@@ -91,7 +94,7 @@
         }
 
         .t-student td {
-            padding: 5px 8px;
+            padding: 3px 5px;
             border-bottom: 1px solid #f1f5f9;
             border-right: 1px solid #f1f5f9;
         }
@@ -106,14 +109,14 @@
 
         .lbl {
             display: block;
-            font-size: 7px;
+            font-size: 6px;
             text-transform: uppercase;
             color: #94a3b8;
             font-weight: bold;
         }
 
         .val {
-            font-size: 10px;
+            font-size: 9px;
             font-weight: bold;
             color: #334155;
         }
@@ -128,29 +131,30 @@
             color: #475569;
             font-weight: bold;
             text-transform: uppercase;
-            font-size: 7.5px;
+            font-size: 6px;
             border: 1px solid #cbd5e1;
-            padding: 4px;
+            padding: 1px;
             text-align: center;
         }
 
         .t-grades td {
             border: 1px solid #e2e8f0;
-            padding: 4px 5px;
-            font-size: 8.5px;
+            padding: 1px 2px;
+            font-size: 7.5px;
         }
 
         .asig {
             font-weight: bold;
             color: #1e293b;
+            font-size: 7px;
         }
 
         .prof {
             display: block;
-            font-size: 7px;
+            font-size: 5.5px;
             color: #64748b;
             font-weight: normal;
-            margin-top: 1px;
+            margin-top: 0px;
         }
 
         .tc {
@@ -166,29 +170,29 @@
         .obs-text {
             font-style: italic;
             color: #475569;
-            font-size: 8px;
+            font-size: 6.5px;
         }
 
         .summary-box,
         .escala-box {
             border: 1px solid #e2e8f0;
             border-radius: 5px;
-            padding: 7px 9px;
-            font-size: 8.5px;
+            padding: 4px 6px;
+            font-size: 7.5px;
         }
 
         .promocion-status {
             font-weight: bold;
-            font-size: 10px;
+            font-size: 9px;
             text-align: center;
-            margin-top: 8px;
+            margin-top: 5px;
         }
 
         .bottom-section {
             position: fixed;
             bottom: 0;
-            left: 0.42in;
-            right: 0.42in;
+            left: 0.35in;
+            right: 0.35in;
         }
 
         .obs-label {
@@ -201,18 +205,18 @@
 
         .t-obs-lines td {
             border-bottom: 1px solid #cbd5e1;
-            height: 16px;
+            height: 15px;
         }
 
         .t-signs {
-            margin-top: 5px;
-            margin-bottom: 8px;
+            margin-top: 20px;
+            margin-bottom: 6px;
         }
 
         .t-signs td {
             border: none;
             text-align: center;
-            padding-top: 20px;
+            padding-top: 10px;
             width: 50%;
         }
 
@@ -248,13 +252,17 @@
 </head>
 
 <body>
+    <div
+        style="text-align: center; font-size: 11px; font-weight: bold; text-transform: uppercase; margin-bottom: 2px; color: #0f172a; letter-spacing: 1px;">
+        BOLETÍN DE NOTAS
+    </div>
     <table class="header-table">
         <tr>
             <td class="header-logo">
-                @if ($data->logoBase64)
+                @if (!empty($data->logoBase64))
                     <img src="{{ $data->logoBase64 }}" alt="Logo">
                 @else
-                    <div style="width: 80px; height: 80px; background: #eee; border: 1px solid #ccc; text-align: center; line-height: 80px; font-size: 10px; color: #999; border-radius: 25px;">LOGO</div>
+                    <div style="width: 65px; height: 65px; background: #eee; border: 1px solid #ccc; text-align: center; line-height: 65px; font-size: 9px; color: #999; border-radius: 20px;">LOGO</div>
                 @endif
             </td>
             <td class="header-text">
@@ -262,17 +270,17 @@
                     {{ $data->institution->name ?? 'INSTITUCIÓN EDUCATIVA' }}
                 </div>
                 <div class="header-info">
-                    Resolución Vigente {{ $data->institution->resolution ?? 'N/A' }}, Oficial<br>
+                    Resolución Vigente No. {{ $data->institution->resolution ?? 'N/A' }}, Naturaleza Oficial<br>
                     {{ $data->institution->city ?? 'Santander de Quilichao' }}, Resguardo {{ $data->institution->district ?? 'Indígena de Canoas' }}, Vereda {{ $data->institution->address ?? 'Las Vueltas' }}<br>
-                    NIT: {{ $data->institution->nit ?? 'N/A' }} &nbsp;&nbsp; DANE: {{ $data->institution->dane_code ?? 'N/A' }} &nbsp;&nbsp; Celular: {{ $data->institution->phone ?? 'N/A' }}
+                    NIT: {{ $data->institution->nit ?? 'N/A' }} &nbsp;&nbsp; DANE: {{ $data->institution->dane_code ?? 'N/A' }} &nbsp;&nbsp; ICFES: {{ $data->institution->icfes_code ?? '073528' }}
                 </div>
             </td>
             <td class="header-empty"></td>
         </tr>
     </table>
-    
+
     <div class="header-codes">
-        NIT: {{ $data->institution->nit ?? 'N/A' }} &nbsp;&nbsp;&nbsp; DANE: {{ $data->institution->dane_code ?? 'N/A' }} &nbsp;&nbsp;&nbsp; BOLETÍN DE NOTAS
+        NIT: {{ $data->institution->nit ?? 'N/A' }} &nbsp;&nbsp;&nbsp; DANE: {{ $data->institution->dane_code ?? 'N/A' }} &nbsp;&nbsp;&nbsp; ICFES: {{ $data->institution->icfes_code ?? '073528' }}
     </div>
 
     <div class="student-card">
@@ -373,11 +381,12 @@
                     <p><strong>Número de asignaturas:</strong> {{ $data->summary->total_subjects }}</p>
                     <p><strong>Desempeño:</strong> {{ $data->summary->performance }}</p>
                     @if ($data->reportType->isFinal())
-                        <p><strong>Puesto del estudiante:</strong> {{ $data->summary->ranking_position }} entre {{ $data->summary->total_students }} estudiantes</p>
+                        <p><strong>Puesto del estudiante:</strong> {{ $data->summary->ranking_position }} entre
+                            {{ $data->summary->total_students }} estudiantes</p>
                     @endif
                     <p><strong>Promedio del grupo:</strong> {{ number_format($data->summary->group_average, 2) }}</p>
                     <p><strong>Desempeño general del grupo:</strong> {{ $data->summary->group_performance }}</p>
-                    
+
                     @if ($data->reportType->isFinal())
                         <p><strong>Estado Final:</strong> {{ $data->summary->status }}</p>
                     @endif
@@ -394,14 +403,15 @@
         </tr>
     </table>
 
-    @if($data->reportType->isFinal())
-        <div class="promocion-status" style="border: 1px solid #e2e8f0; border-radius: 5px; padding: 8px; margin-top: 10px; text-align: left;">
-            <p style="text-align: center; font-size: 10px; margin-bottom: 5px;">
+    @if ($data->reportType->isFinal())
+        <div class="promocion-status"
+            style="border: 1px solid #e2e8f0; border-radius: 5px; padding: 4px; margin-top: 5px; text-align: left;">
+            <p style="text-align: center; font-size: 9px; margin-bottom: 3px;">
                 {{ $data->summary->is_promoted ? 'EL ESTUDIANTE ES PROMOVIDO DE GRADO' : 'EL ESTUDIANTE NO ES PROMOVIDO' }}
             </p>
-            <p style="font-size: 9px; font-weight: normal; margin-left: 10px;">
+            <p style="font-size: 8px; font-weight: normal; margin-left: 10px;">
                 <strong>Estado:</strong> {{ $data->summary->is_promoted ? 'Promocionado' : 'No Promocionado' }} <br>
-                @if($data->summary->is_promoted)
+                @if ($data->summary->is_promoted)
                     <strong>Grado siguiente:</strong> {{ $data->summary->next_grade_name }}
                 @endif
             </p>
@@ -410,18 +420,17 @@
 
     <div class="bottom-section">
         <span class="obs-label">Observaciones Generales</span>
-        @if (!empty($data->generalObservation))
-            <p style="font-size:9px; min-height:32px;">{{ $data->generalObservation }}</p>
-        @else
-            <table class="t-obs-lines">
-                <tr>
-                    <td></td>
-                </tr>
-                <tr>
-                    <td></td>
-                </tr>
-            </table>
-        @endif
+        <table class="t-obs-lines">
+            <tr>
+                <td></td>
+            </tr>
+            <tr>
+                <td></td>
+            </tr>
+            <tr>
+                <td></td>
+            </tr>
+        </table>
 
         <table class="t-signs">
             <tr>
@@ -441,9 +450,9 @@
                 </td>
             </tr>
         </table>
-        
-        <div style="text-align: center; font-size: 7.5px; color: #475569; margin-top: 10px; border-top: 1px solid #e2e8f0; padding-top: 5px;">
-            {{ $data->institution->district ?? 'Resguardo Indígena de Canoas' }}<br>
+
+        <div
+            style="text-align: center; font-size: 6.5px; color: #475569; margin-top: 3px;  #e2e8f0; padding-top: 5px;">
             {{ $data->institution->address ?? 'Vereda Las vueltas' }}<br>
             NIT: {{ $data->institution->nit }} | Celular: {{ $data->institution->phone }}
         </div>
