@@ -13,6 +13,7 @@ class EnrollmentSubject extends Model
         'enrollment_id',
         'course_subject_id',
         'rotation_group_id',
+        'period_id',
         'type',
         'status',
         'selected_at',
@@ -48,5 +49,13 @@ class EnrollmentSubject extends Model
     public function rotationGroup()
     {
         return $this->belongsTo(RotationGroup::class, 'rotation_group_id');
+    }
+
+    /**
+     * Relación N:1 — Pertenece a un período.
+     */
+    public function period()
+    {
+        return $this->belongsTo(Period::class, 'period_id');
     }
 }

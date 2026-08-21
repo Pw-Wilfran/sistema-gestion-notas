@@ -19,7 +19,7 @@ class AuthController extends Controller
     {
         $credentials = $request->validated();
         
-        $user = User::where(function($q) use ($credentials) {
+        $user = User::with('roles')->where(function($q) use ($credentials) {
             $q->where('email', $credentials['login'])
                 ->orWhere('username', $credentials['login']);
         })->first();
@@ -46,15 +46,15 @@ class AuthController extends Controller
         }
         
         // Regla 4: Debe tener rol
-        if ($user->roles()->count() === 0) {
+        if ($user->roles->isEmpty()) {
             throw ValidationException::withMessages([
                 'login' => ['Acceso denegado'],
             ]);
         }
         
         // Regla 5: Rol activo
-        $hasActiveRole = $user->roles()->where('is_active', true)->exists();
-        if (!$hasActiveRole) {
+        $activeRoles = $user->roles->where('is_active', true);
+        if ($activeRoles->isEmpty()) {
             throw ValidationException::withMessages([
                 'login' => ['Acceso denegado'],
             ]);
@@ -71,7 +71,7 @@ class AuthController extends Controller
                 'first_name' => $user->first_name,
                 'last_name' => $user->last_name,
                 'email' => $user->email,
-                'roles' => $user->roles()->where('is_active', true)->pluck('name')->toArray(),
+                'roles' => $activeRoles->pluck('name')->values()->toArray(),
             ],
             'token' => $user->createToken('auth-token')->plainTextToken,
         ]);
@@ -165,14 +165,19 @@ class AuthController extends Controller
     
     protected function logAudit($action, $user, $oldData, $newData)
     {
-        DB::table('audits')->insert([
-            'user_id' => $user->id,
-            'affected_table' => 'users',
-            'action' => $action,
-            'old_data' => $oldData ? json_encode($oldData) : null,
-            'new_data' => $newData ? json_encode($newData) : null,
-            'created_at' => now(),
-            'ip_address' => request()->ip(),
-        ]);
+        $ip = request()->ip();
+        
+        // Defer DB insert to run after HTTP response is sent
+        app()->terminating(function () use ($action, $user, $oldData, $newData, $ip) {
+            DB::table('audits')->insert([
+                'user_id' => $user->id,
+                'affected_table' => 'users',
+                'action' => $action,
+                'old_data' => $oldData ? json_encode($oldData) : null,
+                'new_data' => $newData ? json_encode($newData) : null,
+                'created_at' => now(),
+                'ip_address' => $ip,
+            ]);
+        });
     }
 }

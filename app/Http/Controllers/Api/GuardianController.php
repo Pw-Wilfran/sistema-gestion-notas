@@ -24,15 +24,15 @@ class GuardianController extends Controller
         $guardians = Guardian::query()
             ->with(['user.roles', 'students.user'])
             ->when($request->filled('search'), function ($query) use ($request) {
-
-                $query->where('document', 'like', "%{$request->search}%")
-                    ->orWhere('relationship', 'like', "%{$request->search}%")
-                    ->orWhereHas('user', function ($q) use ($request) {
-
-                        $q->where('first_name', 'like', "%{$request->search}%")
-                            ->orWhere('last_name', 'like', "%{$request->search}%")
-                            ->orWhere('email', 'like', "%{$request->search}%");
-                    });
+                $query->where(function ($q) use ($request) {
+                    $q->where('document', 'like', "%{$request->search}%")
+                        ->orWhere('relationship', 'like', "%{$request->search}%")
+                        ->orWhereHas('user', function ($uq) use ($request) {
+                            $uq->where('first_name', 'like', "%{$request->search}%")
+                                ->orWhere('last_name', 'like', "%{$request->search}%")
+                                ->orWhere('email', 'like', "%{$request->search}%");
+                        });
+                });
             })
             ->paginate(10);
 

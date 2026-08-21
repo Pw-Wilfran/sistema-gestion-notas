@@ -40,7 +40,7 @@ class AcademicStructureSeeder extends Seeder
             ]);
         }
 
-        // 3. Crear Materias
+        // 3. Crear Materias (Total 14)
         $subjects = [
             ['name' => 'Matemáticas', 'code' => 'MAT'],
             ['name' => 'Español', 'code' => 'ESP'],
@@ -50,6 +50,12 @@ class AcademicStructureSeeder extends Seeder
             ['name' => 'Informática', 'code' => 'INF'],
             ['name' => 'Educación Física', 'code' => 'EDF'],
             ['name' => 'Educación Ética', 'code' => 'EDE'],
+            ['name' => 'Religión', 'code' => 'REL'],
+            ['name' => 'Educación Artística', 'code' => 'ART'],
+            ['name' => 'Física', 'code' => 'FIS'],
+            ['name' => 'Química', 'code' => 'QUI'],
+            ['name' => 'Filosofía', 'code' => 'FIL'],
+            ['name' => 'Economía y Política', 'code' => 'ECO'],
         ];
 
         $subjectModels = [];

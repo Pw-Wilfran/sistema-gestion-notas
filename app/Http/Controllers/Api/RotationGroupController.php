@@ -46,4 +46,18 @@ class RotationGroupController extends Controller
 
         return response()->json(['message' => 'Rotation group deleted successfully.'], 200);
     }
+
+    public function executeRotation(
+        \App\Http\Requests\RotateGroupRequest $request,
+        RotationGroup $rotationGroup,
+        \App\Services\Academic\RotationService $rotationService
+    ): JsonResponse {
+        $result = $rotationService->applyRotation(
+            $rotationGroup->id,
+            $request->validated('period_id'),
+            $request->validated('course_subject_id')
+        );
+
+        return response()->json($result);
+    }
 }

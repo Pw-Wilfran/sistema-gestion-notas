@@ -30,6 +30,7 @@ class EnrollmentSubjectService
                     [
                         'enrollment_id' => $enrollment->id,
                         'course_subject_id' => $courseSubject->id,
+                        'period_id' => null,
                     ],
                     [
                         'rotation_group_id' => null,

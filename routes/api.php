@@ -167,6 +167,8 @@ Route::middleware(['api', 'auth:sanctum'])->group(function () {
     Route::apiResource('rotation-groups', RotationGroupController::class);
     Route::patch('rotation-groups/{rotation_group}/toggle', [RotationGroupController::class, 'toggle'])
         ->name('rotation-groups.toggle');
+    Route::post('rotation-groups/{rotation_group}/rotate', [RotationGroupController::class, 'executeRotation'])
+        ->name('rotation-groups.rotate');
 
     //course subjects
     Route::apiResource('course-subjects', CourseSubjectController::class);
