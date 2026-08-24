@@ -16,7 +16,6 @@ return new class extends Migration
 
             $table->unsignedBigInteger('enrollment_id');
             $table->unsignedBigInteger('course_subject_id');
-            $table->unsignedBigInteger('rotation_group_id')->nullable();
             $table->string('type', 60)->nullable();       // obligatoria, electiva
             $table->enum('status', ['ENROLLED', 'DROPPED', 'COMPLETED'])->default('ENROLLED');
             $table->date('selected_at')->nullable();
@@ -29,10 +28,6 @@ return new class extends Migration
             $table->foreign('course_subject_id')
                 ->references('id')->on('course_subjects')
                 ->onDelete('restrict');
-
-            $table->foreign('rotation_group_id')
-                ->references('id')->on('rotation_groups')
-                ->onDelete('set null');
 
             $table->unique(['enrollment_id', 'course_subject_id'], 'uq_enrollment_subject');
 

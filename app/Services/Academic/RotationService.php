@@ -6,6 +6,7 @@ use App\Models\RotationGroup;
 use App\Models\Period;
 use App\Models\EnrollmentSubject;
 use App\Models\CourseSubject;
+use App\Models\EnrollmentRotationGroup;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -26,8 +27,8 @@ class RotationService
             $period = Period::findOrFail($periodId);
             $courseSubject = CourseSubject::findOrFail($courseSubjectId);
 
-            // 1. Validar que el período pertenece al mismo año académico del grupo
-            if ((int)$period->academic_year_id !== (int)$group->academic_year_id) {
+            // 1. Validar que el período pertenece al mismo año académico de la sección del grupo
+            if ((int)$period->academic_year_id !== (int)$group->section->academic_year_id) {
                 throw ValidationException::withMessages([
                     'period_id' => 'El período no pertenece al mismo año académico del grupo de rotación.'
                 ]);
@@ -51,9 +52,33 @@ class RotationService
                 ]);
             }
 
-            // 4. Obtener estudiantes que actualmente están en el grupo de rotación
-            // Buscamos a través de enrollment_subjects
-            $enrollmentIds = EnrollmentSubject::where('rotation_group_id', $groupId)
+            // 4. Validar existencia de AcademicAssignment (docente asignado a la materia)
+            // Primero, buscar asignación específica para el grupo de rotación
+            $assignment = \App\Models\AcademicAssignment::where('course_subject_id', $courseSubjectId)
+                ->where('section_id', $group->section_id)
+                ->where('academic_year_id', $group->section->academic_year_id)
+                ->where('rotation_group_id', $groupId)
+                ->where('is_active', true)
+                ->first();
+
+            // Si no hay asignación específica, buscar la genérica para la sección
+            if (!$assignment) {
+                $assignment = \App\Models\AcademicAssignment::where('course_subject_id', $courseSubjectId)
+                    ->where('section_id', $group->section_id)
+                    ->where('academic_year_id', $group->section->academic_year_id)
+                    ->whereNull('rotation_group_id')
+                    ->where('is_active', true)
+                    ->first();
+            }
+
+            if (!$assignment) {
+                throw ValidationException::withMessages([
+                    'course_subject_id' => 'No existe una asignación docente activa (AcademicAssignment) para esta materia en este grupo o sección. Por favor, asigna un docente en la configuración académica antes de ejecutar la rotación.'
+                ]);
+            }
+
+            // 5. Obtener estudiantes que pertenecen al grupo de rotación
+            $enrollmentIds = EnrollmentRotationGroup::where('rotation_group_id', $groupId)
                 ->where('is_active', true)
                 ->pluck('enrollment_id')
                 ->unique();
@@ -67,7 +92,7 @@ class RotationService
             $createdCount = 0;
 
             foreach ($enrollmentIds as $enrollmentId) {
-                // 5. Validar idempotencia (No duplicar asignaciones si ya existe)
+                // 6. Validar idempotencia (No duplicar asignaciones si ya existe)
                 $exists = EnrollmentSubject::where('enrollment_id', $enrollmentId)
                     ->where('course_subject_id', $courseSubjectId)
                     ->where('period_id', $periodId)
@@ -77,7 +102,6 @@ class RotationService
                     EnrollmentSubject::create([
                         'enrollment_id'     => $enrollmentId,
                         'course_subject_id' => $courseSubjectId,
-                        'rotation_group_id' => $groupId,
                         'period_id'         => $periodId,
                         'type'              => 'ROTATION',
                         'status'            => 'ENROLLED',

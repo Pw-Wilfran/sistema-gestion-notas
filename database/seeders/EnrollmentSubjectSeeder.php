@@ -15,9 +15,13 @@ class EnrollmentSubjectSeeder extends Seeder
 
         foreach ($enrollments as $enrollment) {
             $course = $enrollment->section->course;
-            $courseSubjects = CourseSubject::where('course_id', $course->id)->get();
+            $courseSubjects = CourseSubject::with('subject')->where('course_id', $course->id)->get();
 
             foreach ($courseSubjects as $courseSubject) {
+                // Excluir materias rotativas (Informática y Artes) para 6° y 7° grado
+                if (in_array($course->level, [6, 7]) && in_array($courseSubject->subject->code, ['INF', 'ART'])) {
+                    continue;
+                }
                 EnrollmentSubject::create([
                     'enrollment_id'     => $enrollment->id,
                     'course_subject_id' => $courseSubject->id,

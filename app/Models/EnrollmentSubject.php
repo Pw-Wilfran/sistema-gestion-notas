@@ -12,7 +12,6 @@ class EnrollmentSubject extends Model
     protected $fillable = [
         'enrollment_id',
         'course_subject_id',
-        'rotation_group_id',
         'period_id',
         'type',
         'status',
@@ -43,13 +42,7 @@ class EnrollmentSubject extends Model
         return $this->belongsTo(CourseSubject::class, 'course_subject_id');
     }
 
-    /**
-     * Relación N:1 — Puede pertenecer a un grupo de rotación.
-     */
-    public function rotationGroup()
-    {
-        return $this->belongsTo(RotationGroup::class, 'rotation_group_id');
-    }
+    // Eliminada relación con rotationGroup
 
     /**
      * Relación N:1 — Pertenece a un período.

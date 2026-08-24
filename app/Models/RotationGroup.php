@@ -11,7 +11,6 @@ class RotationGroup extends Model
 
     protected $fillable = [
         'section_id',
-        'academic_year_id',
         'name',
         'description',
         'is_active',
@@ -31,13 +30,7 @@ class RotationGroup extends Model
         return $this->belongsTo(Section::class, 'section_id');
     }
 
-    /**
-     * Relación N:1 — Pertenece a un año académico.
-     */
-    public function academicYear()
-    {
-        return $this->belongsTo(AcademicYear::class, 'academic_year_id');
-    }
+    // Eliminado: academicYear() porque ahora depende de Section
 
     /**
      * Relación 1:N — Un grupo de rotación tiene varias materias asignadas.
@@ -55,12 +48,14 @@ class RotationGroup extends Model
         return $this->hasMany(AcademicAssignment::class, 'rotation_group_id');
     }
 
+
+
     /**
-     * Relación 1:N — Tiene varias inscripciones de materia.
+     * Relación 1:N — Pertenece a varias matrículas.
      */
-    public function enrollmentSubjects()
+    public function enrollmentRotationGroups()
     {
-        return $this->hasMany(EnrollmentSubject::class, 'rotation_group_id');
+        return $this->hasMany(EnrollmentRotationGroup::class, 'rotation_group_id');
     }
 
 }

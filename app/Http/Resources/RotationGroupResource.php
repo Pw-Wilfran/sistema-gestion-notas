@@ -17,9 +17,7 @@ class RotationGroupResource extends JsonResource
         return [
             'id'               => $this->id,
             'section_id'       => $this->section_id,
-            'academic_year_id' => $this->academic_year_id,
             'section'          => new SectionResource($this->whenLoaded('section')),
-            'academic_year'    => new AcademicYearResource($this->whenLoaded('academicYear')),
             'name'             => $this->name,
             'description'      => $this->description,
             'is_active'        => $this->is_active,

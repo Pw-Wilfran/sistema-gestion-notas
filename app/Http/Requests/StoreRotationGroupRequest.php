@@ -24,7 +24,6 @@ class StoreRotationGroupRequest extends FormRequest
     {
         return [
             'section_id'       => ['required', 'integer', 'exists:sections,id'],
-            'academic_year_id' => ['required', 'integer', 'exists:academic_years,id'],
             'name'             => ['required', 'string', 'max:100'],
             'description'      => ['nullable', 'string', 'max:500'],
             'is_active'        => ['boolean'],

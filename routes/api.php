@@ -28,6 +28,7 @@ use App\Http\Controllers\Api\PeriodController;
 use App\Http\Controllers\Api\EnrollmentController;
 use App\Http\Controllers\Api\AcademicEventController;
 use App\Http\Controllers\Api\RotationGroupController;
+use App\Http\Controllers\Api\RotationGroupSubjectController;
 use App\Http\Controllers\Api\CourseSubjectController;
 use App\Http\Controllers\Api\EnrollmentSubjectController;
 use App\Http\Controllers\Api\AcademicAssignmentController;
@@ -169,6 +170,16 @@ Route::middleware(['api', 'auth:sanctum'])->group(function () {
         ->name('rotation-groups.toggle');
     Route::post('rotation-groups/{rotation_group}/rotate', [RotationGroupController::class, 'executeRotation'])
         ->name('rotation-groups.rotate');
+    Route::get('rotation-groups/{rotation_group}/students', [RotationGroupController::class, 'getGroupStudents'])
+        ->name('rotation-groups.students.index');
+    Route::post('rotation-groups/{rotation_group}/students/sync', [RotationGroupController::class, 'syncGroupStudents'])
+        ->name('rotation-groups.students.sync');
+
+    //rotation group subjects
+    Route::get('rotation-groups/{rotation_group}/subjects', [RotationGroupSubjectController::class, 'index']);
+    Route::post('rotation-groups/{rotation_group}/subjects', [RotationGroupSubjectController::class, 'store']);
+    Route::delete('rotation-groups/{rotation_group}/subjects/{course_subject}', [RotationGroupSubjectController::class, 'destroy']);
+    Route::patch('rotation-groups/{rotation_group}/subjects/{course_subject}/toggle', [RotationGroupSubjectController::class, 'toggle']);
 
     //course subjects
     Route::apiResource('course-subjects', CourseSubjectController::class);

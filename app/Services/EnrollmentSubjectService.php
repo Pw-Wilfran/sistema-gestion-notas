@@ -33,7 +33,6 @@ class EnrollmentSubjectService
                         'period_id' => null,
                     ],
                     [
-                        'rotation_group_id' => null,
                         'type' => $courseSubject->is_required
                             ? 'REQUIRED'
                             : 'ELECTIVE',

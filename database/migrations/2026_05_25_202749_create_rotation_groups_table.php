@@ -15,7 +15,6 @@ return new class extends Migration
             $table->id();
 
             $table->unsignedBigInteger('section_id');
-            $table->unsignedBigInteger('academic_year_id');
             $table->string('name', 80);
             $table->string('description', 255)->nullable();
             $table->boolean('is_active')->default(true);
@@ -23,10 +22,6 @@ return new class extends Migration
             $table->foreign('section_id')
                 ->references('id')->on('sections')
                 ->onDelete('cascade');
-
-            $table->foreign('academic_year_id')
-                ->references('id')->on('academic_years')
-                ->onDelete('restrict');
 
             $table->timestamps();
         });

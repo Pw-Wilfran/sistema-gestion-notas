@@ -9,12 +9,15 @@ use App\Http\Resources\RotationGroupResource;
 use App\Models\RotationGroup;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Request;
+use App\Models\Enrollment;
+use App\Models\EnrollmentRotationGroup;
 
 class RotationGroupController extends Controller
 {
     public function index(): AnonymousResourceCollection
     {
-        $groups = RotationGroup::with(['section', 'academicYear'])
+        $groups = RotationGroup::with(['section'])
             ->latest()
             ->paginate(20);
 
@@ -25,19 +28,19 @@ class RotationGroupController extends Controller
     {
         $group = RotationGroup::create($request->validated());
 
-        return new RotationGroupResource($group->load(['section', 'academicYear']));
+        return new RotationGroupResource($group->load(['section']));
     }
 
     public function show(RotationGroup $rotationGroup): RotationGroupResource
     {
-        return new RotationGroupResource($rotationGroup->load(['section', 'academicYear']));
+        return new RotationGroupResource($rotationGroup->load(['section']));
     }
 
     public function update(UpdateRotationGroupRequest $request, RotationGroup $rotationGroup): RotationGroupResource
     {
         $rotationGroup->update($request->validated());
 
-        return new RotationGroupResource($rotationGroup->load(['section', 'academicYear']));
+        return new RotationGroupResource($rotationGroup->load(['section']));
     }
 
     public function destroy(RotationGroup $rotationGroup): JsonResponse
@@ -59,5 +62,91 @@ class RotationGroupController extends Controller
         );
 
         return response()->json($result);
+    }
+
+    public function getGroupStudents(RotationGroup $rotationGroup): JsonResponse
+    {
+        // Obtener todos los enrollments de la sección del grupo de rotación
+        $sectionEnrollments = Enrollment::with('student')
+            ->where('section_id', $rotationGroup->section_id)
+            ->where('is_active', true)
+            ->get();
+
+        // Obtener los enrollment_ids actualmente asignados a este grupo
+        $assignedEnrollmentIds = $rotationGroup->enrollmentRotationGroups()
+            ->where('is_active', true)
+            ->pluck('enrollment_id')
+            ->toArray();
+
+        $available = [];
+        $assigned = [];
+
+        foreach ($sectionEnrollments as $enrollment) {
+            $studentData = [
+                'enrollment_id' => $enrollment->id,
+                'first_name' => $enrollment->student->first_name,
+                'last_name' => $enrollment->student->last_name,
+                'document_number' => $enrollment->student->document_number,
+            ];
+
+            if (in_array($enrollment->id, $assignedEnrollmentIds)) {
+                $assigned[] = $studentData;
+            } else {
+                $available[] = $studentData;
+            }
+        }
+
+        return response()->json([
+            'available' => $available,
+            'assigned' => $assigned
+        ]);
+    }
+
+    public function syncGroupStudents(Request $request, RotationGroup $rotationGroup): JsonResponse
+    {
+        $validated = $request->validate([
+            'enrollment_ids' => 'required|array',
+            'enrollment_ids.*' => 'integer|exists:enrollments,id'
+        ]);
+
+        $enrollmentIds = $validated['enrollment_ids'];
+
+        // Validar que todos los estudiantes pertenezcan a la sección del grupo
+        $invalidEnrollments = Enrollment::whereIn('id', $enrollmentIds)
+            ->where('section_id', '!=', $rotationGroup->section_id)
+            ->exists();
+
+        if ($invalidEnrollments) {
+            return response()->json([
+                'message' => 'Algunos estudiantes enviados no pertenecen a la sección de este grupo.'
+            ], 422);
+        }
+
+        // Sincronizar: eliminar los que ya no están, y crear/actualizar los que están
+        $currentGroupEnrollments = $rotationGroup->enrollmentRotationGroups()->get();
+
+        // Marcar como inactivos o eliminar los que no vinieron en el array
+        foreach ($currentGroupEnrollments as $groupEnrollment) {
+            if (!in_array($groupEnrollment->enrollment_id, $enrollmentIds)) {
+                $groupEnrollment->delete(); // O podríamos hacer update(['is_active' => false])
+            }
+        }
+
+        // Agregar los nuevos o asegurarse de que estén activos
+        foreach ($enrollmentIds as $id) {
+            EnrollmentRotationGroup::updateOrCreate(
+                [
+                    'rotation_group_id' => $rotationGroup->id,
+                    'enrollment_id' => $id
+                ],
+                [
+                    'is_active' => true
+                ]
+            );
+        }
+
+        return response()->json([
+            'message' => 'Estudiantes sincronizados correctamente.'
+        ]);
     }
 }

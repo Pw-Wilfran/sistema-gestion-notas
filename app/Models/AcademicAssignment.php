@@ -139,12 +139,15 @@ class AcademicAssignment extends Model
 
     /**
      * Retorna el número de estudiantes de esta asignación.
+     * Para grupos de rotación, la fuente de verdad es EnrollmentRotationGroup.
+     * Para secciones regulares, se cuenta directamente sobre Enrollment.
      */
     public function getStudentsCount(): int
     {
         if ($this->rotation_group_id) {
-            return \App\Models\EnrollmentSubject::where('rotation_group_id', $this->rotation_group_id)
-                ->where('course_subject_id', $this->course_subject_id)
+            // Fuente de verdad: quién pertenece al grupo de rotación
+            return $this->rotationGroup
+                ->enrollmentRotationGroups()
                 ->where('is_active', true)
                 ->count();
         }
@@ -157,13 +160,14 @@ class AcademicAssignment extends Model
     /**
      * Retorna las matrículas (estudiantes) de esta asignación.
      * Soporta tanto grupos de rotación como secciones regulares.
+     * Para grupos de rotación, la fuente de verdad es EnrollmentRotationGroup.
      */
     public function getEnrollments()
     {
         if ($this->rotation_group_id) {
-            // Estudiantes de un grupo de rotación
-            $enrollmentIds = \App\Models\EnrollmentSubject::where('rotation_group_id', $this->rotation_group_id)
-                ->where('course_subject_id', $this->course_subject_id)
+            // Fuente de verdad: quién pertenece al grupo de rotación
+            $enrollmentIds = $this->rotationGroup
+                ->enrollmentRotationGroups()
                 ->where('is_active', true)
                 ->pluck('enrollment_id');
 

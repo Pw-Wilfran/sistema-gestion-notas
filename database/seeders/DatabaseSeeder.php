@@ -21,6 +21,7 @@ class DatabaseSeeder extends Seeder
             StudentGuardianSeeder::class,
             EnrollmentSeeder::class,
             EnrollmentSubjectSeeder::class,
+            RotationSeeder::class,
             ActivitySeeder::class,
             GradeSeeder::class,
             AttendanceSeeder::class,

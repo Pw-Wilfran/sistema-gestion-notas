@@ -134,4 +134,12 @@ class Enrollment extends Model
         return $this->hasMany(ReportCard::class, 'enrollment_id');
     }
 
+    /**
+     * Relación 1:N — Una matrícula pertenece a varios grupos de rotación.
+     */
+    public function enrollmentRotationGroups()
+    {
+        return $this->hasMany(EnrollmentRotationGroup::class, 'enrollment_id');
+    }
+
 }
