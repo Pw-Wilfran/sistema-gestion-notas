@@ -31,11 +31,7 @@ class BaseDataSeeder extends Seeder
             ]
         );
 
-        // 2. Crear Roles
-        Role::firstOrCreate(['name' => 'ADMINISTRADOR']);
-        Role::firstOrCreate(['name' => 'DOCENTE']);
-        Role::firstOrCreate(['name' => 'ESTUDIANTE']);
-        Role::firstOrCreate(['name' => 'ACUDIENTE']);
+        // 2. Roles (delegado a RoleSeeder que se ejecuta antes en DatabaseSeeder)
 
         // 3. Crear Usuario Admin
         $adminRole = Role::where('name', 'ADMINISTRADOR')->first();
