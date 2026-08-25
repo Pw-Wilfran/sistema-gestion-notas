@@ -55,13 +55,11 @@ Route::middleware(['api', 'auth:sanctum', 'is_active'])->group(function () {
     // ==========================================
     Route::middleware('role:ADMINISTRADOR')->group(function () {
         Route::apiResource('users', UserController::class);
-        Route::put('users/{user}/roles', [UserController::class, 'syncRoles']);
 
         Route::apiResource('teachers', TeacherController::class);
         Route::patch('teachers/{teacher}/toggle', [TeacherController::class, 'toggle'])->name('teachers.toggle');
 
-        Route::apiResource('roles', RoleController::class)->parameters(['roles' => 'role']);
-        Route::patch('roles/{role}/toggle', [RoleController::class, 'toggle'])->name('roles.toggle');
+        Route::apiResource('roles', RoleController::class)->only(['index'])->parameters(['roles' => 'role']);
 
         Route::apiResource('areas', AreaController::class)->parameters(['areas' => 'area']);
         Route::patch('areas/{area}/toggle', [AreaController::class, 'toggle'])->name('areas.toggle');

@@ -134,45 +134,4 @@ class UserController extends Controller
         return response()->json(['message' => 'Usuario eliminado correctamente.']);
     }
 
-    /**
-     * PATCH /api/users/{user}/toggle
-     */
-    public function toggle(User $user): UserResource
-    {
-        $this->authorize('update', $user);
-
-        $oldData = $user->toArray();
-        $user->update(['is_active' => ! $user->is_active]);
-        
-        $this->logAudit('UPDATE_USER', 'users', $oldData, $user->toArray());
-
-        return new UserResource($user->fresh()->load('roles'));
-    }
-
-    /**
-     * PUT /api/users/{user}/roles
-     * Sincroniza roles del usuario (reemplaza los actuales).
-     */
-    public function syncRoles(Request $request, User $user): UserResource
-    {
-        $this->authorize('update', $user);
-
-        $oldData = $user->toArray();
-        
-        // Convert single role_id to array
-        if ($request->has('role_ids') && !is_array($request->input('role_ids'))) {
-            $request->merge(['role_ids' => [$request->input('role_ids')]]);
-        }
-        
-        $validated = $request->validate([
-            'role_ids'   => ['required', 'array', 'min:1'],
-            'role_ids.*' => ['integer', 'exists:roles,id'],
-        ]);
-
-        $user->roles()->sync($validated['role_ids']);
-        
-        $this->logAudit('UPDATE_USER', 'users', $oldData, $user->toArray());
-
-        return new UserResource($user->fresh()->load('roles'));
-    }
 }
