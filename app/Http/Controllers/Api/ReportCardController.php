@@ -71,6 +71,7 @@ class ReportCardController extends Controller
 
     public function show(ReportCard $reportCard)
     {
+        $this->authorize('view', $reportCard);
         $reportCard->load(['enrollment.student.user', 'period', 'generatedBy']);
         return new ReportCardResource($reportCard);
     }
@@ -80,6 +81,9 @@ class ReportCardController extends Controller
      */
     public function studentPeriod(Request $request, Enrollment $enrollment, Period $period)
     {
+        // Verificar que el usuario autenticado puede generar/ver el boletin de este enrollment
+        $this->authorize('create', [ReportCard::class, $enrollment]);
+
         try {
             $preview = $request->boolean('preview');
             $result = $this->reportCardService->generateForStudent(
@@ -110,6 +114,8 @@ class ReportCardController extends Controller
      */
     public function studentFinal(Request $request, Enrollment $enrollment)
     {
+        $this->authorize('create', [ReportCard::class, $enrollment]);
+
         try {
             $preview = $request->boolean('preview');
             $result = $this->reportCardService->generateForStudent(
@@ -179,6 +185,8 @@ class ReportCardController extends Controller
 
     public function download(ReportCard $reportCard)
     {
+        $this->authorize('view', $reportCard);
+
         if (!$reportCard->report_path || !Storage::disk('local')->exists($reportCard->report_path)) {
             abort(404, 'Archivo del boletín no encontrado.');
         }

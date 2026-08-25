@@ -26,7 +26,6 @@ class DatabaseSeeder extends Seeder
             GradeSeeder::class,
             AttendanceSeeder::class,
             ReportObservationSeeder::class,
-            AcademicSimulationSeeder::class,
         ]);
     }
 }

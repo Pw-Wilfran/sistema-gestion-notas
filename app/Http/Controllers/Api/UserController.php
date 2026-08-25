@@ -12,9 +12,12 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
+use App\Traits\LogsAudit;
 
 class UserController extends Controller
 {
+    use LogsAudit;
+
     /**
      * GET /api/users
      * Filtros: search (nombre, email, username), is_active, role_id
@@ -46,6 +49,8 @@ class UserController extends Controller
      */
     public function store(StoreUserRequest $request): JsonResponse
     {
+        $this->authorize('create', User::class);
+
         return DB::transaction(function () use ($request) {
             $data = $request->validated();
 
@@ -82,6 +87,8 @@ class UserController extends Controller
      */
     public function update(UpdateUserRequest $request, User $user): UserResource
     {
+        $this->authorize('update', $user);
+
         return DB::transaction(function () use ($request, $user) {
             $oldData = $user->toArray();
             $data = $request->validated();
@@ -98,7 +105,7 @@ class UserController extends Controller
             }
             
             // Registrar UPDATE_USER en Auditoría
-            $this->logAudit('UPDATE_USER', $user, $oldData, $user->fresh()->toArray());
+            $this->logAudit('UPDATE_USER', 'users', $oldData, $user->fresh()->toArray());
 
             return new UserResource($user->fresh()->load(['roles', 'teacher', 'student', 'guardian']));
         });
@@ -109,6 +116,8 @@ class UserController extends Controller
      */
     public function destroy(User $user): JsonResponse
     {
+        $this->authorize('delete', $user);
+
         $oldData = $user->toArray();
         
         if ($user->teacher()->exists() || $user->student()->exists() || $user->guardian()->exists()) {
@@ -120,7 +129,7 @@ class UserController extends Controller
         $user->delete();
         
         // Registrar DELETE_USER en Auditoría
-        $this->logAudit('DELETE_USER', $user, $oldData, null);
+        $this->logAudit('DELETE_USER', 'users', $oldData, null);
 
         return response()->json(['message' => 'Usuario eliminado correctamente.']);
     }
@@ -130,10 +139,12 @@ class UserController extends Controller
      */
     public function toggle(User $user): UserResource
     {
+        $this->authorize('update', $user);
+
         $oldData = $user->toArray();
         $user->update(['is_active' => ! $user->is_active]);
         
-        $this->logAudit('UPDATE_USER', $user, $oldData, $user->toArray());
+        $this->logAudit('UPDATE_USER', 'users', $oldData, $user->toArray());
 
         return new UserResource($user->fresh()->load('roles'));
     }
@@ -144,6 +155,8 @@ class UserController extends Controller
      */
     public function syncRoles(Request $request, User $user): UserResource
     {
+        $this->authorize('update', $user);
+
         $oldData = $user->toArray();
         
         // Convert single role_id to array
@@ -158,21 +171,8 @@ class UserController extends Controller
 
         $user->roles()->sync($validated['role_ids']);
         
-        $this->logAudit('UPDATE_USER', $user, $oldData, $user->toArray());
+        $this->logAudit('UPDATE_USER', 'users', $oldData, $user->toArray());
 
         return new UserResource($user->fresh()->load('roles'));
-    }
-    
-    protected function logAudit($action, $user, $oldData, $newData)
-    {
-        DB::table('audits')->insert([
-            'user_id' => auth('sanctum')->check() ? auth('sanctum')->id() : null,
-            'affected_table' => 'users',
-            'action' => $action,
-            'old_data' => $oldData ? json_encode($oldData) : null,
-            'new_data' => $newData ? json_encode($newData) : null,
-            'created_at' => now(),
-            'ip_address' => request()->ip(),
-        ]);
     }
 }

@@ -22,14 +22,19 @@ class EnrollmentSubjectSeeder extends Seeder
                 if (in_array($course->level, [6, 7]) && in_array($courseSubject->subject->code, ['INF', 'ART'])) {
                     continue;
                 }
-                EnrollmentSubject::create([
-                    'enrollment_id'     => $enrollment->id,
-                    'course_subject_id' => $courseSubject->id,
-                    'type'              => $courseSubject->is_required ? 'REQUIRED' : 'ELECTIVE',
-                    'status'            => 'ENROLLED',
-                    'selected_at'       => $enrollment->enrollment_date,
-                    'is_active'         => true,
-                ]);
+                EnrollmentSubject::updateOrCreate(
+                    [
+                        'enrollment_id'     => $enrollment->id,
+                        'course_subject_id' => $courseSubject->id,
+                        'period_id'         => null,
+                    ],
+                    [
+                        'type'        => $courseSubject->is_required ? 'REQUIRED' : 'ELECTIVE',
+                        'status'      => 'ENROLLED',
+                        'selected_at' => $enrollment->enrollment_date,
+                        'is_active'   => true,
+                    ]
+                );
             }
         }
     }

@@ -26,6 +26,8 @@ class GradeController extends Controller
      */
     public function update(StoreGradeRequest $request, Grade $grade): GradeResource
     {
+        $this->authorize('update', $grade);
+
         // Regla 10: Bloquear si el periodo está cerrado
         $grade->load('activity.period');
         if ($grade->activity->period->status === 'CLOSED') {
@@ -44,6 +46,8 @@ class GradeController extends Controller
      */
     public function destroy(Grade $grade): JsonResponse
     {
+        $this->authorize('delete', $grade);
+
         // Regla 10: Bloquear si el periodo está cerrado
         $grade->load('activity.period');
         if ($grade->activity->period->status === 'CLOSED') {

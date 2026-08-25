@@ -20,12 +20,16 @@ class StudentGuardianSeeder extends Seeder
             $selectedGuardians = $guardians->random($numGuardians);
 
             foreach ($selectedGuardians as $gIndex => $guardian) {
-                StudentGuardian::create([
-                    'student_id'  => $student->id,
-                    'guardian_id' => $guardian->id,
-                    'is_primary'  => $gIndex === 0, // first guardian is primary
-                    'is_active'   => true,
-                ]);
+                StudentGuardian::updateOrCreate(
+                    [
+                        'student_id'  => $student->id,
+                        'guardian_id' => $guardian->id,
+                    ],
+                    [
+                        'is_primary' => $gIndex === 0, // first guardian is primary
+                        'is_active'  => true,
+                    ]
+                );
             }
         }
     }

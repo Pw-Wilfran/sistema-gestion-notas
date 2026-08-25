@@ -42,12 +42,16 @@ class GradeSeeder extends Seeder
                     fake()->randomFloat(1, 4.0, 5.0)  // Notas excelentes
                 ]);
 
-                Grade::create([
-                    'enrollment_id' => $enrollment->id,
-                    'activity_id' => $activity->id,
-                    'value' => round($value, 1),
-                    'graded_by' => $gradedBy,
-                ]);
+                Grade::updateOrCreate(
+                    [
+                        'enrollment_id' => $enrollment->id,
+                        'activity_id' => $activity->id,
+                    ],
+                    [
+                        'value' => round($value, 1),
+                        'graded_by' => $gradedBy,
+                    ]
+                );
             }
         }
     }

@@ -72,6 +72,8 @@ class StudentController extends Controller
      */
     public function show(Student $student): StudentResource
     {
+        $this->authorize('view', $student);
+
         return new StudentResource(
             $student->load(['user', 'guardians.user'])
         );

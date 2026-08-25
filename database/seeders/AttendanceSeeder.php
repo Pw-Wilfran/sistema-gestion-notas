@@ -26,13 +26,17 @@ class AttendanceSeeder extends Seeder
                     } while (in_array($date, $usedDates));
                     $usedDates[] = $date;
                     $assignment = $assignments->where('section_id', $enrollment->section_id)->random();
-                    Attendance::create([
-                        'enrollment_id' => $enrollment->id,
-                        'assignment_id' => $assignment->id,
-                        'period_id' => $period->id,
-                        'date' => $date,
-                        'status' => $statuses[array_rand($statuses)],
-                    ]);
+                    Attendance::updateOrCreate(
+                        [
+                            'enrollment_id' => $enrollment->id,
+                            'assignment_id' => $assignment->id,
+                            'date' => $date,
+                        ],
+                        [
+                            'period_id' => $period->id,
+                            'status' => $statuses[array_rand($statuses)],
+                        ]
+                    );
                 }
             }
         }

@@ -169,4 +169,24 @@ class User extends Authenticatable
         }
         return $this->roles()->where('name', $roleNames)->exists();
     }
+
+    public function isAdmin(): bool
+    {
+        return $this->hasRole('ADMINISTRADOR');
+    }
+
+    public function isTeacher(): bool
+    {
+        return $this->teacher !== null;
+    }
+
+    public function isStudent(): bool
+    {
+        return $this->student !== null;
+    }
+
+    public function isGuardian(): bool
+    {
+        return $this->guardian !== null;
+    }
 }

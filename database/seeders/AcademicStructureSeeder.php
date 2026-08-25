@@ -15,10 +15,10 @@ class AcademicStructureSeeder extends Seeder
         $academicYear = \App\Models\AcademicYear::first();
         
         // 1. Crear Areas
-        $area = \App\Models\Area::create([
-            'name' => 'General',
-            'is_active' => true,
-        ]);
+        $area = \App\Models\Area::updateOrCreate(
+            ['name' => 'General'],
+            ['is_active' => true]
+        );
         
         // 2. Crear Cursos
         $courses = [
@@ -32,12 +32,14 @@ class AcademicStructureSeeder extends Seeder
 
         $courseModels = [];
         foreach ($courses as $courseData) {
-            $courseModels[] = Course::create([
-                'name' => $courseData['name'],
-                'level' => $courseData['level'],
-                'academic_stage' => $courseData['academic_stage'],
-                'is_active' => true,
-            ]);
+            $courseModels[] = Course::updateOrCreate(
+                ['level' => $courseData['level']],
+                [
+                    'name' => $courseData['name'],
+                    'academic_stage' => $courseData['academic_stage'],
+                    'is_active' => true,
+                ]
+            );
         }
 
         // 3. Crear Materias (Total 14)
@@ -60,32 +62,42 @@ class AcademicStructureSeeder extends Seeder
 
         $subjectModels = [];
         foreach ($subjects as $subjectData) {
-            $subjectModels[] = Subject::create([
-                'area_id' => $area->id,
-                'name' => $subjectData['name'],
-                'code' => $subjectData['code'],
-                'is_active' => true,
-            ]);
+            $subjectModels[] = Subject::updateOrCreate(
+                ['code' => $subjectData['code']],
+                [
+                    'area_id' => $area->id,
+                    'name' => $subjectData['name'],
+                    'is_active' => true,
+                ]
+            );
         }
 
         // 3. Crear Secciones y Asignaciones de Materias
         foreach ($courseModels as $course) {
             // Crear una sección por curso (A
-            $section = Section::create([
-                'course_id' => $course->id,
-                'academic_year_id' => $academicYear->id,
-                'name' => 'A',
-                'shift' => 'FULL',
-                'is_active' => true,
-            ]);
+            $section = Section::updateOrCreate(
+                [
+                    'course_id' => $course->id,
+                    'academic_year_id' => $academicYear->id,
+                    'name' => 'A',
+                ],
+                [
+                    'shift' => 'FULL',
+                    'is_active' => true,
+                ]
+            );
 
             // Asignar todas las materias al curso
             foreach ($subjectModels as $subject) {
-                CourseSubject::create([
-                    'course_id' => $course->id,
-                    'subject_id' => $subject->id,
-                    'is_active' => true,
-                ]);
+                CourseSubject::updateOrCreate(
+                    [
+                        'course_id' => $course->id,
+                        'subject_id' => $subject->id,
+                    ],
+                    [
+                        'is_active' => true,
+                    ]
+                );
             }
         }
     }

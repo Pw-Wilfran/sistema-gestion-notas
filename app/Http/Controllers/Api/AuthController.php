@@ -12,9 +12,12 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Auth\Events\PasswordReset;
+use App\Traits\LogsAudit;
 
 class AuthController extends Controller
 {
+    use LogsAudit;
+
     public function login(LoginRequest $request)
     {
         $credentials = $request->validated();
@@ -61,7 +64,7 @@ class AuthController extends Controller
         }
         
         // Registrar LOGIN en Auditoría
-        $this->logAudit('LOGIN', $user, null, null);
+        $this->logAudit('LOGIN', 'users', null, null);
         
         return response()->json([
             'message' => 'Login exitoso',
@@ -82,7 +85,7 @@ class AuthController extends Controller
         $user = $request->user();
         $user->tokens()->delete();
         
-        $this->logAudit('LOGOUT', $user, null, null);
+        $this->logAudit('LOGOUT', 'users', null, null);
         
         return response()->json([
             'message' => 'Logout exitoso',
@@ -119,7 +122,7 @@ class AuthController extends Controller
             'password_hash' => Hash::make($data['new_password']),
         ]);
         
-        $this->logAudit('CHANGE_PASSWORD', $user, $oldData, $user->toArray());
+        $this->logAudit('CHANGE_PASSWORD', 'users', $oldData, $user->toArray());
         
         return response()->json([
             'message' => 'Contraseña actualizada exitosamente',
@@ -153,7 +156,7 @@ class AuthController extends Controller
                 $oldData = $user->toArray();
                 $user->password_hash = Hash::make($password);
                 $user->save();
-                $this->logAudit('CHANGE_PASSWORD', $user, $oldData, $user->toArray());
+                $this->logAudit('CHANGE_PASSWORD', 'users', $oldData, $user->toArray());
                 event(new PasswordReset($user));
             }
         );
@@ -163,21 +166,4 @@ class AuthController extends Controller
                     : response()->json(['message' => 'Error al restablecer la contraseña'], 422);
     }
     
-    protected function logAudit($action, $user, $oldData, $newData)
-    {
-        $ip = request()->ip();
-        
-        // Defer DB insert to run after HTTP response is sent
-        app()->terminating(function () use ($action, $user, $oldData, $newData, $ip) {
-            DB::table('audits')->insert([
-                'user_id' => $user->id,
-                'affected_table' => 'users',
-                'action' => $action,
-                'old_data' => $oldData ? json_encode($oldData) : null,
-                'new_data' => $newData ? json_encode($newData) : null,
-                'created_at' => now(),
-                'ip_address' => $ip,
-            ]);
-        });
-    }
 }
