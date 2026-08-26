@@ -20,6 +20,11 @@ class EnrollmentPolicy
      */
     public function view(User $user, Enrollment $enrollment): bool
     {
+        // Validación de pertenencia institucional
+        if ($enrollment->academicYear->institution_id !== $user->institution_id) {
+            return false;
+        }
+
         if ($user->isAdmin()) {
             return true;
         }

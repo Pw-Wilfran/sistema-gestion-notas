@@ -6,10 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class Area extends Model
 {
+    use \App\Traits\BelongsToInstitution;
     //protected $primaryKey = 'area_id';
     public $timestamps = false;
 
     protected $fillable = [
+        'institution_id',
         'name',
         'description',
         'is_active',

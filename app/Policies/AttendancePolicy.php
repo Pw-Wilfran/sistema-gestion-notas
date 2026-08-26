@@ -17,6 +17,11 @@ class AttendancePolicy
      */
     public function manage(User $user, AcademicAssignment $assignment): bool
     {
+        // Validación de pertenencia institucional
+        if ($assignment->academicYear->institution_id !== $user->institution_id) {
+            return false;
+        }
+
         // Si es admin o directivo, podría tener permiso global, pero para este caso el 
         // usuario indica: "El profesor únicamente puede registrar asistencia de sus asignaciones."
         // Verificamos si el usuario tiene relación teacher y si coincide con el assignment.

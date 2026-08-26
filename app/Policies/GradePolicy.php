@@ -20,6 +20,11 @@ class GradePolicy
      */
     public function view(User $user, Grade $grade): bool
     {
+        // Validación de pertenencia institucional
+        if ($grade->enrollment->academicYear->institution_id !== $user->institution_id) {
+            return false;
+        }
+
         if ($user->isAdmin()) {
             return true;
         }
@@ -46,6 +51,11 @@ class GradePolicy
      */
     public function update(User $user, Grade $grade): bool
     {
+        // Validación de pertenencia institucional
+        if ($grade->enrollment->academicYear->institution_id !== $user->institution_id) {
+            return false;
+        }
+
         if ($user->isAdmin()) {
             return true;
         }

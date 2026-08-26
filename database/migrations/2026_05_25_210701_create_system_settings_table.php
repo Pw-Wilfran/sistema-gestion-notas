@@ -14,11 +14,13 @@ return new class extends Migration
         Schema::create('system_settings', function (Blueprint $table) {
             $table->id();
 
-            $table->string('key', 100)->unique();
+            $table->foreignId('institution_id')->constrained()->cascadeOnDelete();
+            $table->string('key', 100);
             $table->text('value')->nullable();
             $table->string('description', 255)->nullable();
             $table->timestamp('updated_at')->useCurrent()->useCurrentOnUpdate();
             
+            $table->unique(['institution_id', 'key']);
         });
     }
 

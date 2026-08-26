@@ -13,10 +13,11 @@ class AcademicStructureSeeder extends Seeder
     public function run(): void
     {
         $academicYear = \App\Models\AcademicYear::first();
+        $institution = \App\Models\Institution::first();
         
         // 1. Crear Areas
         $area = \App\Models\Area::updateOrCreate(
-            ['name' => 'General'],
+            ['name' => 'General', 'institution_id' => $institution->id],
             ['is_active' => true]
         );
         
@@ -33,7 +34,7 @@ class AcademicStructureSeeder extends Seeder
         $courseModels = [];
         foreach ($courses as $courseData) {
             $courseModels[] = Course::updateOrCreate(
-                ['level' => $courseData['level']],
+                ['level' => $courseData['level'], 'institution_id' => $institution->id],
                 [
                     'name' => $courseData['name'],
                     'academic_stage' => $courseData['academic_stage'],
@@ -63,7 +64,7 @@ class AcademicStructureSeeder extends Seeder
         $subjectModels = [];
         foreach ($subjects as $subjectData) {
             $subjectModels[] = Subject::updateOrCreate(
-                ['code' => $subjectData['code']],
+                ['code' => $subjectData['code'], 'area_id' => $area->id],
                 [
                     'area_id' => $area->id,
                     'name' => $subjectData['name'],

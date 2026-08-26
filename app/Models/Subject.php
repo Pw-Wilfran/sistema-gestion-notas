@@ -6,8 +6,14 @@ use Illuminate\Database\Eloquent\Model;
 
 class Subject extends Model
 {
+    use \App\Traits\ScopedByInstitutionRelation;
     //protected $primaryKey = 'subject_id';
     public $timestamps = false;
+
+    public function getInstitutionPath(): string
+    {
+        return 'area';
+    }
 
     protected $fillable = [
         'area_id',

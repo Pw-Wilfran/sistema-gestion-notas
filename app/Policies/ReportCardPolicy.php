@@ -26,11 +26,15 @@ class ReportCardPolicy
      */
     public function view(User $user, ReportCard $reportCard): bool
     {
+        $enrollment = $reportCard->enrollment;
+
+        if ($enrollment->academicYear->institution_id !== $user->institution_id) {
+            return false;
+        }
+
         if ($user->isAdmin() || $user->isTeacher()) {
             return true;
         }
-
-        $enrollment = $reportCard->enrollment;
 
         if ($user->isStudent()) {
             return $user->student?->id === $enrollment->student_id;
@@ -51,6 +55,14 @@ class ReportCardPolicy
      */
     public function create(User $user, ?Enrollment $enrollment = null): bool
     {
+        if ($enrollment === null) {
+            return false;
+        }
+
+        if ($enrollment->academicYear->institution_id !== $user->institution_id) {
+            return false;
+        }
+
         if ($user->isAdmin() || $user->isTeacher()) {
             return true;
         }

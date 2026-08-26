@@ -6,10 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class SystemSetting extends Model
 {
+    use \App\Traits\BelongsToInstitution;
     //protected $primaryKey = 'setting_id';
     public $timestamps = false;
 
     protected $fillable = [
+        'institution_id',
         'key',
         'value',
         'description',

@@ -38,6 +38,7 @@ class BaseDataSeeder extends Seeder
         $admin = User::updateOrCreate(
             ['username' => 'admin'],
             [
+                'institution_id' => $institution->id,
                 'first_name' => 'Admin',
                 'last_name' => 'Demo',
                 'email' => 'admin@demo.co',
@@ -51,7 +52,7 @@ class BaseDataSeeder extends Seeder
 
         // 4. Crear Sistema de Calificación
         $gradingSystem = GradingSystem::updateOrCreate(
-            ['name' => 'Escala 0-5'],
+            ['name' => 'Escala 0-5', 'institution_id' => $institution->id],
             [
                 'type' => 'QUANTITATIVE',
                 'min_value' => 0,
@@ -150,7 +151,7 @@ class BaseDataSeeder extends Seeder
 
         // 7. Configuraciones del Sistema
         SystemSetting::updateOrCreate(
-            ['key' => 'current_academic_year_id'],
+            ['key' => 'current_academic_year_id', 'institution_id' => $institution->id],
             ['value' => $academicYear->id]
         );
     }

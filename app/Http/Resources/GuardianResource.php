@@ -23,7 +23,7 @@ class GuardianResource extends JsonResource
             'address' => $this->address,
             'is_active' => $this->is_active,
 
-            'user' => [
+            'user' => $this->user ? [
                 'id' => $this->user->id,
                 'first_name' => $this->user->first_name,
                 'last_name' => $this->user->last_name,
@@ -31,11 +31,11 @@ class GuardianResource extends JsonResource
                 'username' => $this->user->username,
                 'is_active' => $this->user->is_active,
 
-                'roles' => $this->user->roles->map(fn ($role) => [
+                'roles' => $this->user->roles ? $this->user->roles->map(fn ($role) => [
                     'id' => $role->id,
                     'name' => $role->name,
-                ]),
-            ],
+                ]) : [],
+            ] : null,
 
             'created_at' => $this->created_at,
 

@@ -6,8 +6,14 @@ use Illuminate\Database\Eloquent\Model;
 
 class RotationGroup extends Model
 {
+    use \App\Traits\ScopedByInstitutionRelation;
     //protected $primaryKey = 'rotation_group_id';
-    public $timestamps = false;
+    public $timestamps = true;
+
+    public function getInstitutionPath(): string
+    {
+        return 'section.academicYear';
+    }
 
     protected $fillable = [
         'section_id',

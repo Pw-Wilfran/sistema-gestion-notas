@@ -7,10 +7,12 @@ use App\Enums\AcademicStage;
 
 class Course extends Model
 {
+    use \App\Traits\BelongsToInstitution;
     //protected $primaryKey = 'course_id';
     public $timestamps = false;
 
     protected $fillable = [
+        'institution_id',
         'name',
         'level',
         'academic_stage',

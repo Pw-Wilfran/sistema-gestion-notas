@@ -16,7 +16,7 @@ return new class extends Migration
 
             $table->unsignedBigInteger('area_id');
             $table->string('name', 120);
-            $table->string('code', 20)->unique();
+            $table->string('code', 20);
             $table->string('description', 255)->nullable();
             $table->string('course_type', 60)->nullable(); // obligatoria, electiva...
             $table->boolean('is_active')->default(true);
@@ -26,6 +26,8 @@ return new class extends Migration
                 ->onDelete('restrict');
 
             $table->timestamps();
+
+            $table->unique(['area_id', 'code']);
         });
     }
 

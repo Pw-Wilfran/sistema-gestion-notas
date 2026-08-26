@@ -102,7 +102,16 @@ class ActivityGradebookService
         $now = now();
         $upsertData = [];
 
+        // Asegurarnos que no inserten notas para estudiantes de otra institución o sección
+        $validEnrollmentIds = $assignment->getEnrollments()->pluck('id')->toArray();
+
         foreach ($grades as $grade) {
+            if (!in_array($grade['enrollment_id'], $validEnrollmentIds)) {
+                throw ValidationException::withMessages([
+                    'grades' => "La matrícula {$grade['enrollment_id']} no es válida para esta asignación."
+                ]);
+            }
+
             // Validar que la nota esté dentro del rango
             $val = (float) $grade['value'];
             if ($val < $gradingSystem->min_value || $val > $gradingSystem->max_value) {

@@ -15,7 +15,7 @@ return new class extends Migration
             $table->id();
 
             $table->unsignedBigInteger('grading_system_id');
-            $table->unsignedBigInteger('institution_id')->nullable();
+            $table->unsignedBigInteger('institution_id');
             $table->unsignedSmallInteger('year');
             $table->enum('status', ['ACTIVE', 'INACTIVE', 'CLOSED'])->default('INACTIVE');
             $table->date('start_date');
@@ -28,7 +28,7 @@ return new class extends Migration
 
             $table->foreign('institution_id')
                 ->references('id')->on('institutions')
-                ->onDelete('set null');
+                ->onDelete('cascade');
 
             $table->unique(['year', 'institution_id']);
 

@@ -13,6 +13,10 @@ class ResultPolicy
      */
     public function viewSectionResults(User $user, Section $section): bool
     {
+        if ($section->course->institution_id !== $user->institution_id) {
+            return false;
+        }
+
         if ($user->hasRole(['ADMINISTRADOR'])) {
             return true;
         }
@@ -35,6 +39,10 @@ class ResultPolicy
      */
     public function viewEnrollmentResults(User $user, Enrollment $enrollment): bool
     {
+        if ($enrollment->academicYear->institution_id !== $user->institution_id) {
+            return false;
+        }
+
         if ($user->hasRole(['ADMINISTRADOR'])) {
             return true;
         }

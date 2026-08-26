@@ -6,10 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class GradingSystem extends Model
 {
+    use \App\Traits\BelongsToInstitution;
     //protected $primaryKey = 'grading_system_id';
     public $timestamps = false;
 
     protected $fillable = [
+        'institution_id',
         'name',
         'type',
         'min_value',

@@ -7,8 +7,14 @@ use Illuminate\Database\Eloquent\Builder;
 
 class Period extends Model
 {
+    use \App\Traits\ScopedByInstitutionRelation;
     //protected $primaryKey = 'period_id';
     public $timestamps = false;
+
+    public function getInstitutionPath(): string
+    {
+        return 'academicYear';
+    }
 
     protected $fillable = [
         'academic_year_id',

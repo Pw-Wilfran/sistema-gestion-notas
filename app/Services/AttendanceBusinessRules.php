@@ -66,6 +66,12 @@ class AttendanceBusinessRules
      */
     public function validateEnrollment(Enrollment $enrollment, AcademicAssignment $assignment): void
     {
+        if ($enrollment->academicYear->institution_id !== $assignment->academicYear->institution_id) {
+            throw ValidationException::withMessages([
+                'students' => "La matrícula y la asignación no pertenecen a la misma institución."
+            ]);
+        }
+
         if (!$enrollment->is_active) {
             throw ValidationException::withMessages([
                 'students' => "La matrícula del estudiante ID {$enrollment->id} está inactiva."

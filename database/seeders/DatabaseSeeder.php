@@ -15,6 +15,15 @@ class DatabaseSeeder extends Seeder
         $this->call([
             RoleSeeder::class,
             BaseDataSeeder::class,
+        ]);
+
+        // Autenticar al admin para que los siguientes seeders obtengan el institution_id del trait BelongsToInstitution
+        $admin = \App\Models\User::where('username', 'admin')->first();
+        if ($admin) {
+            \Illuminate\Support\Facades\Auth::login($admin);
+        }
+
+        $this->call([
             AcademicStructureSeeder::class,
             TeacherSeeder::class,
             StudentSeeder::class,

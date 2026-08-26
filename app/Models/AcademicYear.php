@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class AcademicYear extends Model
 {
+    use \App\Traits\BelongsToInstitution;
     //protected $primaryKey = 'academic_year_id';
     public $timestamps = false;
 
@@ -35,13 +36,7 @@ class AcademicYear extends Model
         return $this->belongsTo(GradingSystem::class, 'grading_system_id');
     }
 
-    /**
-     * Relación N:1 — Un año académico pertenece a una institución.
-     */
-    public function institution()
-    {
-        return $this->belongsTo(Institution::class, 'institution_id');
-    }
+    // La relación institution() es proveída por el trait BelongsToInstitution
 
     /**
      * Relación 1:N — Un año académico tiene varios periodos.

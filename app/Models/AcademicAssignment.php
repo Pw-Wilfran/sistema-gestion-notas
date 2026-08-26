@@ -7,8 +7,14 @@ use Illuminate\Database\Eloquent\Builder;
 
 class AcademicAssignment extends Model
 {
+    use \App\Traits\ScopedByInstitutionRelation;
     // El PK estándar es 'id', que coincide con la migración
     public $timestamps = true;
+
+    public function getInstitutionPath(): string
+    {
+        return 'academicYear';
+    }
 
     protected $fillable = [
         'teacher_id',

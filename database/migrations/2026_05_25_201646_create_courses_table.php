@@ -14,6 +14,8 @@ return new class extends Migration
         Schema::create('courses', function (Blueprint $table) {
             $table->id();
 
+            $table->foreignId('institution_id')->constrained()->cascadeOnDelete();
+
             $table->string('name', 60);          // "Décimo", "Once"
             $table->unsignedTinyInteger('level'); // 10, 11
             $table->enum('academic_stage', [

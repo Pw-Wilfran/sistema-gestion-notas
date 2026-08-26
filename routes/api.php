@@ -38,9 +38,11 @@ use App\Http\Controllers\Api\ActivityGradebookController;
 use App\Http\Controllers\Api\ReportObservationController;
 use App\Http\Controllers\Api\ReportCardController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\TenantRegistrationController;
 use App\Http\Controllers\Api\CertificateController;
 
 // Auth routes
+Route::post('/register-tenant', [TenantRegistrationController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->name('password.email');
 Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.update');

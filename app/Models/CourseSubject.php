@@ -7,8 +7,14 @@ use Illuminate\Database\Eloquent\Builder;
 
 class CourseSubject extends Model
 {
+    use \App\Traits\ScopedByInstitutionRelation;
     //protected $primaryKey = 'course_subject_id';
     public $timestamps = false;
+
+    public function getInstitutionPath(): string
+    {
+        return 'course';
+    }
 
     protected $fillable = [
         'course_id',

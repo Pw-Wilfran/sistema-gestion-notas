@@ -11,12 +11,13 @@ use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
-    use HasApiTokens, HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, Notifiable, \App\Traits\BelongsToInstitution;
 
     //protected $primaryKey = 'user_id';
     public $timestamps = true;
 
     protected $fillable = [
+        'institution_id',
         'first_name',
         'last_name',
         'email',

@@ -14,6 +14,8 @@ return new class extends Migration
         Schema::create('areas', function (Blueprint $table) {
             $table->id();
 
+            $table->foreignId('institution_id')->constrained()->cascadeOnDelete();
+
             $table->string('name', 100);
             $table->string('description', 255)->nullable();
             $table->boolean('is_active')->default(true);
