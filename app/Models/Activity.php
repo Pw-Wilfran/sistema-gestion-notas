@@ -9,10 +9,13 @@ use Illuminate\Database\Eloquent\Builder;
 
 class Activity extends Model
 {
+    use \App\Traits\BelongsToInstitution;
+
     // protected $primaryKey = 'id'; // estándar
     public $timestamps = true;
 
     protected $fillable = [
+        'institution_id',
         'assignment_id',
         'period_id',
         'name',

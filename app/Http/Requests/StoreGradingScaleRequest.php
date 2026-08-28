@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreGradingScaleRequest extends FormRequest
 {
@@ -22,8 +23,11 @@ class StoreGradingScaleRequest extends FormRequest
      */
     public function rules(): array
     {
+        /** @var \App\Models\User $user */
+        $user = $this->user();
+
         return [
-            'grading_system_id'  => ['required', 'integer', 'exists:grading_systems,id'],
+            'grading_system_id'  => ['required', 'integer', Rule::exists('grading_systems', 'id')->where('institution_id', $user->institution_id)],
             'name'               => ['required', 'string', 'max:100'],
             'abbreviation'       => ['nullable', 'string', 'max:10'],
             'min_score'          => ['required', 'numeric', 'min:0'],

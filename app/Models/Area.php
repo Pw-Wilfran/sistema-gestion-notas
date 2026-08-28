@@ -3,10 +3,11 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class Area extends Model
 {
-    use \App\Traits\BelongsToInstitution;
+    use HasFactory, \App\Traits\BelongsToInstitution;
     //protected $primaryKey = 'area_id';
     public $timestamps = false;
 

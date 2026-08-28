@@ -6,10 +6,13 @@ use Illuminate\Database\Eloquent\Model;
 
 class PeriodClosing extends Model
 {
+    use \App\Traits\BelongsToInstitution;
+
     // protected $primaryKey = 'id'; // Estándar
     public $timestamps = true;
 
     protected $fillable = [
+        'institution_id',
         'period_id',
         'closed_by',
         'closed_at',

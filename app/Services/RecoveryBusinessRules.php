@@ -18,7 +18,8 @@ class RecoveryBusinessRules
         int $enrollmentId,
         int $assignmentId,
         int $periodId,
-        int $teacherId
+        int $teacherId,
+        ?float $recoveryScore = null
     ): array {
         // 1. Validar que la asignación existe y pertenece al docente autenticado
         $assignment = AcademicAssignment::with('courseSubject', 'section.academicYear.gradingSystem')->find($assignmentId);
@@ -77,7 +78,16 @@ class RecoveryBusinessRules
             throw ValidationException::withMessages(['enrollment_id' => 'La materia ya está aprobada, no requiere recuperación.']);
         }
 
-        // 6. Retornar información útil para el servicio
+        // 6. Validar rango E-02 de la nota de recuperación si se proporciona
+        if ($recoveryScore !== null) {
+            if ($recoveryScore < $gradingSystem->min_value || $recoveryScore > $gradingSystem->max_value) {
+                throw ValidationException::withMessages([
+                    'recovery_score' => "La nota de recuperación ({$recoveryScore}) está fuera del rango permitido ({$gradingSystem->min_value} - {$gradingSystem->max_value})."
+                ]);
+            }
+        }
+
+        // 7. Retornar información útil para el servicio
         return [
             'assignment' => $assignment,
             'enrollment' => $enrollment,

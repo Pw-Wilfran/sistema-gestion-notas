@@ -24,38 +24,24 @@ class UpdateGuardianRequest extends FormRequest
      */
     public function rules(): array
     {
-        $guardian = $this->route('guardian');
-        $guardianId = $guardian?->id ?? $guardian;
-        $userId = $guardian?->user_id ?? Guardian::find($guardianId)?->user_id;
+        /** @var \App\Models\User $user */
+        $user = $this->user();
+        $guardianId = $this->route('guardian') ? $this->route('guardian')->id : null;
+        $userId = $this->route('guardian') ? $this->route('guardian')->user_id : null;
 
         return [
             // USER
             'first_name' => ['sometimes', 'string', 'max:100'],
             'last_name' => ['sometimes', 'string', 'max:100'],
-            'email' => [
-                'sometimes',
-                'required',
-                'email',
-                Rule::unique('users', 'email')->ignore($userId)
-            ],
-            'username' => [
-                'sometimes',
-                'string',
-                'max:50',
-                Rule::unique('users', 'username')->ignore($userId)
-            ],
-            'password' => ['sometimes', 'nullable', 'string', 'min:8', 'confirmed'],
+            'email' => ['sometimes', 'email', Rule::unique('users', 'email')->where('institution_id', $user->institution_id)->ignore($userId)],
+            'username' => ['sometimes', 'string', 'max:50', Rule::unique('users', 'username')->where('institution_id', $user->institution_id)->ignore($userId)],
+            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
 
             // GUARDIAN
-            'document' => [
-                'sometimes',
-                'string',
-                'max:20',
-                Rule::unique('guardians', 'document')->ignore($guardianId)
-            ],
+            'document' => ['sometimes', 'string', 'max:20', Rule::unique('guardians', 'document')->where('institution_id', $user->institution_id)->ignore($guardianId)],
             'relationship' => ['sometimes', 'string', 'max:50'],
-            'phone' => ['sometimes', 'nullable', 'string', 'max:20'],
-            'address' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:20'],
+            'address' => ['nullable', 'string', 'max:255'],
             'is_active' => ['sometimes', 'boolean'],
         ];
     }

@@ -18,11 +18,14 @@ return new class extends Migration
 
             $table->string('first_name', 100);
             $table->string('last_name', 100);
-            $table->string('email', 180)->unique();
+            $table->string('email', 180);
             $table->string('password_hash');
-            $table->string('username', 80)->unique();
+            $table->string('username', 80);
             $table->boolean('is_active')->default(true);
             $table->timestamps();
+
+            $table->unique(['institution_id', 'email']);
+            $table->unique(['institution_id', 'username']);
 
 
             $table->timestamp('email_verified_at')->nullable();

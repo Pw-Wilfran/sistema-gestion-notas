@@ -3,10 +3,12 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use App\Enums\AcademicStage;
 
 class Course extends Model
 {
+    use HasFactory;
     use \App\Traits\BelongsToInstitution;
     //protected $primaryKey = 'course_id';
     public $timestamps = false;

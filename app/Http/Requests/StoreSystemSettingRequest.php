@@ -23,9 +23,13 @@ class StoreSystemSettingRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'key'         => ['required', 'string', 'max:100',
-                                'regex:/^[a-z0-9_\.]+$/',
-                                'unique:system_settings,key'],
+            'key'         => [
+                'required',
+                'string',
+                'max:100',
+                'regex:/^[a-z0-9_\.]+$/',
+                'unique:system_settings,key'
+            ],
             'value'       => ['nullable', 'string'],
             'description' => ['nullable', 'string', 'max:255'],
         ];

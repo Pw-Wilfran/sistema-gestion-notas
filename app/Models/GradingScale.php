@@ -7,10 +7,13 @@ use Illuminate\Database\Eloquent\Builder;
 
 class GradingScale extends Model
 {
+    use \App\Traits\BelongsToInstitution;
+
     //protected $primaryKey = 'grading_system_id';
     public $timestamps = false;
 
     protected $fillable = [
+        'institution_id',
         'grading_system_id',
         'name',
         'abbreviation',

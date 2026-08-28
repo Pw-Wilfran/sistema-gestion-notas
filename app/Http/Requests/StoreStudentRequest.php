@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Support\Facades\Log;
@@ -26,16 +27,19 @@ class StoreStudentRequest extends FormRequest
      */
     public function rules(): array
     {
+        /** @var \App\Models\User $user */
+        $user = $this->user();
+
         return [
             // Datos del usuario base
             'first_name' => ['required', 'string', 'max:100'],
             'last_name'  => ['required', 'string', 'max:100'],
-            'email'      => ['nullable', 'email', 'max:180', 'unique:users,email'],
-            'username'   => ['required', 'string', 'max:80', 'alpha_dash', 'unique:users,username'],
+            'email'      => ['nullable', 'email', 'max:180', Rule::unique('users', 'email')->where('institution_id', $user->institution_id)],
+            'username'   => ['required', 'string', 'max:80', 'alpha_dash', Rule::unique('users', 'username')->where('institution_id', $user->institution_id)],
             'password'   => ['nullable', 'string', 'min:8', 'confirmed'],
  
             // Datos del estudiante
-            'document'   => ['required', 'string', 'max:30', 'unique:students,document'],
+            'document'   => ['required', 'string', 'max:30', Rule::unique('students', 'document')->where('institution_id', $user->institution_id)],
             'birth_date' => ['nullable', 'date', 'before:today'],
             'phone'      => ['nullable', 'string', 'max:20'],
             'address'    => ['nullable', 'string', 'max:255'],

@@ -14,8 +14,10 @@ return new class extends Migration
         Schema::create('teachers', function (Blueprint $table) {
             $table->id();
 
+            $table->foreignId('institution_id')->constrained()->cascadeOnDelete();
             $table->unsignedBigInteger('user_id')->unique(); // 1:1 con users
-            $table->string('document', 30)->unique();
+            $table->string('document', 30);
+            $table->unique(['institution_id', 'document']);
             $table->string('phone', 20)->nullable();
             $table->boolean('is_active')->default(true);
             $table->timestamp('created_at')->useCurrent();

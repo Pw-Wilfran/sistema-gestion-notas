@@ -24,9 +24,12 @@ class StoreCourseRequest extends FormRequest
      */
     public function rules(): array
     {
+        /** @var \App\Models\User $user */
+        $user = $this->user();
+
         return [
             'name'           => ['required', 'string', 'max:60'],
-            'level'          => ['required', 'integer', 'min:1', 'max:13', 'unique:courses,level'],
+            'level'          => ['required', 'integer', 'min:1', 'max:13', Rule::unique('courses', 'level')->where('institution_id', $user->institution_id)],
             'academic_stage' => ['required', Rule::enum(AcademicStage::class)],
             'description'    => ['nullable', 'string', 'max:255'],
             'is_active'   => ['boolean'],

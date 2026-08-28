@@ -63,30 +63,31 @@ Route::middleware(['api', 'auth:sanctum', 'is_active'])->group(function () {
 
         Route::apiResource('roles', RoleController::class)->only(['index'])->parameters(['roles' => 'role']);
 
-        Route::apiResource('areas', AreaController::class)->parameters(['areas' => 'area']);
+        Route::apiResource('areas', AreaController::class)->except(['index', 'show'])->parameters(['areas' => 'area']);
         Route::patch('areas/{area}/toggle', [AreaController::class, 'toggle'])->name('areas.toggle');
 
-        Route::apiResource('subjects', SubjectController::class)->parameters(['subjects' => 'subject']);
+        Route::apiResource('subjects', SubjectController::class)->except(['index', 'show'])->parameters(['subjects' => 'subject']);
         Route::patch('subjects/{subject}/toggle', [SubjectController::class, 'toggle'])->name('subjects.toggle');
 
-        Route::apiResource('courses', CourseController::class)->parameters(['courses' => 'course']);
+        Route::apiResource('courses', CourseController::class)->except(['index', 'show'])->parameters(['courses' => 'course']);
         Route::patch('courses/{course}/toggle', [CourseController::class, 'toggle'])->name('courses.toggle');
 
-        Route::apiResource('grading-systems', GradingSystemController::class)->parameters(['grading-systems' => 'grading_system']);
+        Route::apiResource('grading-systems', GradingSystemController::class)->except(['index', 'show'])->parameters(['grading-systems' => 'grading_system']);
         Route::patch('grading-systems/{grading_system}/toggle', [GradingSystemController::class, 'toggle'])->name('grading-systems.toggle');
 
-        Route::apiResource('grading-scales', GradingScaleController::class)->parameters(['grading-scales' => 'grading_scale']);
+        Route::apiResource('grading-scales', GradingScaleController::class)->except(['index', 'show'])->parameters(['grading-scales' => 'grading_scale']);
 
         Route::apiResource('institutions', InstitutionController::class)->parameters(['institutions' => 'institution']);
         Route::patch('institutions/{institution}/toggle', [InstitutionController::class, 'toggle'])->name('institutions.toggle');
 
         Route::apiResource('system-settings', SystemSettingController::class)->parameters(['system-settings' => 'system_setting']);
-        Route::get('system-settings/key/{key}', [SystemSettingController::class, 'findByKey'])->name('system-settings.by-key');
 
-        Route::apiResource('sections', SectionController::class);
+        Route::apiResource('sections', SectionController::class)->except(['index', 'show']);
         Route::patch('sections/{section}/toggle', [SectionController::class, 'toggle'])->name('sections.toggle');
 
-        Route::apiResource('academic-years', AcademicYearController::class);
+        Route::post('academic-years', [AcademicYearController::class, 'store']);
+        Route::put('academic-years/{academic_year}', [AcademicYearController::class, 'update']);
+        Route::delete('academic-years/{academic_year}', [AcademicYearController::class, 'destroy']);
         Route::patch('academic-years/{academic_year}/toggle', [AcademicYearController::class, 'toggle'])->name('academic-years.toggle');
         Route::patch('academic-years/{academic_year}/activate', [AcademicYearController::class, 'activate'])->name('academic-years.activate');
         Route::patch('academic-years/{academic_year}/close', [AcademicYearController::class, 'close'])->name('academic-years.close');
@@ -105,8 +106,6 @@ Route::middleware(['api', 'auth:sanctum', 'is_active'])->group(function () {
         Route::post('academic-years/{academic_year}/calculate-final-results', [FinalResultController::class, 'calculate']);
         
         // Report Cards (Admin actions)
-        Route::post('report-cards/section/{section}/period/{period}', [ReportCardController::class, 'sectionPeriod']);
-        Route::post('report-cards/section/{section}/final', [ReportCardController::class, 'sectionFinal']);
         
         // Rotations
         Route::apiResource('rotation-groups', RotationGroupController::class);
@@ -144,6 +143,10 @@ Route::middleware(['api', 'auth:sanctum', 'is_active'])->group(function () {
             Route::put('{assignment}',      [AcademicAssignmentController::class, 'update']);
             Route::delete('{assignment}',   [AcademicAssignmentController::class, 'destroy']);
         });
+
+        // Report Cards (Teacher actions for section)
+        Route::post('report-cards/section/{section}/period/{period}', [ReportCardController::class, 'sectionPeriod']);
+        Route::post('report-cards/section/{section}/final', [ReportCardController::class, 'sectionFinal']);
 
         // Actividades y Notas
         Route::apiResource('activities', ActivityController::class)->except(['index', 'store']);
@@ -183,6 +186,30 @@ Route::middleware(['api', 'auth:sanctum', 'is_active'])->group(function () {
     // ADMINISTRADOR, DOCENTE, ESTUDIANTE, ACUDIENTE
     // ==========================================
     Route::middleware('role:ADMINISTRADOR,DOCENTE,ESTUDIANTE,ACUDIENTE')->group(function () {
+        // Rutas de lectura de Años Académicos y Catálogos Base (Solo Lectura)
+        Route::get('academic-years', [AcademicYearController::class, 'index']);
+        Route::get('academic-years/{academic_year}', [AcademicYearController::class, 'show']);
+        
+        Route::get('areas', [AreaController::class, 'index']);
+        Route::get('areas/{area}', [AreaController::class, 'show']);
+
+        Route::get('subjects', [SubjectController::class, 'index']);
+        Route::get('subjects/{subject}', [SubjectController::class, 'show']);
+
+        Route::get('courses', [CourseController::class, 'index']);
+        Route::get('courses/{course}', [CourseController::class, 'show']);
+
+        Route::get('grading-systems', [GradingSystemController::class, 'index']);
+        Route::get('grading-systems/{grading_system}', [GradingSystemController::class, 'show']);
+
+        Route::get('grading-scales', [GradingScaleController::class, 'index']);
+        Route::get('grading-scales/{grading_scale}', [GradingScaleController::class, 'show']);
+
+        Route::get('sections', [SectionController::class, 'index']);
+        Route::get('sections/{section}', [SectionController::class, 'show']);
+
+        Route::get('system-settings/key/{key}', [SystemSettingController::class, 'findByKey'])->name('system-settings.by-key');
+
         Route::apiResource('students', StudentController::class)->except(['destroy']);
         Route::patch('students/{student}/toggle', [StudentController::class, 'toggle'])->name('students.toggle');
         Route::put('students/{student}/guardians', [StudentController::class, 'syncGuardians'])->name('students.guardians');

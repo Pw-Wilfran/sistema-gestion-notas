@@ -151,7 +151,11 @@ class ActivityGradebookService
         $user = Auth::user();
         if (!$user) return;
 
-        if ($user->hasRole('teacher') && $user->teacher) {
+        if ($user->isAdmin()) {
+            return;
+        }
+
+        if ($user->isTeacher()) {
             $assignment = $activity->assignment;
             if ($assignment->teacher_id !== $user->teacher->id) {
                 abort(403, 'No tienes permiso para acceder o calificar esta asignación.');

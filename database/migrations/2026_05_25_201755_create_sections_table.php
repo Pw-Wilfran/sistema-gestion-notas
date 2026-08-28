@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('sections', function (Blueprint $table) {
             $table->id();
-
+            $table->foreignId('institution_id')->constrained()->cascadeOnDelete();
             $table->unsignedBigInteger('course_id');
             $table->unsignedBigInteger('academic_year_id');
             $table->unsignedBigInteger('director_teacher_id')->nullable(); // director de grupo

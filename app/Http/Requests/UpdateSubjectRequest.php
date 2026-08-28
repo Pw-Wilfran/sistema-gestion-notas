@@ -23,14 +23,17 @@ class UpdateSubjectRequest extends FormRequest
      */
     public function rules(): array
     {
+        /** @var \App\Models\User $user */
+        $user = $this->user();
+
         $subject = $this->route('subject');
         $subjectId = $subject?->id ?? $subject;
 
         return [
-            'area_id'     => ['sometimes', 'integer', 'exists:areas,id'],
+            'area_id'     => ['sometimes', 'integer', Rule::exists('areas', 'id')->where('institution_id', $user->institution_id)],
             'name'        => ['sometimes', 'string', 'max:120'],
             'code'        => ['sometimes', 'string', 'max:20',
-                                Rule::unique('subjects', 'code')->ignore($subjectId)],
+                                Rule::unique('subjects', 'code')->where('institution_id', $user->institution_id)->ignore($subjectId)],
             'description' => ['sometimes', 'nullable', 'string', 'max:255'],
             'course_type' => ['sometimes', 'nullable', 'string', 'max:60'],
             'is_active'   => ['sometimes', 'boolean'],

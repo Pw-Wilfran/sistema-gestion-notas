@@ -18,6 +18,7 @@ class TeacherFactory extends Factory
     public function definition(): array
     {
         return [
+            'user_id'   => \App\Models\User::factory(),
             'document'  => fake()->unique()->numerify('##########'),
             'phone'     => fake()->optional()->phoneNumber(),
             'is_active' => true,

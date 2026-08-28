@@ -23,13 +23,16 @@ class UpdateSectionRequest extends FormRequest
      */
     public function rules(): array
     {
+        /** @var \App\Models\User $user */
+        $user = $this->user();
+
         $section = $this->route('section');
         $sectionId = $section?->id ?? $section;
 
         return [
-            'course_id'           => ['sometimes', 'integer', 'exists:courses,id'],
-            'academic_year_id'    => ['sometimes', 'integer', 'exists:academic_years,id'],
-            'director_teacher_id' => ['sometimes', 'nullable', 'integer', 'exists:teachers,id'],
+            'course_id'           => ['sometimes', 'integer', Rule::exists('courses', 'id')->where('institution_id', $user->institution_id)],
+            'academic_year_id'    => ['sometimes', 'integer', Rule::exists('academic_years', 'id')->where('institution_id', $user->institution_id)],
+            'director_teacher_id' => ['sometimes', 'nullable', 'integer', Rule::exists('teachers', 'id')->where('institution_id', $user->institution_id)],
             'name'                => ['sometimes', 'string', 'max:10'],
             'classroom'           => ['sometimes', 'nullable', 'string', 'max:60'],
             'capacity'            => ['sometimes', 'integer', 'min:1', 'max:100'],

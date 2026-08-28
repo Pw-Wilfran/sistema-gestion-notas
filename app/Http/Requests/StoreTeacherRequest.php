@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreTeacherRequest extends FormRequest
 {
@@ -22,16 +23,19 @@ class StoreTeacherRequest extends FormRequest
      */
     public function rules(): array
     {
+        /** @var \App\Models\User $user */
+        $user = $this->user();
+
         return [
             // Datos del usuario base
             'first_name' => ['required', 'string', 'max:100'],
             'last_name'  => ['required', 'string', 'max:100'],
-            'email'      => ['required', 'email', 'max:180', 'unique:users,email'],
-            'username'   => ['required', 'string', 'max:80', 'alpha_dash', 'unique:users,username'],
+            'email'      => ['required', 'email', 'max:180', Rule::unique('users', 'email')->where('institution_id', $user->institution_id)],
+            'username'   => ['required', 'string', 'max:80', 'alpha_dash', Rule::unique('users', 'username')->where('institution_id', $user->institution_id)],
             'password'   => ['required', 'string', 'min:8', 'confirmed'],
  
             // Datos del docente
-            'document'   => ['required', 'string', 'max:30', 'unique:teachers,document'],
+            'document'   => ['required', 'string', 'max:30', Rule::unique('teachers', 'document')->where('institution_id', $user->institution_id)],
             'phone'      => ['nullable', 'string', 'max:20'],
             'is_active'  => ['boolean'],
         ];

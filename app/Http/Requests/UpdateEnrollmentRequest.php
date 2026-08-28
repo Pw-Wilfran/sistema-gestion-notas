@@ -22,10 +22,15 @@ class UpdateEnrollmentRequest extends FormRequest
      */
     public function rules(): array
     {
+        /** @var \App\Models\User $user */
+        $user = $this->user();
+
         return [
-            'section_id'      => ['sometimes', 'integer', 'exists:sections,id'],
+            'student_id'      => ['sometimes', 'integer', Rule::exists('students', 'id')->where('institution_id', $user->institution_id)],
+            'section_id'      => ['sometimes', 'integer', Rule::exists('sections', 'id')->where('institution_id', $user->institution_id)],
+            'status'          => ['sometimes', 'in:ACTIVE,WITHDRAWN,TRANSFERRED'],
             'enrollment_date' => ['sometimes', 'date'],
-            'observations'    => ['sometimes', 'nullable', 'string', 'max:500'],
+            'observations'    => ['nullable', 'string', 'max:500'],
         ];
     }
 

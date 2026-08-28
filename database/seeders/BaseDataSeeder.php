@@ -64,7 +64,7 @@ class BaseDataSeeder extends Seeder
 
         // 5. Crear Niveles de Desempeño (Scales
         GradingScale::updateOrCreate(
-            ['grading_system_id' => $gradingSystem->id, 'name' => 'Superior'],
+            ['grading_system_id' => $gradingSystem->id, 'name' => 'Superior', 'institution_id' => $institution->id],
             [
                 'min_score' => 4.6,
                 'max_score' => 5.0,
@@ -72,7 +72,7 @@ class BaseDataSeeder extends Seeder
             ]
         );
         GradingScale::updateOrCreate(
-            ['grading_system_id' => $gradingSystem->id, 'name' => 'Alto'],
+            ['grading_system_id' => $gradingSystem->id, 'name' => 'Alto', 'institution_id' => $institution->id],
             [
                 'min_score' => 4.0,
                 'max_score' => 4.5,
@@ -80,7 +80,7 @@ class BaseDataSeeder extends Seeder
             ]
         );
         GradingScale::updateOrCreate(
-            ['grading_system_id' => $gradingSystem->id, 'name' => 'Básico'],
+            ['grading_system_id' => $gradingSystem->id, 'name' => 'Básico', 'institution_id' => $institution->id],
             [
                 'min_score' => 3.0,
                 'max_score' => 3.9,
@@ -88,7 +88,7 @@ class BaseDataSeeder extends Seeder
             ]
         );
         GradingScale::updateOrCreate(
-            ['grading_system_id' => $gradingSystem->id, 'name' => 'Bajo'],
+            ['grading_system_id' => $gradingSystem->id, 'name' => 'Bajo', 'institution_id' => $institution->id],
             [
                 'min_score' => 0,
                 'max_score' => 2.9,
@@ -109,7 +109,7 @@ class BaseDataSeeder extends Seeder
         );
 
         Period::updateOrCreate(
-            ['academic_year_id' => $academicYear->id, 'number' => 1],
+            ['academic_year_id' => $academicYear->id, 'number' => 1, 'institution_id' => $institution->id],
             [
                 'name' => 'Primer Periodo',
                 'percentage' => 25,
@@ -119,7 +119,7 @@ class BaseDataSeeder extends Seeder
             ]
         );
         Period::updateOrCreate(
-            ['academic_year_id' => $academicYear->id, 'number' => 2],
+            ['academic_year_id' => $academicYear->id, 'number' => 2, 'institution_id' => $institution->id],
             [
                 'name' => 'Segundo Periodo',
                 'percentage' => 25,
@@ -129,7 +129,7 @@ class BaseDataSeeder extends Seeder
             ]
         );
         Period::updateOrCreate(
-            ['academic_year_id' => $academicYear->id, 'number' => 3],
+            ['academic_year_id' => $academicYear->id, 'number' => 3, 'institution_id' => $institution->id],
             [
                 'name' => 'Tercer Periodo',
                 'percentage' => 25,
@@ -139,7 +139,7 @@ class BaseDataSeeder extends Seeder
             ]
         );
         Period::updateOrCreate(
-            ['academic_year_id' => $academicYear->id, 'number' => 4],
+            ['academic_year_id' => $academicYear->id, 'number' => 4, 'institution_id' => $institution->id],
             [
                 'name' => 'Cuarto Periodo',
                 'percentage' => 25,

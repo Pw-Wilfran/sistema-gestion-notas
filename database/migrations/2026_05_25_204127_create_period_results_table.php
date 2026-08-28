@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('period_results', function (Blueprint $table) {
             $table->id();
-
+            $table->foreignId('institution_id')->constrained()->cascadeOnDelete();
             $table->unsignedBigInteger('enrollment_id');
             $table->unsignedBigInteger('period_id');
             $table->unsignedBigInteger('course_subject_id');

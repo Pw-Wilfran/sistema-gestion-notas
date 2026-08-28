@@ -7,16 +7,14 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class Guardian extends Model
 {
-    use HasFactory, \App\Traits\ScopedByInstitutionRelation;
+    use HasFactory, \App\Traits\BelongsToInstitution;
     //protected $primaryKey = 'guardian_id';
     public $timestamps = false;
 
-    public function getInstitutionPath(): string
-    {
-        return 'user';
-    }
+    
 
     protected $fillable = [
+        'institution_id',
         'user_id',
         'document',
         'relationship',

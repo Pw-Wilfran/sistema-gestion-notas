@@ -21,9 +21,17 @@ class RecoveryPolicy
         return $user->hasRole('ADMINISTRADOR') || $user->id === $recovery->teacher->user_id;
     }
 
-    public function create(User $user): bool
+    public function create(User $user, \App\Models\AcademicAssignment $assignment): bool
     {
-        return $user->hasRole('ADMINISTRADOR') || $user->hasRole('DOCENTE');
+        if ($user->hasRole('ADMINISTRADOR')) {
+            return true;
+        }
+
+        if ($user->hasRole('DOCENTE')) {
+            return $assignment->teacher_id === $user->teacher?->id;
+        }
+
+        return false;
     }
 
     public function update(User $user, Recovery $recovery): bool

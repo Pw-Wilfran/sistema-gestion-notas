@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('grading_scales', function (Blueprint $table) {
             $table->id();
-
+            $table->foreignId('institution_id')->constrained()->cascadeOnDelete();
             $table->unsignedBigInteger('grading_system_id');
             $table->string('name', 100);           // Ej: "Básico", "Superior"
             $table->string('abbreviation', 10)->nullable();
@@ -27,6 +27,8 @@ return new class extends Migration
                 ->onDelete('cascade');
 
             $table->timestamps();
+
+            $table->unique(['grading_system_id', 'name']);
         });
     }
 

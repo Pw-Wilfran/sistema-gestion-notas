@@ -23,6 +23,8 @@ class ActivityGradebookController extends Controller
      */
     public function show(Activity $activity): JsonResponse
     {
+        $this->authorize('view', $activity);
+
         try {
             $gradebook = $this->gradebookService->getGradebook($activity);
             return response()->json($gradebook);
@@ -38,6 +40,8 @@ class ActivityGradebookController extends Controller
      */
     public function update(BulkGradeRequest $request, Activity $activity): JsonResponse
     {
+        $this->authorize('update', $activity);
+
         try {
             $data = $request->validated();
             

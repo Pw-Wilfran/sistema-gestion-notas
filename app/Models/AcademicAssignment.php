@@ -4,19 +4,18 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class AcademicAssignment extends Model
 {
-    use \App\Traits\ScopedByInstitutionRelation;
+    use HasFactory, \App\Traits\BelongsToInstitution;
     // El PK estándar es 'id', que coincide con la migración
     public $timestamps = true;
 
-    public function getInstitutionPath(): string
-    {
-        return 'academicYear';
-    }
+    
 
     protected $fillable = [
+        'institution_id',
         'teacher_id',
         'course_subject_id',
         'academic_year_id',

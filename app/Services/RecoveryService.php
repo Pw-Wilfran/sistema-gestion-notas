@@ -33,7 +33,8 @@ class RecoveryService
                 $data['enrollment_id'],
                 $data['assignment_id'],
                 $data['period_id'],
-                $data['teacher_id']
+                $data['teacher_id'],
+                isset($data['recovery_score']) ? (float) $data['recovery_score'] : null
             );
 
             // 2. Validar duplicados
@@ -102,7 +103,8 @@ class RecoveryService
                 $recovery->enrollment_id,
                 $recovery->assignment_id,
                 $recovery->period_id,
-                $recovery->teacher_id
+                $recovery->teacher_id,
+                isset($data['recovery_score']) ? (float) $data['recovery_score'] : null
             );
 
             $oldData = $recovery->toArray();

@@ -21,6 +21,8 @@ return new class extends Migration
             $table->boolean('is_active')->default(true);
 
             $table->timestamps();
+
+            $table->unique(['institution_id', 'name']);
         });
     }
 

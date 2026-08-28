@@ -23,6 +23,9 @@ class UpdateGradingSystemRequest extends FormRequest
      */
     public function rules(): array
     {
+        /** @var \App\Models\User $user */
+        $user = $this->user();
+
         $system = $this->route('grading_system');
         $systemId = $system?->id ?? $system;
 
@@ -31,7 +34,7 @@ class UpdateGradingSystemRequest extends FormRequest
                 'sometimes',
                 'string',
                 'max:100',
-                Rule::unique('grading_systems', 'name')->ignore($systemId)
+                Rule::unique('grading_systems', 'name')->where('institution_id', $user->institution_id)->ignore($systemId)
             ],
             'type' => [
                 'sometimes',

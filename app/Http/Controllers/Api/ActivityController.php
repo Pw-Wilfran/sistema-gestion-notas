@@ -24,6 +24,8 @@ class ActivityController extends Controller
      */
     public function index(Request $request, AcademicAssignment $assignment): JsonResponse
     {
+        $this->authorize('viewAny', [Activity::class, $assignment]);
+
         $request->validate([
             'period_id' => ['nullable', 'integer', 'exists:periods,id'],
         ]);
@@ -50,6 +52,8 @@ class ActivityController extends Controller
      */
     public function summary(AcademicAssignment $assignment): JsonResponse
     {
+        $this->authorize('viewAny', [Activity::class, $assignment]);
+
         return response()->json(
             $this->service->summaryForAssignment($assignment->id)
         );
@@ -60,6 +64,8 @@ class ActivityController extends Controller
      */
     public function store(StoreActivityRequest $request, AcademicAssignment $assignment): JsonResponse
     {
+        $this->authorize('create', [Activity::class, $assignment]);
+
         $data = $request->validated();
 
         // Regla 9: Bloquear si el periodo está cerrado
@@ -80,6 +86,8 @@ class ActivityController extends Controller
      */
     public function show(Activity $activity): JsonResponse
     {
+        $this->authorize('view', $activity);
+
         return response()->json(new \App\Http\Resources\ActivityResource($activity->load([
             'period:id,name,number',
             'assignment'
@@ -91,6 +99,8 @@ class ActivityController extends Controller
      */
     public function update(UpdateActivityRequest $request, Activity $activity): JsonResponse 
     {
+        $this->authorize('update', $activity);
+
         // Regla 9: Bloquear si el periodo está cerrado
         if ($activity->period->status === 'CLOSED') {
             throw ValidationException::withMessages([
@@ -108,6 +118,8 @@ class ActivityController extends Controller
      */
     public function destroy(Activity $activity): JsonResponse
     {
+        $this->authorize('delete', $activity);
+
         // Regla 9: Bloquear si el periodo está cerrado
         if ($activity->period->status === 'CLOSED') {
             throw ValidationException::withMessages([

@@ -27,12 +27,24 @@ class RecoveryController extends Controller
      */
     public function index(Request $request): AnonymousResourceCollection
     {
-        $recoveries = Recovery::with(['enrollment.student.user', 'assignment.courseSubject.subject', 'period', 'teacher.user', 'creator'])
+        $this->authorize('viewAny', Recovery::class);
+
+        $query = Recovery::with(['enrollment.student.user', 'assignment.courseSubject.subject', 'period', 'teacher.user', 'creator'])
             ->when($request->enrollment_id, fn($q) => $q->where('enrollment_id', $request->enrollment_id))
             ->when($request->period_id, fn($q) => $q->where('period_id', $request->period_id))
             ->when($request->assignment_id, fn($q) => $q->where('assignment_id', $request->assignment_id))
-            ->when($request->status, fn($q) => $q->where('status', $request->status))
-            ->latest()
+            ->when($request->status, fn($q) => $q->where('status', $request->status));
+
+        /** @var \App\Models\User $user */
+        $user = $request->user();
+
+        if (!$user->hasRole('ADMINISTRADOR')) {
+            $query->whereHas('assignment', function ($q) use ($user) {
+                $q->where('teacher_id', $user->teacher?->id);
+            });
+        }
+
+        $recoveries = $query->latest()
             ->paginate($request->per_page ?? 20);
 
         return RecoveryResource::collection($recoveries);
@@ -44,6 +56,8 @@ class RecoveryController extends Controller
      */
     public function form(Request $request, AcademicAssignment $assignment): JsonResponse
     {
+        $this->authorize('create', [Recovery::class, $assignment]);
+
         $request->validate([
             'period_id' => ['required', 'exists:periods,id'],
         ]);
@@ -119,6 +133,11 @@ class RecoveryController extends Controller
      */
     public function store(StoreRecoveryRequest $request): JsonResponse
     {
+        // En StoreRecoveryRequest podemos obtener el assignment, o hacerlo aquí.
+        // Pero validaremos el contexto usando la asignación enviada.
+        $assignment = AcademicAssignment::findOrFail($request->validated()['assignment_id']);
+        $this->authorize('create', [Recovery::class, $assignment]);
+
         try {
             $recovery = $this->recoveryService->saveRecovery($request->validated());
 
@@ -136,6 +155,7 @@ class RecoveryController extends Controller
      */
     public function show(Recovery $recovery): RecoveryResource
     {
+        $this->authorize('view', $recovery);
         return new RecoveryResource($recovery->load(['enrollment.student.user', 'assignment.courseSubject.subject', 'period', 'teacher.user', 'creator']));
     }
 
@@ -144,6 +164,8 @@ class RecoveryController extends Controller
      */
     public function update(UpdateRecoveryRequest $request, Recovery $recovery): JsonResponse
     {
+        $this->authorize('update', $recovery);
+
         try {
             $updated = $this->recoveryService->updateRecovery($recovery, $request->validated());
 
@@ -161,6 +183,8 @@ class RecoveryController extends Controller
      */
     public function cancel(Recovery $recovery): JsonResponse
     {
+        $this->authorize('cancel', $recovery);
+
         try {
             $cancelled = $this->recoveryService->cancelRecovery($recovery);
 
@@ -181,12 +205,19 @@ class RecoveryController extends Controller
         return response()->json(['message' => 'La eliminación de recuperaciones no está permitida por integridad académica. En su lugar, use la edición o cancelación.'], 403);
     }
 
-    /**
-     * GET /api/recoveries/statistics
-     */
     public function statistics(Request $request): JsonResponse
     {
+        $this->authorize('viewAny', Recovery::class);
+
         $query = Recovery::query();
+
+        /** @var \App\Models\User $user */
+        $user = $request->user();
+        if (!$user->hasRole('ADMINISTRADOR')) {
+            $query->whereHas('assignment', function ($q) use ($user) {
+                $q->where('teacher_id', $user->teacher?->id);
+            });
+        }
 
         if ($request->period_id) {
             $query->where('period_id', $request->period_id);

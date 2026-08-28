@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('subjects', function (Blueprint $table) {
             $table->id();
-
+            $table->foreignId('institution_id')->constrained()->cascadeOnDelete();
             $table->unsignedBigInteger('area_id');
             $table->string('name', 120);
             $table->string('code', 20);
@@ -27,7 +27,7 @@ return new class extends Migration
 
             $table->timestamps();
 
-            $table->unique(['area_id', 'code']);
+            $table->unique(['institution_id', 'code']);
         });
     }
 

@@ -5,11 +5,13 @@ namespace App\Policies;
 use App\Models\ReportCard;
 use App\Models\Enrollment;
 use App\Models\User;
+use App\Models\Section;
 
 class ReportCardPolicy
 {
     /**
-     * ADMIN y DOCENTE pueden listar boletines en general.
+     * ADMIN y DOCENTE pueden listar. El controlador se encarga de filtrar
+     * el contexto (secciones del docente) para evitar fugas.
      */
     public function viewAny(User $user): bool
     {
@@ -32,8 +34,14 @@ class ReportCardPolicy
             return false;
         }
 
-        if ($user->isAdmin() || $user->isTeacher()) {
+        if ($user->isAdmin()) {
             return true;
+        }
+
+        if ($user->isTeacher()) {
+            return $user->teacher->academicAssignments()
+                ->where('section_id', $enrollment->section_id)
+                ->exists();
         }
 
         if ($user->isStudent()) {
@@ -63,12 +71,14 @@ class ReportCardPolicy
             return false;
         }
 
-        if ($user->isAdmin() || $user->isTeacher()) {
+        if ($user->isAdmin()) {
             return true;
         }
 
-        if ($enrollment === null) {
-            return false;
+        if ($user->isTeacher()) {
+            return $user->teacher->academicAssignments()
+                ->where('section_id', $enrollment->section_id)
+                ->exists();
         }
 
         if ($user->isStudent()) {
@@ -78,6 +88,28 @@ class ReportCardPolicy
         if ($user->isGuardian()) {
             return $user->guardian->students()
                 ->where('students.id', $enrollment->student_id)
+                ->exists();
+        }
+
+        return false;
+    }
+
+    /**
+     * Generar boletines para toda una sección.
+     */
+    public function createSection(User $user, Section $section): bool
+    {
+        if ($section->course->institution_id !== $user->institution_id) {
+            return false;
+        }
+
+        if ($user->isAdmin()) {
+            return true;
+        }
+
+        if ($user->isTeacher()) {
+            return $user->teacher->academicAssignments()
+                ->where('section_id', $section->id)
                 ->exists();
         }
 

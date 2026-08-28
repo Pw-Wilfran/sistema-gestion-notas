@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreEnrollmentRequest extends FormRequest
 {
@@ -20,9 +21,12 @@ class StoreEnrollmentRequest extends FormRequest
      */
     public function rules(): array
     {
+        /** @var \App\Models\User $user */
+        $user = $this->user();
+
         return [
-            'student_id'      => ['required', 'integer', 'exists:students,id'],
-            'section_id'      => ['required', 'integer', 'exists:sections,id'],
+            'student_id'      => ['required', 'integer', Rule::exists('students', 'id')->where('institution_id', $user->institution_id)],
+            'section_id'      => ['required', 'integer', Rule::exists('sections', 'id')->where('institution_id', $user->institution_id)],
             'enrollment_date' => ['required', 'date'],
             'observations'    => ['nullable', 'string', 'max:500'],
         ];

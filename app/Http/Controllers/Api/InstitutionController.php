@@ -20,7 +20,9 @@ class InstitutionController extends Controller
     public function index(Request $request): AnonymousResourceCollection
     {
         $institutions = Institution::query()
-
+            ->when(request()->user()->institution_id, function ($query) {
+                $query->where('id', request()->user()->institution_id);
+            })
             ->when($request->filled('search'), function ($q) use ($request) {
                 $search = $request->search;
 

@@ -27,9 +27,13 @@ class UpdateSystemSettingRequest extends FormRequest
         $settingId = $setting?->id ?? $setting;
 
         return [
-            'key'         => ['sometimes', 'string', 'max:100',
-                                'regex:/^[a-z0-9_\.]+$/',
-                                Rule::unique('system_settings', 'key')->ignore($settingId)],
+            'key'         => [
+                'sometimes',
+                'string',
+                'max:100',
+                'regex:/^[a-z0-9_\.]+$/',
+                Rule::unique('system_settings', 'key')->ignore($settingId)
+            ],
             'value'       => ['sometimes', 'nullable', 'string'],
             'description' => ['sometimes', 'nullable', 'string', 'max:255'],
         ];

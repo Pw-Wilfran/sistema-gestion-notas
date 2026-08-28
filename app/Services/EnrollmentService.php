@@ -42,9 +42,23 @@ class EnrollmentService
                 ]);
             }
 
+            $student = \App\Models\Student::findOrFail($data['student_id']);
             $section = Section::findOrFail($data['section_id']);
 
-            // 3. La sección debe pertenecer al mismo año académico
+            // 3. Integridad Institucional: estudiante y sección deben pertenecer a la misma institución del año
+            if ($student->institution_id !== $academicYear->institution_id) {
+                throw ValidationException::withMessages([
+                    'student_id' => 'El estudiante no pertenece a la institución del año académico.',
+                ]);
+            }
+
+            if ($section->institution_id !== $academicYear->institution_id) {
+                throw ValidationException::withMessages([
+                    'section_id' => 'La sección no pertenece a la institución del año académico.',
+                ]);
+            }
+
+            // 4. La sección debe pertenecer al mismo año académico
             if ($section->academic_year_id !== $academicYear->id) {
                 throw ValidationException::withMessages([
                     'section_id' => 'La sección no pertenece al año académico seleccionado.',

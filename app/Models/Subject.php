@@ -3,19 +3,18 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class Subject extends Model
 {
-    use \App\Traits\ScopedByInstitutionRelation;
+    use HasFactory, \App\Traits\BelongsToInstitution;
     //protected $primaryKey = 'subject_id';
     public $timestamps = false;
 
-    public function getInstitutionPath(): string
-    {
-        return 'area';
-    }
+    
 
     protected $fillable = [
+        'institution_id',
         'area_id',
         'name',
         'code',

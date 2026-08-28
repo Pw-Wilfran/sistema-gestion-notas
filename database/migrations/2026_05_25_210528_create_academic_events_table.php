@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('academic_events', function (Blueprint $table) {
             $table->id();
-
+            $table->foreignId('institution_id')->constrained()->cascadeOnDelete();
             $table->unsignedBigInteger('academic_year_id');
             $table->unsignedBigInteger('created_by'); // FK -> users
             $table->string('title', 150);

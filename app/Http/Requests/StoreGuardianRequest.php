@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreGuardianRequest extends FormRequest
 {
@@ -22,17 +23,19 @@ class StoreGuardianRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [
+        /** @var \App\Models\User $user */
+        $user = $this->user();
 
+        return [
             // USER
             'first_name' => ['required', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'email', 'unique:users,email'],
-            'username' => ['required', 'string', 'max:50', 'unique:users,username'],
+            'email' => ['required', 'email', Rule::unique('users', 'email')->where('institution_id', $user->institution_id)],
+            'username' => ['required', 'string', 'max:50', Rule::unique('users', 'username')->where('institution_id', $user->institution_id)],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
 
             // GUARDIAN
-            'document' => ['required', 'string', 'max:20', 'unique:guardians,document'],
+            'document' => ['required', 'string', 'max:20', Rule::unique('guardians', 'document')->where('institution_id', $user->institution_id)],
             'relationship' => ['required', 'string', 'max:50'],
             'phone' => ['nullable', 'string', 'max:20'],
             'address' => ['nullable', 'string', 'max:255'],

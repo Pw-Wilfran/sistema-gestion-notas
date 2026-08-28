@@ -20,8 +20,8 @@ trait BelongsToInstitution
         static::addGlobalScope(new InstitutionScope);
 
         static::creating(function ($model) {
-            if (Auth::check()) {
-                $user = Auth::user();
+            $user = Auth::user();
+            if ($user) {
                 if ($user->institution_id && empty($model->institution_id)) {
                     $model->institution_id = $user->institution_id;
                 }

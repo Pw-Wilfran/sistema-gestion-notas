@@ -6,10 +6,13 @@ use Illuminate\Database\Eloquent\Model;
 
 class AcademicEvent extends Model
 {
+    use \App\Traits\BelongsToInstitution;
+
     //protected $primaryKey = 'academic_event_id';
     public $timestamps = false;
 
     protected $fillable = [
+        'institution_id',
         'academic_year_id',
         'created_by',
         'title',

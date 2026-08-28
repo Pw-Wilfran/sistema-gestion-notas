@@ -5,7 +5,7 @@ namespace App\Http\Requests;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
-use App\Models\Student;
+use Illuminate\Http\Exceptions\HttpResponseException;
 
 class UpdateStudentRequest extends FormRequest
 {
@@ -24,24 +24,26 @@ class UpdateStudentRequest extends FormRequest
      */
     public function rules(): array
     {
-        $student = $this->route('student');
-        $studentId = $student?->id ?? $student;
-        $userId = $student?->user_id ?? Student::find($studentId)?->user_id;
+        /** @var \App\Models\User $user */
+        $user = $this->user();
+        $studentId = $this->route('student') ? $this->route('student')->id : null;
+        // Obtenemos el user_id asociado al estudiante para ignorarlo en la tabla users
+        $userId = $this->route('student') ? $this->route('student')->user_id : null;
 
         return [
+            // Datos del usuario base
             'first_name' => ['sometimes', 'string', 'max:100'],
             'last_name'  => ['sometimes', 'string', 'max:100'],
-            'email'      => ['sometimes', 'nullable', 'email', 'max:180',
-                                Rule::unique('users', 'email')->ignore($userId)],
-            'username'   => ['sometimes', 'string', 'max:80', 'alpha_dash',
-                                Rule::unique('users', 'username')->ignore($userId)],
-            'password'   => ['sometimes', 'nullable', 'string', 'min:8', 'confirmed'],
-            'document'   => ['sometimes', 'string', 'max:30',
-                                Rule::unique('students', 'document')->ignore($studentId)],
-            'birth_date' => ['sometimes', 'nullable', 'date', 'before:today'],
-            'phone'      => ['sometimes', 'nullable', 'string', 'max:20'],
-            'address'    => ['sometimes', 'nullable', 'string', 'max:255'],
-            'is_active'  => ['sometimes', 'boolean'],
+            'email'      => ['nullable', 'email', 'max:180', Rule::unique('users', 'email')->where('institution_id', $user->institution_id)->ignore($userId)],
+            'username'   => ['sometimes', 'string', 'max:80', 'alpha_dash', Rule::unique('users', 'username')->where('institution_id', $user->institution_id)->ignore($userId)],
+            'password'   => ['nullable', 'string', 'min:8', 'confirmed'],
+ 
+            // Datos del estudiante
+            'document'   => ['sometimes', 'string', 'max:30', Rule::unique('students', 'document')->where('institution_id', $user->institution_id)->ignore($studentId)],
+            'birth_date' => ['nullable', 'date', 'before:today'],
+            'phone'      => ['nullable', 'string', 'max:20'],
+            'address'    => ['nullable', 'string', 'max:255'],
+            'is_active'  => ['boolean'],
         ];
     }
 

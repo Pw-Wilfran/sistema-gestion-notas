@@ -8,16 +8,14 @@ use Illuminate\Database\Eloquent\Model;
 
 class Student extends Model
 {
-    use HasFactory, \App\Traits\ScopedByInstitutionRelation;
+    use HasFactory, \App\Traits\BelongsToInstitution;
     //protected $primaryKey = 'student_id';
     public $timestamps = false;
 
-    public function getInstitutionPath(): string
-    {
-        return 'user';
-    }
+    
 
     protected $fillable = [
+        'institution_id',
         'user_id',
         'document',
         'birth_date',

@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('grades', function (Blueprint $table) {
             $table->id();
-
+            $table->foreignId('institution_id')->constrained()->cascadeOnDelete();
             $table->unsignedBigInteger('enrollment_id');
             $table->unsignedBigInteger('activity_id');
             $table->unsignedBigInteger('graded_by'); // FK -> users.id_user

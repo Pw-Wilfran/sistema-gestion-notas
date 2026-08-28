@@ -6,10 +6,13 @@ use Illuminate\Database\Eloquent\Model;
 
 class ReportCard extends Model
 {
+    use \App\Traits\BelongsToInstitution;
+
     //protected $primaryKey = 'report_card_id';
     public $timestamps = true;
 
     protected $fillable = [
+        'institution_id',
         'enrollment_id',
         'period_id',
         'generated_by',

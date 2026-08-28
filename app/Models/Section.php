@@ -3,20 +3,20 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Builder;
 
 class Section extends Model
 {
-    use \App\Traits\ScopedByInstitutionRelation;
+    use HasFactory;
+    use \App\Traits\BelongsToInstitution;
     //protected $primaryKey = 'section_id';
     public $timestamps = false;
 
-    public function getInstitutionPath(): string
-    {
-        return 'course';
-    }
+    
 
     protected $fillable = [
+        'institution_id',
         'course_id',
         'academic_year_id',
         'director_teacher_id',

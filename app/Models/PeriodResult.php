@@ -6,10 +6,13 @@ use Illuminate\Database\Eloquent\Model;
 
 class PeriodResult extends Model
 {
+    use \App\Traits\BelongsToInstitution;
+
     // protected $primaryKey = 'id'; // Estándar
     public $timestamps = true;
 
     protected $fillable = [
+        'institution_id',
         'enrollment_id',
         'period_id',
         'course_subject_id',

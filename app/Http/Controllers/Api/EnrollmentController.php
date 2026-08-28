@@ -29,6 +29,8 @@ class EnrollmentController extends Controller
      */
     public function index(AcademicYear $academicYear): JsonResponse
     {
+        $this->authorize('viewAny', Enrollment::class);
+
         $sectionId = request('section_id');
         $courseId  = request('course_id');
         $status    = request('status');
@@ -91,6 +93,8 @@ class EnrollmentController extends Controller
      */
     public function store(StoreEnrollmentRequest $request, AcademicYear $academicYear): JsonResponse
     {
+        $this->authorize('create', Enrollment::class);
+
         $enrollment = $this->service->create($request->validated(), $academicYear);
 
         return response()->json(
@@ -108,6 +112,8 @@ class EnrollmentController extends Controller
      */
     public function show(Enrollment $enrollment): JsonResponse
     {
+        $this->authorize('view', $enrollment);
+
         $enrollment->load([
             'student.user',
             'student.guardians.user',
@@ -131,6 +137,8 @@ class EnrollmentController extends Controller
      */
     public function update(UpdateEnrollmentRequest $request, Enrollment $enrollment): JsonResponse
     {
+        $this->authorize('update', $enrollment);
+
         $enrollment = $this->service->update($enrollment, $request->validated());
 
         return response()->json(
@@ -148,6 +156,8 @@ class EnrollmentController extends Controller
      */
     public function destroy(Enrollment $enrollment): JsonResponse
     {
+        $this->authorize('delete', $enrollment);
+
         if (!$this->service->canDelete($enrollment)) {
             return response()->json([
                 'message' => 'No se puede eliminar esta matrícula porque tiene información académica registrada. Use la opción de retiro en su lugar.',
@@ -172,6 +182,8 @@ class EnrollmentController extends Controller
      */
     public function withdraw(Enrollment $enrollment): JsonResponse
     {
+        $this->authorize('update', $enrollment);
+
         $enrollment = $this->service->withdraw($enrollment);
 
         return response()->json([

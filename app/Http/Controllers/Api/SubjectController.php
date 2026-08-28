@@ -17,15 +17,15 @@ class SubjectController extends Controller
     {
         $subjects = Subject::query()
             ->with('area')
-            ->when($request->filled('search'), fn ($q) =>
-                $q->where('name', 'like', "%{$request->search}%")
-                    ->orWhere('code', 'like', "%{$request->search}%"))
-            ->when($request->filled('area_id'), fn ($q) =>
-                $q->where('area_id', $request->area_id))
-            ->when($request->filled('course_type'), fn ($q) =>
-                $q->where('course_type', $request->course_type))
-            ->when($request->filled('is_active'), fn ($q) =>
-                $q->where('is_active', filter_var($request->is_active, FILTER_VALIDATE_BOOLEAN)))
+            ->when($request->filled('search'), fn($q) =>
+            $q->where('name', 'like', "%{$request->search}%")
+                ->orWhere('code', 'like', "%{$request->search}%"))
+            ->when($request->filled('area_id'), fn($q) =>
+            $q->where('area_id', $request->area_id))
+            ->when($request->filled('course_type'), fn($q) =>
+            $q->where('course_type', $request->course_type))
+            ->when($request->filled('is_active'), fn($q) =>
+            $q->where('is_active', filter_var($request->is_active, FILTER_VALIDATE_BOOLEAN)))
             ->orderBy('name')
             ->paginate($request->integer('per_page', 15));
 

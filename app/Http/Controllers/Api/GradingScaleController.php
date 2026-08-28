@@ -21,12 +21,12 @@ class GradingScaleController extends Controller
     {
         $scales = GradingScale::query()
             ->with('gradingSystem')
-            ->when($request->filled('grading_system_id'), fn ($q) =>
-                $q->where('grading_system_id', $request->grading_system_id))
-            ->when($request->filled('is_passing'), fn ($q) =>
-                $q->where('is_passing', filter_var($request->is_passing, FILTER_VALIDATE_BOOLEAN)))
-            ->when($request->filled('search'), fn ($q) =>
-                $q->where('name', 'like', "%{$request->search}%"))
+            ->when($request->filled('grading_system_id'), fn($q) =>
+            $q->where('grading_system_id', $request->grading_system_id))
+            ->when($request->filled('is_passing'), fn($q) =>
+            $q->where('is_passing', filter_var($request->is_passing, FILTER_VALIDATE_BOOLEAN)))
+            ->when($request->filled('search'), fn($q) =>
+            $q->where('name', 'like', "%{$request->search}%"))
             ->orderBy('grading_system_id')
             ->orderBy('min_score')
             ->paginate($request->integer('per_page', 15));
@@ -41,12 +41,13 @@ class GradingScaleController extends Controller
     {
         // Validar que los rangos no se solapen dentro del mismo sistema
         $overlap = GradingScale::where('grading_system_id', $request->grading_system_id)
-            ->where(fn ($q) =>
+            ->where(
+                fn($q) =>
                 $q->whereBetween('min_score', [$request->min_score, $request->max_score])
                     ->orWhereBetween('max_score', [$request->min_score, $request->max_score])
-                    ->orWhere(fn ($q2) =>
-                        $q2->where('min_score', '<=', $request->min_score)
-                            ->where('max_score', '>=', $request->max_score))
+                    ->orWhere(fn($q2) =>
+                    $q2->where('min_score', '<=', $request->min_score)
+                        ->where('max_score', '>=', $request->max_score))
             )->exists();
 
         if ($overlap) {
@@ -76,12 +77,13 @@ class GradingScaleController extends Controller
     {
         $overlap = GradingScale::where('grading_system_id', $request->grading_system_id)
             ->where('id', '!=', $gradingScale->id)
-            ->where(fn ($q) =>
+            ->where(
+                fn($q) =>
                 $q->whereBetween('min_score', [$request->min_score, $request->max_score])
                     ->orWhereBetween('max_score', [$request->min_score, $request->max_score])
-                    ->orWhere(fn ($q2) =>
-                        $q2->where('min_score', '<=', $request->min_score)
-                            ->where('max_score', '>=', $request->max_score))
+                    ->orWhere(fn($q2) =>
+                    $q2->where('min_score', '<=', $request->min_score)
+                        ->where('max_score', '>=', $request->max_score))
             )->exists();
 
         if ($overlap) {

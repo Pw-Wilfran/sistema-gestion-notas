@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('activities', function (Blueprint $table) {
             $table->id();
-
+            $table->foreignId('institution_id')->constrained()->cascadeOnDelete();
             $table->unsignedBigInteger('assignment_id');
             $table->unsignedBigInteger('period_id');
             $table->string('name', 150);
@@ -35,6 +35,8 @@ return new class extends Migration
             $table->index('period_id');
             
             $table->timestamps();
+
+            $table->unique(['assignment_id', 'period_id', 'name'], 'uq_activity_assignment_period_name');
         });
     }
 

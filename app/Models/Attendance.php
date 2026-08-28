@@ -7,10 +7,13 @@ use Illuminate\Database\Eloquent\Model;
 
 class Attendance extends Model
 {
+    use \App\Traits\BelongsToInstitution;
+
     // protected $primaryKey = 'id'; // Estándar
     public $timestamps = true;
 
     protected $fillable = [
+        'institution_id',
         'enrollment_id',
         'assignment_id',
         'period_id',

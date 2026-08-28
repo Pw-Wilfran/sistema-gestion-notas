@@ -14,8 +14,8 @@ class InstitutionScope implements Scope
      */
     public function apply(Builder $builder, Model $model): void
     {
-        if (Auth::check()) {
-            $user = Auth::user();
+        $user = request()->user();
+        if ($user) {
             // Si el usuario pertenece a una institución específica, aplicamos el scope
             if ($user->institution_id) {
                 $builder->where($model->getTable() . '.institution_id', $user->institution_id);

@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('period_closings', function (Blueprint $table) {
             $table->id();
-
+            $table->foreignId('institution_id')->constrained()->cascadeOnDelete();
             $table->unsignedBigInteger('period_id')->unique(); // 1:1 con periods
             $table->unsignedBigInteger('closed_by');           // FK -> users
             $table->timestamp('closed_at')->useCurrent();

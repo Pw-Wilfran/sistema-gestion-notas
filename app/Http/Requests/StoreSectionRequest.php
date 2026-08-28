@@ -23,10 +23,13 @@ class StoreSectionRequest extends FormRequest
      */
     public function rules(): array
     {
+        /** @var \App\Models\User $user */
+        $user = $this->user();
+
         return [
-            'course_id'           => ['required', 'integer', 'exists:courses,id'],
-            'academic_year_id'    => ['required', 'integer', 'exists:academic_years,id'],
-            'director_teacher_id' => ['nullable', 'integer', 'exists:teachers,id'],
+            'course_id'           => ['required', 'integer', Rule::exists('courses', 'id')->where('institution_id', $user->institution_id)],
+            'academic_year_id'    => ['required', 'integer', Rule::exists('academic_years', 'id')->where('institution_id', $user->institution_id)],
+            'director_teacher_id' => ['nullable', 'integer', Rule::exists('teachers', 'id')->where('institution_id', $user->institution_id)],
             'name'                => ['required', 'string', 'max:10'],
             'classroom'           => ['nullable', 'string', 'max:60'],
             'capacity'            => ['required', 'integer', 'min:1', 'max:100'],

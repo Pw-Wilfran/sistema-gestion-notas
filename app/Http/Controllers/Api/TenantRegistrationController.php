@@ -124,6 +124,7 @@ class TenantRegistrationController extends Controller
 
         foreach ($scales as $scale) {
             GradingScale::create([
+                'institution_id' => $institutionId,
                 'grading_system_id' => $gradingSystem->id,
                 'name' => $scale['name'],
                 'min_score' => $scale['min'],
@@ -154,6 +155,7 @@ class TenantRegistrationController extends Controller
 
         foreach ($periods as $period) {
             Period::create([
+                'institution_id' => $institutionId,
                 'academic_year_id' => $academicYear->id,
                 'number' => $period['number'],
                 'name' => $period['name'],

@@ -24,13 +24,21 @@ class UpdateCourseRequest extends FormRequest
      */
     public function rules(): array
     {
+        /** @var \App\Models\User $user */
+        $user = $this->user();
+
         $course = $this->route('course');
         $courseId = $course?->id ?? $course;
 
         return [
             'name'           => ['sometimes', 'string', 'max:60'],
-            'level'          => ['sometimes', 'integer', 'min:1', 'max:13',
-                                Rule::unique('courses', 'level')->ignore($courseId)],
+            'level'          => [
+                'sometimes',
+                'integer',
+                'min:1',
+                'max:13',
+                Rule::unique('courses', 'level')->where('institution_id', $user->institution_id)->ignore($courseId)
+            ],
             'academic_stage' => ['sometimes', Rule::enum(AcademicStage::class)],
             'description'    => ['sometimes', 'nullable', 'string', 'max:255'],
             'is_active'   => ['sometimes', 'boolean'],

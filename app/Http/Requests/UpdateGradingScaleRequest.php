@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateGradingScaleRequest extends FormRequest
 {
@@ -22,11 +23,14 @@ class UpdateGradingScaleRequest extends FormRequest
      */
     public function rules(): array
     {
+        /** @var \App\Models\User $user */
+        $user = $this->user();
+
         return [
             'grading_system_id' => [
                 'sometimes',
                 'integer',
-                'exists:grading_systems,id'
+                Rule::exists('grading_systems', 'id')->where('institution_id', $user->institution_id)
             ],
             'name' => [
                 'sometimes',

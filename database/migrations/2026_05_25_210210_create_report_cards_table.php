@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('report_cards', function (Blueprint $table) {
             $table->id();
-
+            $table->foreignId('institution_id')->constrained()->cascadeOnDelete();
             $table->unsignedBigInteger('enrollment_id');
             $table->unsignedBigInteger('period_id')->nullable(); // null si es informe final
             $table->unsignedBigInteger('generated_by');          // FK -> users

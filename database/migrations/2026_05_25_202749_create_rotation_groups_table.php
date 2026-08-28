@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('rotation_groups', function (Blueprint $table) {
             $table->id();
-
+            $table->foreignId('institution_id')->constrained()->cascadeOnDelete();
             $table->unsignedBigInteger('section_id');
             $table->string('name', 80);
             $table->string('description', 255)->nullable();

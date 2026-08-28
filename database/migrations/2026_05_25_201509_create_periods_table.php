@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('periods', function (Blueprint $table) {
             $table->id();
-
+            $table->foreignId('institution_id')->constrained()->cascadeOnDelete();
             $table->unsignedBigInteger('academic_year_id');
             $table->string('name', 80);                    // "Primer Periodo"
             $table->unsignedTinyInteger('number');         // 1, 2, 3, 4

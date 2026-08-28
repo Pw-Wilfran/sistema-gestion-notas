@@ -23,6 +23,7 @@ class ReportCardController extends Controller
 
     public function index(Request $request)
     {
+        $this->authorize('viewAny', ReportCard::class);
         $request->validate([
             'report_type' => 'required|in:PERIOD,FINAL',
             'period_id' => 'required_if:report_type,PERIOD',
@@ -48,9 +49,8 @@ class ReportCardController extends Controller
         }
 
         if ($request->filled('course_id')) {
-            $query->whereHas('section', function ($q) use ($request) {
-                $q->where('course_id', $request->course_id);
-            });
+            $sectionIdsForCourse = \App\Models\Section::where('course_id', $request->course_id)->pluck('id');
+            $query->whereIn('section_id', $sectionIdsForCourse);
         }
 
         if ($request->filled('section_id')) {
@@ -59,10 +59,21 @@ class ReportCardController extends Controller
 
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->whereHas('student.user', function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('last_name', 'like', "%{$search}%");
-            });
+            // join users table to filter by name efficiently
+            $query->join('students', 'enrollments.student_id', '=', 'students.id')
+                  ->join('users', 'students.user_id', '=', 'users.id')
+                  ->where(function ($q) use ($search) {
+                      $q->where('users.first_name', 'like', "%{$search}%")
+                        ->orWhere('users.last_name', 'like', "%{$search}%");
+                  })->select('enrollments.*');
+        }
+
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
+        if (!$user->isAdmin()) {
+            $teacherSectionIds = \App\Models\AcademicAssignment::where('teacher_id', $user->teacher?->id)
+                ->pluck('section_id');
+            $query->whereIn('enrollments.section_id', $teacherSectionIds);
         }
 
         $enrollments = $query->paginate(50);
@@ -146,6 +157,8 @@ class ReportCardController extends Controller
      */
     public function sectionPeriod(Section $section, Period $period): JsonResponse
     {
+        $this->authorize('createSection', [ReportCard::class, $section]);
+
         try {
             $results = $this->reportCardService->generateForSection(
                 $section->id, 
@@ -167,6 +180,8 @@ class ReportCardController extends Controller
      */
     public function sectionFinal(Section $section): JsonResponse
     {
+        $this->authorize('createSection', [ReportCard::class, $section]);
+
         try {
             $results = $this->reportCardService->generateForSection(
                 $section->id, 

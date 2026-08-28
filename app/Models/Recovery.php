@@ -7,10 +7,13 @@ use App\Enums\RecoveryStatus;
 
 class Recovery extends Model
 {
+    use \App\Traits\BelongsToInstitution;
+
     //protected $primaryKey = 'recovery_id';
     public $timestamps = false;
 
     protected $fillable = [
+        'institution_id',
         'enrollment_id',
         'assignment_id',
         'period_id',

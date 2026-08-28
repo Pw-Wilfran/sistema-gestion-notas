@@ -26,7 +26,16 @@ class AcademicAssignmentController extends Controller
      */
     public function index(Request $request, int $yearId): JsonResponse
     {
+        $this->authorize('viewAny', AcademicAssignment::class);
+
         $filters = $request->only(['teacher_id', 'section_id', 'course_subject_id']);
+
+        /** @var \App\Models\User $user */
+        $user = $request->user();
+        if (!$user->isAdmin()) {
+            // Fuerza a que el docente solo pueda listar sus propias asignaciones
+            $filters['teacher_id'] = $user->teacher?->id;
+        }
 
         $academicYear = AcademicYear::select('id', 'year')->findOrFail($yearId);
 
@@ -51,6 +60,8 @@ class AcademicAssignmentController extends Controller
      */
     public function store(StoreAcademicAssignmentRequest $request, int $yearId): JsonResponse
     {
+        $this->authorize('create', AcademicAssignment::class);
+
         $data = array_merge($request->validated(), ['academic_year_id' => $yearId]);
 
         $assignment = $this->service->create($data);
@@ -66,6 +77,8 @@ class AcademicAssignmentController extends Controller
      */
     public function show(AcademicAssignment $assignment): JsonResponse
     {
+        $this->authorize('view', $assignment);
+
         return response()->json(
             new AcademicAssignmentResource($this->service->findForDashboard($assignment->id))
         );
@@ -76,6 +89,8 @@ class AcademicAssignmentController extends Controller
      */
     public function update(UpdateAcademicAssignmentRequest $request, AcademicAssignment $assignment): JsonResponse
     {
+        $this->authorize('update', $assignment);
+
         $updated = $this->service->update($assignment, $request->validated());
 
         return response()->json($updated);
@@ -87,6 +102,8 @@ class AcademicAssignmentController extends Controller
      */
     public function destroy(AcademicAssignment $assignment): JsonResponse
     {
+        $this->authorize('delete', $assignment);
+
         $this->service->deactivate($assignment);
 
         return response()->json(['message' => 'Asignación desactivada correctamente.']);

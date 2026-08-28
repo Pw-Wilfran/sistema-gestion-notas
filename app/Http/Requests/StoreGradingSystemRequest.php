@@ -23,13 +23,20 @@ class StoreGradingSystemRequest extends FormRequest
      */
     public function rules(): array
     {
+        /** @var \App\Models\User $user */
+        $user = $this->user();
+
         return [
-            'name'           => ['required', 'string', 'max:100', 'unique:grading_systems,name'],
+            'name'           => ['required', 'string', 'max:100', Rule::unique('grading_systems', 'name')->where('institution_id', $user->institution_id)],
             'type'           => ['required', Rule::in(['QUANTITATIVE', 'QUALITATIVE'])],
             'min_value'      => ['required', 'numeric', 'min:0'],
             'max_value'      => ['required', 'numeric', 'gt:min_value'],
-            'passing_score'  => ['required', 'numeric',
-                                    'gte:min_value', 'lte:max_value'],
+            'passing_score'  => [
+                'required',
+                'numeric',
+                'gte:min_value',
+                'lte:max_value'
+            ],
             'decimal_places' => ['required', 'integer', 'min:0', 'max:4'],
             'is_active'      => ['boolean'],
         ];

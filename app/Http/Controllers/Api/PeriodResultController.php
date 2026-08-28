@@ -28,6 +28,8 @@ class PeriodResultController extends Controller
      */
     public function calculate(Period $period): JsonResponse
     {
+        $this->authorize('calculate', [\App\Models\PeriodResult::class, $period]);
+
         try {
             $this->resultService->calculateForPeriod($period->id);
 
@@ -45,6 +47,8 @@ class PeriodResultController extends Controller
      */
     public function calculateAssignment(AcademicAssignment $assignment, Request $request): JsonResponse
     {
+        $this->authorize('calculateAssignment', [\App\Models\PeriodResult::class, $assignment]);
+
         $request->validate([
             'period_id' => ['required', 'exists:periods,id']
         ]);
@@ -66,6 +70,8 @@ class PeriodResultController extends Controller
      */
     public function calculateSection(Section $section, Request $request): JsonResponse
     {
+        $this->authorize('calculateSection', [\App\Models\PeriodResult::class, $section]);
+
         $request->validate([
             'period_id' => ['required', 'exists:periods,id']
         ]);

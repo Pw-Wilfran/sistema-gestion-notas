@@ -6,10 +6,13 @@ use Illuminate\Database\Eloquent\Model;
 
 class FinalResult extends Model
 {
+    use \App\Traits\BelongsToInstitution;
+
     //protected $primaryKey = 'final_result_id';
     public $timestamps = false;
 
     protected $fillable = [
+        'institution_id',
         'enrollment_id',
         'grading_scale_id',
         'final_average',

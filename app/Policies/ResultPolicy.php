@@ -58,4 +58,50 @@ class ResultPolicy
 
         return false;
     }
+
+    /**
+     * Determine if the user can calculate results for a whole period (Admin only).
+     */
+    public function calculate(User $user, \App\Models\Period $period): bool
+    {
+        return $user->hasRole(['ADMINISTRADOR']);
+    }
+
+    /**
+     * Determine if the user can calculate results for an assignment.
+     */
+    public function calculateAssignment(User $user, \App\Models\AcademicAssignment $assignment): bool
+    {
+        if ($user->hasRole(['ADMINISTRADOR'])) {
+            return true;
+        }
+
+        if ($user->hasRole('DOCENTE')) {
+            return $assignment->teacher_id === $user->teacher?->id;
+        }
+
+        return false;
+    }
+
+    /**
+     * Determine if the user can calculate results for a whole section.
+     */
+    public function calculateSection(User $user, Section $section): bool
+    {
+        if ($user->hasRole(['ADMINISTRADOR'])) {
+            return true;
+        }
+
+        // Si es profesor, verificar si tiene alguna asignación en esta sección
+        if ($user->hasRole('DOCENTE')) {
+            $teacherId = $user->teacher->id ?? null;
+            if (!$teacherId) return false;
+
+            return \App\Models\AcademicAssignment::where('section_id', $section->id)
+                ->where('teacher_id', $teacherId)
+                ->exists();
+        }
+
+        return false;
+    }
 }

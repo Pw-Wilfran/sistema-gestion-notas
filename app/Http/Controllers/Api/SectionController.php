@@ -22,23 +22,23 @@ class SectionController extends Controller
         $sections = Section::query()
             ->with(['course', 'academicYear', 'directorTeacher.user'])
             ->withCount('enrollments')
-            ->when($request->filled('course_id'), fn ($q) =>
-                $q->where('course_id', $request->course_id))
-            ->when($request->filled('academic_year_id'), fn ($q) =>
-                $q->where('academic_year_id', $request->academic_year_id))
-            ->when($request->filled('shift'), fn ($q) =>
-                $q->where('shift', $request->shift))
-            ->when($request->filled('is_active'), fn ($q) =>
-                $q->where('is_active', filter_var($request->is_active, FILTER_VALIDATE_BOOLEAN)))
-            ->when($request->filled('search'), fn ($q) =>
-                $q->where('name', 'like', "%{$request->search}%")
-                    ->orWhere('classroom', 'like', "%{$request->search}%"))
+            ->when($request->filled('course_id'), fn($q) =>
+            $q->where('course_id', $request->course_id))
+            ->when($request->filled('academic_year_id'), fn($q) =>
+            $q->where('academic_year_id', $request->academic_year_id))
+            ->when($request->filled('shift'), fn($q) =>
+            $q->where('shift', $request->shift))
+            ->when($request->filled('is_active'), fn($q) =>
+            $q->where('is_active', filter_var($request->is_active, FILTER_VALIDATE_BOOLEAN)))
+            ->when($request->filled('search'), fn($q) =>
+            $q->where('name', 'like', "%{$request->search}%")
+                ->orWhere('classroom', 'like', "%{$request->search}%"))
             ->orderBy('name')
             ->paginate($request->integer('per_page', 15));
- 
+
         return SectionResource::collection($sections);
     }
- 
+
     /**
      * POST /api/academic/sections
      */
@@ -48,22 +48,22 @@ class SectionController extends Controller
             ->where('academic_year_id', $request->academic_year_id)
             ->where('name',             $request->name)
             ->exists();
- 
+
         if ($duplicate) {
             return response()->json([
                 'message' => 'Ya existe una sección con ese nombre para este grado y año.',
                 'errors'  => ['name' => ['El nombre de sección ya está en uso.']],
             ], 422);
         }
- 
+
         $section = Section::create($request->validated());
- 
+
         return response()->json(
             new SectionResource($section->load(['course', 'academicYear', 'directorTeacher.user'])),
             201
         );
     }
- 
+
     /**
      * GET /api/academic/sections/{section}
      */
@@ -71,22 +71,22 @@ class SectionController extends Controller
     {
         return new SectionResource(
             $section->load(['course', 'academicYear', 'directorTeacher.user'])
-                    ->loadCount('enrollments')
+                ->loadCount('enrollments')
         );
     }
- 
+
     /**
      * PUT /api/academic/sections/{section}
      */
     public function update(UpdateSectionRequest $request, Section $section): SectionResource
     {
         $section->update($request->validated());
- 
+
         return new SectionResource(
             $section->fresh()->load(['course', 'academicYear', 'directorTeacher.user'])
         );
     }
- 
+
     /**
      * DELETE /api/academic/sections/{section}
      */
@@ -97,19 +97,19 @@ class SectionController extends Controller
                 'message' => 'No se puede eliminar una sección con estudiantes matriculados.',
             ], 422);
         }
- 
+
         $section->delete();
- 
+
         return response()->json(['message' => 'Sección eliminada correctamente.']);
     }
- 
+
     /**
      * PATCH /api/academic/sections/{section}/toggle
      */
     public function toggle(Section $section): SectionResource
     {
         $section->update(['is_active' => ! $section->is_active]);
- 
+
         return new SectionResource($section->fresh()->load(['course', 'academicYear']));
     }
 }

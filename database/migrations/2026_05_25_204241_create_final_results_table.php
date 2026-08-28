@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('final_results', function (Blueprint $table) {
             $table->id();
-
+            $table->foreignId('institution_id')->constrained()->cascadeOnDelete();
             $table->unsignedBigInteger('enrollment_id')->unique(); // 1:1 con enrollment
             $table->unsignedBigInteger('grading_scale_id')->nullable();
             $table->decimal('final_average', 5, 2);

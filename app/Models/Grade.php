@@ -6,10 +6,13 @@ use Illuminate\Database\Eloquent\Model;
 
 class Grade extends Model
 {
+    use \App\Traits\BelongsToInstitution;
+
     // protected $primaryKey = 'id'; // Estándar
     public $timestamps = true;
 
     protected $fillable = [
+        'institution_id',
         'enrollment_id',
         'activity_id',
         'graded_by',
