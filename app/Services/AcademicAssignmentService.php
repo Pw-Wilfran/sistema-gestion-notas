@@ -16,12 +16,10 @@ class AcademicAssignmentService
     //  CREATE
     // ─────────────────────────────────────────
 
-    public function create(array $data): AcademicAssignment
+    public function create(array $data, int $institutionId): AcademicAssignment
     {
-        $this->ensureYearIsOpen($data['academic_year_id']);
+        $this->ensureIntegrity($data, $institutionId);
         $this->ensureNoDuplicate($data);
-        $this->ensureSectionBelongsToCourseSubject($data);
-        $this->ensureSectionMatchesYear($data);
 
         return DB::transaction(function () use ($data) {
             return AcademicAssignment::create([
@@ -39,9 +37,15 @@ class AcademicAssignmentService
     //  UPDATE
     // ─────────────────────────────────────────
 
-    public function update(AcademicAssignment $assignment, array $data): AcademicAssignment
+    public function update(AcademicAssignment $assignment, array $data, int $institutionId): AcademicAssignment
     {
-        $this->ensureYearIsOpen($assignment->academic_year_id);
+        $this->ensureIntegrity(array_merge([
+            'teacher_id'        => $assignment->teacher_id,
+            'course_subject_id' => $assignment->course_subject_id,
+            'academic_year_id'  => $assignment->academic_year_id,
+            'section_id'        => $assignment->section_id,
+            'rotation_group_id' => $assignment->rotation_group_id,
+        ], $data), $institutionId, true);
 
         // Si se cambia el docente, verificar que no genere duplicado
         if (isset($data['teacher_id']) && $data['teacher_id'] !== $assignment->teacher_id) {
@@ -144,22 +148,54 @@ class AcademicAssignmentService
     // ─────────────────────────────────────────
 
     /**
-     * El año debe estar ACTIVO para crear/editar/eliminar asignaciones.
-     * Devuelve mensajes diferenciados para CLOSED vs INACTIVE.
+     * Valida reglas de negocio y de integridad institucional eficientemente.
      */
-    private function ensureYearIsOpen(int $academicYearId): void
+    private function ensureIntegrity(array $data, int $institutionId, bool $isUpdate = false): void
     {
-        $year = AcademicYear::select('id', 'status')->findOrFail($academicYearId);
+        $year = AcademicYear::select('id', 'status', 'institution_id')->findOrFail($data['academic_year_id']);
 
         if ($year->status === AcademicYearStatus::CLOSED->value) {
             throw ValidationException::withMessages([
                 'academic_year_id' => 'El año académico está CERRADO. No se pueden crear, editar ni eliminar asignaciones en un año cerrado.',
             ]);
         }
-
-        if ($year->status !== AcademicYearStatus::ACTIVE->value) {
+        if ($year->status !== AcademicYearStatus::ACTIVE->value && !$isUpdate) {
             throw ValidationException::withMessages([
                 'academic_year_id' => 'Solo se pueden gestionar asignaciones en un año académico activo.',
+            ]);
+        }
+
+        $teacher = \App\Models\Teacher::select('id', 'institution_id')->findOrFail($data['teacher_id']);
+        $courseSubject = CourseSubject::select('id', 'course_id', 'institution_id')->findOrFail($data['course_subject_id']);
+        $section = Section::select('id', 'course_id', 'academic_year_id', 'institution_id')->findOrFail($data['section_id']);
+
+        if ($teacher->institution_id !== $institutionId ||
+            $courseSubject->institution_id !== $institutionId ||
+            $section->institution_id !== $institutionId ||
+            $year->institution_id !== $institutionId) {
+            throw ValidationException::withMessages([
+                'general' => 'Inconsistencia institucional detectada.',
+            ]);
+        }
+
+        if (isset($data['rotation_group_id'])) {
+            $rotationGroup = \App\Models\RotationGroup::select('id', 'institution_id')->findOrFail($data['rotation_group_id']);
+            if ($rotationGroup->institution_id !== $institutionId) {
+                throw ValidationException::withMessages([
+                    'rotation_group_id' => 'Inconsistencia institucional detectada en el grupo de rotación.',
+                ]);
+            }
+        }
+
+        if ($courseSubject->course_id !== $section->course_id) {
+            throw ValidationException::withMessages([
+                'section_id' => 'La sección no pertenece al curso de la materia seleccionada.',
+            ]);
+        }
+
+        if ($section->academic_year_id !== (int) $data['academic_year_id']) {
+            throw ValidationException::withMessages([
+                'section_id' => 'La sección no pertenece al año académico seleccionado.',
             ]);
         }
     }
@@ -189,32 +225,14 @@ class AcademicAssignmentService
         }
     }
 
-    /**
-     * Verifica que la sección pertenezca al mismo curso que course_subject.
-     */
-    private function ensureSectionBelongsToCourseSubject(array $data): void
+    // Las verificaciones individuales se han unificado en ensureIntegrity
+
+    private function ensureYearIsOpen(int $academicYearId): void
     {
-        $courseSubject = CourseSubject::findOrFail($data['course_subject_id']);
-        $section       = Section::findOrFail($data['section_id']);
-
-        if ($courseSubject->course_id !== $section->course_id) {
+        $year = AcademicYear::select('id', 'status')->findOrFail($academicYearId);
+        if ($year->status === AcademicYearStatus::CLOSED->value) {
             throw ValidationException::withMessages([
-                'section_id' => 'La sección no pertenece al curso de la materia seleccionada.',
-            ]);
-        }
-    }
-
-    /**
-     * Valida que SECTION.academic_year_id coincida exactamente con el academic_year_id de la asignación.
-     * Evita desnormalización inconsistente en el MER.
-     */
-    private function ensureSectionMatchesYear(array $data): void
-    {
-        $section = Section::select('id', 'academic_year_id')->findOrFail($data['section_id']);
-
-        if ($section->academic_year_id !== (int) $data['academic_year_id']) {
-            throw ValidationException::withMessages([
-                'section_id' => 'La sección no pertenece al año académico seleccionado.',
+                'academic_year_id' => 'El año académico está CERRADO. No se pueden crear, editar ni eliminar asignaciones en un año cerrado.',
             ]);
         }
     }

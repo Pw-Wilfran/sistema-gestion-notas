@@ -23,18 +23,24 @@ class UpdateAcademicAssignmentRequest extends FormRequest
      */
     public function rules(): array
     {
+        $institutionId = $this->user()->institution_id;
+
         return [
             // Solo se permite cambiar el docente o el estado en un update
             'teacher_id' => [
                 'sometimes',
                 'integer',
-                Rule::exists('teachers', 'id')->where('is_active', true),
+                Rule::exists('teachers', 'id')
+                    ->where('is_active', true)
+                    ->where('institution_id', $institutionId),
             ],
             'rotation_group_id' => [
                 'sometimes',
                 'nullable',
                 'integer',
-                Rule::exists('rotation_groups', 'id')->where('is_active', true),
+                Rule::exists('rotation_groups', 'id')
+                    ->where('is_active', true)
+                    ->where('institution_id', $institutionId),
             ],
             'is_active' => ['sometimes', 'boolean'],
         ];

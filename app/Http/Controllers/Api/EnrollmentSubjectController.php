@@ -33,6 +33,7 @@ class EnrollmentSubjectController extends Controller
     public function activate(
         EnrollmentSubject $enrollmentSubject
     ) {
+        $this->authorize('update', $enrollmentSubject);
         $subject = $this->service
             ->activate($enrollmentSubject);
 
@@ -47,6 +48,7 @@ class EnrollmentSubjectController extends Controller
     public function deactivate(
         EnrollmentSubject $enrollmentSubject
     ) {
+        $this->authorize('update', $enrollmentSubject);
         $subject = $this->service
             ->deactivate($enrollmentSubject);
 
@@ -60,6 +62,7 @@ class EnrollmentSubjectController extends Controller
 
     public function show(EnrollmentSubject $enrollmentSubject)
     {
+        $this->authorize('view', $enrollmentSubject);
         return new EnrollmentSubjectResource(
             $enrollmentSubject->load([
                 'enrollment',

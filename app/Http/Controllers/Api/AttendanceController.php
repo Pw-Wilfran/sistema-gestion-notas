@@ -79,25 +79,29 @@ class AttendanceController extends Controller
     }
 
     /**
-     * POST o PUT /api/attendances/bulk
+     * POST /api/assignments/{assignment}/attendances/bulk
      * Registra o actualiza masivamente la asistencia.
      */
-    public function storeBulk(BulkAttendanceRequest $request): JsonResponse
+    public function bulkStore(\App\Http\Requests\Api\AttendanceBulkRequest $request, AcademicAssignment $assignment): JsonResponse
     {
-        $assignment = AcademicAssignment::findOrFail($request->assignment_id);
         Gate::authorize('createBulk', [Attendance::class, $assignment]);
 
-        try {
-            $this->attendanceService->storeBulk($request->validated());
+        /** @var \App\Models\User $user */
+        $user = $request->user();
+        $institutionId = $user->institution_id;
 
-            return response()->json([
-                'message' => 'Asistencia registrada correctamente.'
-            ]);
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            return response()->json(['errors' => $e->errors()], 422);
-        } catch (\Exception $e) {
-            return response()->json(['message' => $e->getMessage()], 500);
-        }
+        $count = $this->attendanceService->bulkStore(
+            $assignment,
+            $request->validated('period_id'),
+            $request->validated('date'),
+            $request->validated('attendances'),
+            $user->id,
+            $institutionId
+        );
+
+        return response()->json([
+            'message' => "Se registraron {$count} asistencias correctamente."
+        ]);
     }
 
     /**

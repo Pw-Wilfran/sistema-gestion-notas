@@ -6,160 +6,144 @@ use App\Models\AcademicAssignment;
 use App\Models\Attendance;
 use App\Models\Enrollment;
 use App\Models\Period;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class AttendanceService
 {
-    protected AttendanceBusinessRules $rules;
-    protected AuditService $auditService;
-
-    public function __construct(AttendanceBusinessRules $rules, AuditService $auditService)
-    {
-        $this->rules = $rules;
-        $this->auditService = $auditService;
-    }
-
     /**
-     * Registro masivo de asistencia usando Upsert.
+     * Guarda masivamente asistencias validando la coherencia institucional, 
+     * académica y de periodo, de manera atómica (fail-fast).
      */
-    public function storeBulk(array $data): void
+    public function bulkStore(AcademicAssignment $assignment, int $periodId, string $date, array $attendances, int $teacherUserId, int $institutionId): int
     {
-        $assignment = AcademicAssignment::findOrFail($data['assignment_id']);
-        $period = Period::findOrFail($data['period_id']);
-
-        // Validaciones de orquestación
-        $this->rules->validateAssignment($assignment);
-        $this->rules->validatePeriod($period, $assignment);
-        $this->rules->validateDate($data['date'], $period);
-
-        $upsertData = [];
-        $enrollmentIds = array_column($data['students'], 'enrollment_id');
+        // 1. Autorización: la asignación debe pertenecer a este profesor
+        $assignment->load('teacher');
         
-        // Cargar todas las matrículas para validarlas en memoria y optimizar consultas
-        $enrollments = Enrollment::whereIn('id', $enrollmentIds)->get()->keyBy('id');
+        if ($assignment->teacher->user_id !== $teacherUserId) {
+            throw ValidationException::withMessages([
+                'assignment' => 'No tienes permiso para registrar asistencia en esta asignación.',
+            ]);
+        }
 
-        $now = now();
-        $userId = Auth::id();
+        if ($assignment->institution_id !== $institutionId) {
+            throw ValidationException::withMessages(['institution' => 'Inconsistencia institucional en la asignación.']);
+        }
+        
+        if (!$assignment->is_active) {
+            throw ValidationException::withMessages(['assignment' => 'La asignación académica no está activa.']);
+        }
 
-        foreach ($data['students'] as $studentData) {
-            $enrollment = $enrollments->get($studentData['enrollment_id']);
-            if (!$enrollment) {
-                throw \Illuminate\Validation\ValidationException::withMessages([
-                    'students' => "La matrícula {$studentData['enrollment_id']} no existe."
-                ]);
-            }
+        // 2. Coherencia del Periodo
+        $period = Period::with('periodClosing')->findOrFail($periodId);
+        
+        if ($period->institution_id !== $institutionId || $period->academic_year_id !== $assignment->academic_year_id) {
+             throw ValidationException::withMessages(['period' => 'Inconsistencia institucional o de año académico en el periodo.']);
+        }
+        
+        if (!$period->is_active) {
+            throw ValidationException::withMessages(['period' => 'El periodo académico está inactivo.']);
+        }
 
-            // Validar que el estudiante cumpla las reglas para esta asignación
-            $this->rules->validateEnrollment($enrollment, $assignment);
+        if ($period->periodClosing) {
+             throw ValidationException::withMessages(['period' => 'El periodo académico está cerrado.']);
+        }
 
+        // 3. Validación de Enrollments (Fail-fast atómico)
+        $requestedEnrollmentIds = collect($attendances)->pluck('enrollment_id')->unique()->toArray();
+        
+        $validEnrollments = Enrollment::whereIn('id', $requestedEnrollmentIds)
+            ->where('institution_id', $institutionId)
+            ->where('section_id', $assignment->section_id)
+            ->where('academic_year_id', $assignment->academic_year_id)
+            ->where('is_active', true)
+            ->pluck('id')
+            ->toArray();
+            
+        $invalidIds = array_diff($requestedEnrollmentIds, $validEnrollments);
+        
+        if (!empty($invalidIds)) {
+            throw ValidationException::withMessages([
+                'enrollments' => 'Uno o más estudiantes son inválidos (fuera de sección, año, tenant o inactivos). IDs inválidos: ' . implode(', ', $invalidIds),
+            ]);
+        }
+        
+        // 4. Bulk Persist (Upsert)
+        $upsertData = [];
+        $now = now()->toDateTimeString();
+        
+        foreach ($attendances as $attendanceData) {
             $upsertData[] = [
-                'enrollment_id' => $studentData['enrollment_id'],
-                'assignment_id' => $assignment->id,
-                'period_id'     => $period->id,
-                'date'          => $data['date'],
-                'status'        => $studentData['status']->value ?? $studentData['status'], // puede ser objeto Enum o string si viene validado
-                'observation'   => $studentData['observation'] ?? null,
-                'recorded_by'   => $userId,
-                'updated_by'    => $userId,
-                'created_at'    => $now,
-                'updated_at'    => $now,
+                'institution_id' => $institutionId,
+                'enrollment_id'  => $attendanceData['enrollment_id'],
+                'assignment_id'  => $assignment->id,
+                'period_id'      => $periodId,
+                'date'           => $date,
+                'status'         => $attendanceData['status'],
+                'observation'    => $attendanceData['observation'] ?? null,
+                'recorded_by'    => $teacherUserId, // This creates it initially
+                'updated_by'     => $teacherUserId, // It's updated by the same user
+                'created_at'     => $now,
+                'updated_at'     => $now,
             ];
         }
 
-        // Ejecutar upsert masivo (1 sola query)
-        Attendance::upsert(
-            $upsertData,
-            ['enrollment_id', 'assignment_id', 'date'], // Columnas únicas
-            ['period_id', 'status', 'observation', 'updated_by', 'updated_at'] // Columnas a actualizar si existe
-        );
-
-        $this->auditService->log(
-            'attendances',
-            'bulk_upsert',
-            null,
-            ['assignment_id' => $assignment->id, 'date' => $data['date'], 'count' => count($upsertData)]
-        );
+        DB::transaction(function () use ($upsertData) {
+            Attendance::upsert(
+                $upsertData,
+                ['enrollment_id', 'assignment_id', 'date'], 
+                ['status', 'observation', 'updated_by', 'updated_at'] 
+            );
+        });
+        
+        return count($upsertData);
     }
-
-    /**
-     * Actualizar una asistencia individual.
-     */
-    public function update(Attendance $attendance, array $data): Attendance
+    public function getStudentHistory(int $enrollmentId, array $filters)
     {
-        $assignment = $attendance->assignment;
-        $period = isset($data['period_id']) ? Period::findOrFail($data['period_id']) : $attendance->period;
-        $date = $data['date'] ?? $attendance->date->toDateString();
-
-        $this->rules->validateAssignment($assignment);
-        $this->rules->validatePeriod($period, $assignment);
-        $this->rules->validateDate($date, $period);
-        $this->rules->validateEnrollment($attendance->enrollment, $assignment);
-
-        $oldData = $attendance->toArray();
-
-        $data['updated_by'] = Auth::id();
-        $attendance->update($data);
-
-        $this->auditService->log(
-            'attendances',
-            'update',
-            $oldData,
-            $attendance->toArray()
-        );
-
-        return $attendance->fresh();
+        $query = Attendance::where('enrollment_id', $enrollmentId)
+            ->with(['enrollment']);
+            
+        if (isset($filters['period'])) {
+            $query->where('period_id', $filters['period']);
+        }
+        
+        if (isset($filters['assignment'])) {
+            $query->where('assignment_id', $filters['assignment']);
+        }
+        
+        if (isset($filters['from'])) {
+            $query->where('date', '>=', $filters['from']);
+        }
+        
+        if (isset($filters['to'])) {
+            $query->where('date', '<=', $filters['to']);
+        }
+        
+        return $query->orderBy('date', 'desc')->get();
     }
 
-    /**
-     * Obtiene estadísticas de asistencia por estudiante.
-     */
-    public function getStudentStats(int $enrollmentId, ?int $periodId = null): array
+    public function getStudentStats(int $enrollmentId, ?int $periodId = null)
     {
         $query = Attendance::where('enrollment_id', $enrollmentId);
+        
         if ($periodId) {
             $query->where('period_id', $periodId);
         }
         
-        $stats = $query->selectRaw('status, COUNT(*) as count')
+        $stats = $query->select('status', DB::raw('count(*) as count'))
             ->groupBy('status')
             ->pluck('count', 'status')
             ->toArray();
             
-        $total = $query->count();
-        $presentes = $stats['PRESENT'] ?? 0;
-        $porcentaje = $total > 0 ? ($presentes / $total) * 100 : 0;
-
+        $total = array_sum($stats);
+        
         return [
-            'total'      => $total,
-            'present'    => $presentes,
-            'absent'     => $stats['ABSENT'] ?? 0,
-            'late'       => $stats['LATE'] ?? 0,
-            'justified'  => $stats['JUSTIFIED'] ?? 0,
-            'percentage' => round($porcentaje, 2),
+            'total' => $total,
+            'present' => $stats['PRESENT'] ?? 0,
+            'absent' => $stats['ABSENT'] ?? 0,
+            'late' => $stats['LATE'] ?? 0,
+            'justified' => $stats['JUSTIFIED'] ?? 0,
+            'attendance_percentage' => $total > 0 ? round((($stats['PRESENT'] ?? 0) + ($stats['LATE'] ?? 0) + ($stats['JUSTIFIED'] ?? 0)) / $total * 100, 2) : 0,
         ];
-    }
-
-    /**
-     * Obtiene el historial de asistencia de un estudiante con filtros flexibles.
-     */
-    public function getStudentHistory(int $enrollmentId, array $filters = [])
-    {
-        $query = Attendance::with(['assignment.courseSubject.subject', 'period'])
-            ->where('enrollment_id', $enrollmentId);
-
-        if (!empty($filters['period'])) {
-            $query->where('period_id', $filters['period']);
-        }
-        if (!empty($filters['assignment'])) {
-            $query->where('assignment_id', $filters['assignment']);
-        }
-        if (!empty($filters['from'])) {
-            $query->where('date', '>=', $filters['from']);
-        }
-        if (!empty($filters['to'])) {
-            $query->where('date', '<=', $filters['to']);
-        }
-
-        return $query->orderBy('date', 'desc')->get();
     }
 }

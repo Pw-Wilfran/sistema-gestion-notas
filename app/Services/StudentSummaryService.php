@@ -79,8 +79,12 @@ class StudentSummaryService
         $nextGradeName = 'No aplica';
         if ($finalResult?->is_promoted) {
             $currentLevel = $enrollment->section->course->level;
-            $nextCourse = \App\Models\Course::where('level', $currentLevel + 1)->first();
-            $nextGradeName = $nextCourse ? strtoupper($nextCourse->name) : 'EGRESADO / GRADUADO';
+            if (is_numeric($currentLevel)) {
+                $nextCourse = \App\Models\Course::where('level', $currentLevel + 1)->first();
+                $nextGradeName = $nextCourse ? strtoupper($nextCourse->name) : 'EGRESADO / GRADUADO';
+            } else {
+                $nextGradeName = 'PROMOVIDO AL SIGUIENTE GRADO';
+            }
         }
 
         return (object) [

@@ -25,26 +25,38 @@ class StoreAcademicAssignmentRequest extends FormRequest
      */
     public function rules(): array
     {
+        $institutionId = $this->user()->institution_id;
+
         return [
             'teacher_id' => [
                 'required',
                 'integer',
-                Rule::exists('teachers', 'id')->where('is_active', true),
+                Rule::exists('teachers', 'id')
+                    ->where('is_active', true)
+                    ->where('institution_id', $institutionId),
             ],
             'course_subject_id' => [
                 'required',
                 'integer',
-                Rule::exists('course_subjects', 'id')->where('is_active', true),
+                // course_subjects doesn't have institution_id? 
+                // Ah wait, it has BelongsToInstitution trait so it has institution_id.
+                Rule::exists('course_subjects', 'id')
+                    ->where('is_active', true)
+                    ->where('institution_id', $institutionId),
             ],
             'section_id' => [
                 'required',
                 'integer',
-                Rule::exists('sections', 'id')->where('is_active', true),
+                Rule::exists('sections', 'id')
+                    ->where('is_active', true)
+                    ->where('institution_id', $institutionId),
             ],
             'rotation_group_id' => [
                 'nullable',
                 'integer',
-                Rule::exists('rotation_groups', 'id')->where('is_active', true),
+                Rule::exists('rotation_groups', 'id')
+                    ->where('is_active', true)
+                    ->where('institution_id', $institutionId),
             ],
         ];
     }

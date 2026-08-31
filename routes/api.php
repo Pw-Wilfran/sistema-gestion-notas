@@ -157,15 +157,16 @@ Route::middleware(['api', 'auth:sanctum', 'is_active'])->group(function () {
         Route::get('activities/{activity}/gradebook', [ActivityGradebookController::class, 'show']);
         Route::put('activities/{activity}/gradebook', [ActivityGradebookController::class, 'update']);
         Route::apiResource('grades', GradeController::class)->only(['update', 'destroy']);
+        Route::post('activities/{activity}/grades/bulk', [GradeController::class, 'bulkStore']);
         
         // Asistencia
         Route::get('assignments/{assignment}/attendances', [AttendanceController::class, 'index']);
         Route::get('assignments/{assignment}/attendances/form', [AttendanceController::class, 'form']);
-        Route::post('attendances/bulk', [AttendanceController::class, 'storeBulk']);
-        Route::put('attendances/bulk', [AttendanceController::class, 'storeBulk']);
+        Route::post('assignments/{assignment}/attendances/bulk', [AttendanceController::class, 'bulkStore']);
 
         // Observaciones y Recuperaciones
         Route::apiResource('report-observations', ReportObservationController::class);
+        Route::post('assignments/{assignment}/observations/bulk', [\App\Http\Controllers\Api\ObservationController::class, 'bulkStore']);
         
         Route::get('recoveries', [RecoveryController::class, 'index']);
         Route::get('recoveries/{recovery}', [RecoveryController::class, 'show']);

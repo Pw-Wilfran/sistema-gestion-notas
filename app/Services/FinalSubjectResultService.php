@@ -101,6 +101,7 @@ class FinalSubjectResultService
                     'course_subject_id' => $courseSubjectId,
                 ],
                 [
+                    'institution_id'   => $enrollment->institution_id,
                     'grading_scale_id' => $scale?->id,
                     'final_average'    => round($finalAverage, $gradingSystem->decimal_places ?? 2),
                     'approval_status'  => $approvalStatus,

@@ -71,6 +71,7 @@ class FinalResultService
             $finalResult = FinalResult::updateOrCreate(
                 ['enrollment_id' => $enrollmentId],
                 [
+                    'institution_id'   => $enrollment->institution_id,
                     'grading_scale_id' => $scale?->id,
                     'final_average'    => round($finalAverage, $gradingSystem->decimal_places ?? 2),
                     'final_status'     => $finalStatus,

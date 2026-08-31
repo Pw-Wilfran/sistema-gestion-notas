@@ -19,6 +19,7 @@ class ReportObservationController extends Controller
     public function __construct(ReportObservationService $service)
     {
         $this->service = $service;
+        $this->authorizeResource(ReportObservation::class, 'report_observation');
     }
 
     /**
@@ -27,6 +28,9 @@ class ReportObservationController extends Controller
     public function index(Request $request): AnonymousResourceCollection
     {
         $observations = ReportObservation::with(['enrollment.student.user', 'period', 'teacher.user', 'courseSubject.subject'])
+            ->whereHas('enrollment', function ($q) use ($request) {
+                $q->where('institution_id', $request->user()->institution_id);
+            })
             ->when($request->enrollment_id, fn($q) => $q->where('enrollment_id', $request->enrollment_id))
             ->when($request->period_id, fn($q) => $q->where('period_id', $request->period_id))
             ->when($request->type, fn($q) => $q->where('type', $request->type))
@@ -45,7 +49,7 @@ class ReportObservationController extends Controller
             $observation = $this->service->create($request->validated());
             return response()->json(new ReportObservationResource($observation->load(['enrollment.student.user', 'period', 'teacher.user', 'courseSubject.subject'])), 201);
         } catch (\Illuminate\Validation\ValidationException $e) {
-            return response()->json(['errors' => $e->errors()], 422);
+            return response()->json(['message' => $e->getMessage(), 'errors' => $e->errors()], 422);
         } catch (\Exception $e) {
             return response()->json(['message' => $e->getMessage()], 500);
         }
@@ -68,7 +72,7 @@ class ReportObservationController extends Controller
             $observation = $this->service->update($reportObservation, $request->validated());
             return response()->json(new ReportObservationResource($observation->load(['enrollment.student.user', 'period', 'teacher.user', 'courseSubject.subject'])));
         } catch (\Illuminate\Validation\ValidationException $e) {
-            return response()->json(['errors' => $e->errors()], 422);
+            return response()->json(['message' => $e->getMessage(), 'errors' => $e->errors()], 422);
         } catch (\Exception $e) {
             return response()->json(['message' => $e->getMessage()], 500);
         }

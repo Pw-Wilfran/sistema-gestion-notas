@@ -64,7 +64,7 @@ class AcademicAssignmentController extends Controller
 
         $data = array_merge($request->validated(), ['academic_year_id' => $yearId]);
 
-        $assignment = $this->service->create($data);
+        $assignment = $this->service->create($data, $request->user()->institution_id);
 
         return response()->json(
             new AcademicAssignmentResource($this->service->findForDashboard($assignment->id)),
@@ -91,7 +91,7 @@ class AcademicAssignmentController extends Controller
     {
         $this->authorize('update', $assignment);
 
-        $updated = $this->service->update($assignment, $request->validated());
+        $updated = $this->service->update($assignment, $request->validated(), $request->user()->institution_id);
 
         return response()->json($updated);
     }

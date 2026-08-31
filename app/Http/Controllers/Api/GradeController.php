@@ -59,4 +59,26 @@ class GradeController extends Controller
         $grade->delete();
         return response()->json(['message' => 'Nota eliminada correctamente.']);
     }
+
+    /**
+     * POST /api/activities/{activity}/grades/bulk
+     * Registra o actualiza masivamente las notas de una actividad.
+     */
+    public function bulkStore(\App\Http\Requests\Api\GradeBulkRequest $request, Activity $activity): JsonResponse
+    {
+        /** @var \App\Models\User $user */
+        $user = $request->user();
+        $institutionId = $user->institution_id;
+
+        $count = $this->gradeService->bulkStore(
+            $activity,
+            $request->validated('grades'),
+            $user->id,
+            $institutionId
+        );
+
+        return response()->json([
+            'message' => "Se registraron {$count} calificaciones exitosamente.",
+        ]);
+    }
 }
