@@ -67,7 +67,7 @@ class RotationGroupController extends Controller
     public function getGroupStudents(RotationGroup $rotationGroup): JsonResponse
     {
         // Obtener todos los enrollments de la sección del grupo de rotación
-        $sectionEnrollments = Enrollment::with('student')
+        $sectionEnrollments = Enrollment::with('student.user')
             ->where('section_id', $rotationGroup->section_id)
             ->where('is_active', true)
             ->get();
@@ -84,9 +84,9 @@ class RotationGroupController extends Controller
         foreach ($sectionEnrollments as $enrollment) {
             $studentData = [
                 'enrollment_id' => $enrollment->id,
-                'first_name' => $enrollment->student->first_name,
-                'last_name' => $enrollment->student->last_name,
-                'document_number' => $enrollment->student->document_number,
+                'first_name' => $enrollment->student->user->first_name ?? '',
+                'last_name' => $enrollment->student->user->last_name ?? '',
+                'document_number' => $enrollment->student->document,
             ];
 
             if (in_array($enrollment->id, $assignedEnrollmentIds)) {

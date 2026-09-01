@@ -85,6 +85,8 @@ class PeriodResultService
         if (!$skipValidation) {
             $this->ensurePeriodIsOpenForCalculations($period);
             $this->ensurePeriodBelongsToAssignment($period, $assignment);
+            // Validar que las actividades sumen 100%
+            $this->validateActivityPercentages($assignment->id, $period->id);
         }
 
         $gradingSystem = $assignment->academicYear->gradingSystem;
@@ -93,9 +95,6 @@ class PeriodResultService
                 'period_id' => 'No hay un sistema de calificación configurado para este año académico.'
             ]);
         }
-
-        // Validar que las actividades sumen 100%
-        $this->validateActivityPercentages($assignment->id, $period->id);
 
         // Obtener todos los estudiantes matriculados en esta asignación (soporta grupos de rotación)
         $enrollments = $assignment->getEnrollments();
