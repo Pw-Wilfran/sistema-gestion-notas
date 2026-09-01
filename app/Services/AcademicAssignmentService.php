@@ -88,8 +88,11 @@ class AcademicAssignmentService
     //  QUERIES
     // ─────────────────────────────────────────
 
-    public function listForYear(int $academicYearId, array $filters = [])
+    public function listForYear(int $academicYearId, array $filters = [], int $perPage = 15)
     {
+        // Limitar per_page máximo a 100 por seguridad
+        $perPage = min($perPage, 100);
+
         $query = AcademicAssignment::with([
                 // Eager loading selectivo — solo columnas necesarias para la tabla
                 'teacher:id,user_id,document',
@@ -100,8 +103,15 @@ class AcademicAssignmentService
                 'courseSubject.subject:id,name,code',
                 'rotationGroup:id,name',
             ])
-            ->forYear($academicYearId)
-            ->active();
+            ->forYear($academicYearId);
+
+        if (isset($filters['is_active'])) {
+            if (filter_var($filters['is_active'], FILTER_VALIDATE_BOOLEAN)) {
+                $query->active();
+            } else {
+                $query->where('is_active', false);
+            }
+        }
 
         if (!empty($filters['teacher_id'])) {
             $query->forTeacher($filters['teacher_id']);
@@ -115,7 +125,23 @@ class AcademicAssignmentService
             $query->where('course_subject_id', $filters['course_subject_id']);
         }
 
-        return $query->orderBy('section_id')->get();
+        if (!empty($filters['search'])) {
+            $search = $filters['search'];
+            $query->where(function($q) use ($search) {
+                // Search in teacher name
+                $q->whereHas('teacher.user', function($q2) use ($search) {
+                    $q2->where('first_name', 'like', "%{$search}%")
+                       ->orWhere('last_name', 'like', "%{$search}%");
+                })
+                // Search in subject name or code
+                ->orWhereHas('courseSubject.subject', function($q2) use ($search) {
+                    $q2->where('name', 'like', "%{$search}%")
+                       ->orWhere('code', 'like', "%{$search}%");
+                });
+            });
+        }
+
+        return $query->orderBy('section_id')->paginate($perPage);
     }
 
     public function findForDashboard(int $id): AcademicAssignment

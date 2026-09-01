@@ -19,8 +19,9 @@ class ObservationService
     {
         // 1. Autorización
         $assignment->load('teacher');
+        $user = \App\Models\User::find($teacherUserId);
         
-        if ($assignment->teacher->user_id !== $teacherUserId) {
+        if (!$user?->isAdmin() && $assignment->teacher->user_id !== $teacherUserId) {
             throw ValidationException::withMessages([
                 'assignment' => 'No tienes permiso para registrar observaciones en esta asignación.',
             ]);
@@ -45,8 +46,12 @@ class ObservationService
             throw ValidationException::withMessages(['period' => 'El periodo académico está inactivo.']);
         }
 
-        if ($period->periodClosing && $period->periodClosing->observations) {
-             throw ValidationException::withMessages(['period' => 'El registro de observaciones para este periodo está cerrado.']);
+        // El registro de observaciones se considera cerrado si existe un cierre de periodo.
+        // NO dependemos del campo de texto 'observations', sino de la existencia del cierre.
+        if ($period->periodClosing !== null) {
+            throw ValidationException::withMessages([
+                'period' => 'El registro de observaciones para este periodo está cerrado.'
+            ]);
         }
 
         // 3. Validación de Enrollments (Fail-fast atómico)

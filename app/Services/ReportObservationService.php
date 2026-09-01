@@ -37,6 +37,7 @@ class ReportObservationService
      */
     public function delete(ReportObservation $observation): void
     {
+        $this->validatePeriodOpen($observation->period_id);
         $observation->delete();
     }
 
@@ -55,6 +56,8 @@ class ReportObservationService
                 'period_id' => 'El periodo seleccionado no pertenece al año académico de la matrícula.'
             ]);
         }
+        
+        $this->validatePeriodOpen($period->id);
 
         // 3. Si es observación académica, exigir course_subject_id
         if ($data['type'] === 'ACADEMIC' && empty($data['course_subject_id'])) {
@@ -64,5 +67,18 @@ class ReportObservationService
         }
 
         // 4. Si es observación general/disciplinaria, el course_subject_id puede ser null (ya manejado por nullable)
+    }
+
+    private function validatePeriodOpen(int $periodId): void
+    {
+        $period = Period::with('periodClosing')->findOrFail($periodId);
+        
+        // El registro de observaciones se considera cerrado si existe un cierre de periodo.
+        // NO dependemos del campo de texto 'observations', sino de la existencia del cierre.
+        if ($period->periodClosing !== null) {
+            throw ValidationException::withMessages([
+                'period' => 'El periodo está cerrado. No se pueden registrar o modificar observaciones.'
+            ]);
+        }
     }
 }

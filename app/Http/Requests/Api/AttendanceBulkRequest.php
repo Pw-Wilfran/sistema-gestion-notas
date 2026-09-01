@@ -28,7 +28,7 @@ class AttendanceBulkRequest extends FormRequest
             ],
             
             'attendances.*.status' => [
-                'required',
+                'nullable',
                 Rule::in(array_column(AttendanceStatus::cases(), 'value'))
             ],
             

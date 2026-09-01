@@ -110,6 +110,7 @@ class AttendanceController extends Controller
      */
     public function studentHistory(Enrollment $enrollment, Request $request)
     {
+        $this->authorize('view', $enrollment);
         $filters = $request->only(['period', 'assignment', 'from', 'to']);
         
         $attendances = $this->attendanceService->getStudentHistory($enrollment->id, $filters);
@@ -123,6 +124,7 @@ class AttendanceController extends Controller
      */
     public function studentStats(Enrollment $enrollment, Request $request): JsonResponse
     {
+        $this->authorize('view', $enrollment);
         $periodId = $request->query('period_id');
         $stats = $this->attendanceService->getStudentStats($enrollment->id, $periodId);
         

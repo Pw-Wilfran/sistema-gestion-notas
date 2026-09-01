@@ -166,6 +166,7 @@ Route::middleware(['api', 'auth:sanctum', 'is_active'])->group(function () {
 
         // Observaciones y Recuperaciones
         Route::apiResource('report-observations', ReportObservationController::class);
+        Route::get('assignments/{assignment}/observations/form', [\App\Http\Controllers\Api\ObservationController::class, 'form']);
         Route::post('assignments/{assignment}/observations/bulk', [\App\Http\Controllers\Api\ObservationController::class, 'bulkStore']);
         
         Route::get('recoveries', [RecoveryController::class, 'index']);

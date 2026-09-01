@@ -11,16 +11,24 @@ use Illuminate\Validation\ValidationException;
 
 class AttendanceService
 {
+    protected AttendanceBusinessRules $businessRules;
+
+    public function __construct(AttendanceBusinessRules $businessRules)
+    {
+        $this->businessRules = $businessRules;
+    }
+
     /**
      * Guarda masivamente asistencias validando la coherencia institucional, 
      * académica y de periodo, de manera atómica (fail-fast).
      */
     public function bulkStore(AcademicAssignment $assignment, int $periodId, string $date, array $attendances, int $teacherUserId, int $institutionId): int
     {
-        // 1. Autorización: la asignación debe pertenecer a este profesor
+        // 1. Autorización: la asignación debe pertenecer a este profesor o ser admin
         $assignment->load('teacher');
+        $user = \App\Models\User::find($teacherUserId);
         
-        if ($assignment->teacher->user_id !== $teacherUserId) {
+        if (!$user?->isAdmin() && $assignment->teacher->user_id !== $teacherUserId) {
             throw ValidationException::withMessages([
                 'assignment' => 'No tienes permiso para registrar asistencia en esta asignación.',
             ]);
@@ -49,6 +57,9 @@ class AttendanceService
              throw ValidationException::withMessages(['period' => 'El periodo académico está cerrado.']);
         }
 
+        // 2.1 Validar reglas de calendario/fecha (días académicos, festivos, fines de semana)
+        $this->businessRules->validateDate($date, $period);
+
         // 3. Validación de Enrollments (Fail-fast atómico)
         $requestedEnrollmentIds = collect($attendances)->pluck('enrollment_id')->unique()->toArray();
         
@@ -68,35 +79,48 @@ class AttendanceService
             ]);
         }
         
-        // 4. Bulk Persist (Upsert)
+        // 4. Bulk Persist (Upsert & Delete)
         $upsertData = [];
+        $deleteEnrollmentIds = [];
         $now = now()->toDateTimeString();
         
         foreach ($attendances as $attendanceData) {
-            $upsertData[] = [
-                'institution_id' => $institutionId,
-                'enrollment_id'  => $attendanceData['enrollment_id'],
-                'assignment_id'  => $assignment->id,
-                'period_id'      => $periodId,
-                'date'           => $date,
-                'status'         => $attendanceData['status'],
-                'observation'    => $attendanceData['observation'] ?? null,
-                'recorded_by'    => $teacherUserId, // This creates it initially
-                'updated_by'     => $teacherUserId, // It's updated by the same user
-                'created_at'     => $now,
-                'updated_at'     => $now,
-            ];
+            if ($attendanceData['status'] === null) {
+                $deleteEnrollmentIds[] = $attendanceData['enrollment_id'];
+            } else {
+                $upsertData[] = [
+                    'institution_id' => $institutionId,
+                    'enrollment_id'  => $attendanceData['enrollment_id'],
+                    'assignment_id'  => $assignment->id,
+                    'period_id'      => $periodId,
+                    'date'           => $date,
+                    'status'         => $attendanceData['status'],
+                    'observation'    => $attendanceData['observation'] ?? null,
+                    'recorded_by'    => $teacherUserId, // This creates it initially
+                    'updated_by'     => $teacherUserId, // It's updated by the same user
+                    'created_at'     => $now,
+                    'updated_at'     => $now,
+                ];
+            }
         }
 
-        DB::transaction(function () use ($upsertData) {
-            Attendance::upsert(
-                $upsertData,
-                ['enrollment_id', 'assignment_id', 'date'], 
-                ['status', 'observation', 'updated_by', 'updated_at'] 
-            );
+        DB::transaction(function () use ($upsertData, $deleteEnrollmentIds, $assignment, $date) {
+            if (!empty($deleteEnrollmentIds)) {
+                Attendance::where('assignment_id', $assignment->id)
+                    ->where('date', $date)
+                    ->whereIn('enrollment_id', $deleteEnrollmentIds)
+                    ->delete();
+            }
+            if (!empty($upsertData)) {
+                Attendance::upsert(
+                    $upsertData,
+                    ['enrollment_id', 'assignment_id', 'date'], 
+                    ['status', 'observation', 'updated_by', 'updated_at'] 
+                );
+            }
         });
         
-        return count($upsertData);
+        return count($upsertData) + count($deleteEnrollmentIds);
     }
     public function getStudentHistory(int $enrollmentId, array $filters)
     {

@@ -99,20 +99,30 @@ class ActivityService
 
     public function summaryForAssignment(int $assignmentId): array
     {
-        return Activity::forAssignment($assignmentId)
+        $assignment = AcademicAssignment::findOrFail($assignmentId);
+        
+        $periods = Period::where('academic_year_id', $assignment->academic_year_id)
+            ->orderBy('number')
+            ->get();
+            
+        $activities = Activity::forAssignment($assignmentId)
             ->active()
             ->selectRaw('period_id, SUM(percentage) as total_percentage, COUNT(*) as total_activities')
             ->groupBy('period_id')
-            ->with('period:id,name,number')
             ->get()
-            ->map(fn ($row) => [
-                'period_id'          => $row->period_id,
-                'period_name'        => $row->period->name ?? '—',
-                'total_percentage'   => (float) $row->total_percentage,
-                'remaining'          => 100 - (float) $row->total_percentage,
-                'total_activities'   => $row->total_activities,
-            ])
-            ->toArray();
+            ->keyBy('period_id');
+            
+        return $periods->map(function ($period) use ($activities) {
+            $act = $activities->get($period->id);
+            $total_percentage = $act ? (float) $act->total_percentage : 0;
+            return [
+                'period_id'          => $period->id,
+                'period_name'        => $period->name ?? ('Período ' . $period->number),
+                'total_percentage'   => $total_percentage,
+                'remaining'          => 100 - $total_percentage,
+                'total_activities'   => $act ? $act->total_activities : 0,
+            ];
+        })->toArray();
     }
 
     // ─────────────────────────────────────────

@@ -19,7 +19,6 @@ class ReportObservationController extends Controller
     public function __construct(ReportObservationService $service)
     {
         $this->service = $service;
-        $this->authorizeResource(ReportObservation::class, 'report_observation');
     }
 
     /**
@@ -27,6 +26,7 @@ class ReportObservationController extends Controller
      */
     public function index(Request $request): AnonymousResourceCollection
     {
+        $this->authorize('viewAny', ReportObservation::class);
         $observations = ReportObservation::with(['enrollment.student.user', 'period', 'teacher.user', 'courseSubject.subject'])
             ->whereHas('enrollment', function ($q) use ($request) {
                 $q->where('institution_id', $request->user()->institution_id);
@@ -45,6 +45,7 @@ class ReportObservationController extends Controller
      */
     public function store(StoreReportObservationRequest $request): JsonResponse
     {
+        $this->authorize('create', ReportObservation::class);
         try {
             $observation = $this->service->create($request->validated());
             return response()->json(new ReportObservationResource($observation->load(['enrollment.student.user', 'period', 'teacher.user', 'courseSubject.subject'])), 201);
@@ -60,6 +61,7 @@ class ReportObservationController extends Controller
      */
     public function show(ReportObservation $reportObservation): ReportObservationResource
     {
+        $this->authorize('view', $reportObservation);
         return new ReportObservationResource($reportObservation->load(['enrollment.student.user', 'period', 'teacher.user', 'courseSubject.subject']));
     }
 
@@ -68,6 +70,7 @@ class ReportObservationController extends Controller
      */
     public function update(UpdateReportObservationRequest $request, ReportObservation $reportObservation): JsonResponse
     {
+        $this->authorize('update', $reportObservation);
         try {
             $observation = $this->service->update($reportObservation, $request->validated());
             return response()->json(new ReportObservationResource($observation->load(['enrollment.student.user', 'period', 'teacher.user', 'courseSubject.subject'])));
@@ -83,6 +86,7 @@ class ReportObservationController extends Controller
      */
     public function destroy(ReportObservation $reportObservation): JsonResponse
     {
+        $this->authorize('delete', $reportObservation);
         $this->service->delete($reportObservation);
         return response()->json(['message' => 'Observación eliminada correctamente.']);
     }

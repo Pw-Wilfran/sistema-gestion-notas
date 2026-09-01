@@ -12,13 +12,13 @@ class GradeCalculationService
      * Calcula el promedio de una actividad (en caso de que tuviera sub-notas, 
      * aunque actualmente es 1:1 con Grade).
      */
-    public function calculateActivityAverage(int $enrollmentId, int $activityId): float
+    public function calculateActivityAverage(int $enrollmentId, int $activityId): ?float
     {
         $grade = Grade::where('enrollment_id', $enrollmentId)
             ->where('activity_id', $activityId)
             ->first();
 
-        return $grade ? (float) $grade->value : 0.0;
+        return $grade ? (float) $grade->value : null;
     }
 
     /**
@@ -44,7 +44,7 @@ class GradeCalculationService
             // 2. Buscar la nota del estudiante para esa actividad
             $gradeValue = $this->calculateActivityAverage($enrollmentId, $activity->id);
 
-            if ($gradeValue > 0) {
+            if ($gradeValue !== null) {
                 // Cálculo: (Nota * Porcentaje) / 100
                 $weightedSum += ($gradeValue * ($activity->percentage / 100));
                 $totalPercentage += $activity->percentage;

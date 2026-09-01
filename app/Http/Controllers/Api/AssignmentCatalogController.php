@@ -74,7 +74,9 @@ class AssignmentCatalogController extends Controller
             ->values();
 
         // ── Grupos de rotación del año ────────────────────────────────────────
-        $rotationGroups = RotationGroup::where('academic_year_id', $yearId)
+        $rotationGroups = RotationGroup::whereHas('section', function ($query) use ($yearId) {
+                $query->where('academic_year_id', $yearId);
+            })
             ->where('is_active', true)
             ->select('id', 'section_id', 'name', 'description')
             ->orderBy('name')

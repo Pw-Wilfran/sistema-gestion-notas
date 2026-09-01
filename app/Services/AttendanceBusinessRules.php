@@ -7,6 +7,8 @@ use App\Models\AcademicAssignment;
 use App\Models\Enrollment;
 use App\Models\EnrollmentSubject;
 use App\Models\Period;
+use App\Models\AcademicEvent;
+use Carbon\Carbon;
 use Illuminate\Validation\ValidationException;
 
 class AttendanceBusinessRules
@@ -50,7 +52,7 @@ class AttendanceBusinessRules
     }
 
     /**
-     * Valida que la fecha se encuentre dentro de los límites del periodo.
+     * Valida que la fecha se encuentre dentro de los límites del periodo y sea un día académico válido.
      */
     public function validateDate(string $date, Period $period): void
     {
@@ -58,6 +60,35 @@ class AttendanceBusinessRules
             throw ValidationException::withMessages([
                 'date' => "La fecha debe estar entre {$period->start_date} y {$period->end_date}."
             ]);
+        }
+
+        // Consultamos eventos académicos que crucen con la fecha
+        $eventsQuery = AcademicEvent::where('institution_id', $period->institution_id)
+            ->where('academic_year_id', $period->academic_year_id)
+            ->where('is_active', true)
+            ->where('start_date', '<=', $date)
+            ->where(function ($q) use ($date) {
+                $q->whereNull('end_date')
+                  ->orWhere('end_date', '>=', $date);
+            });
+
+        // 1. Si existe un HOLIDAY (Festivo/No lectivo), se rechaza
+        $isHoliday = (clone $eventsQuery)->where('type', 'HOLIDAY')->exists();
+        if ($isHoliday) {
+            throw ValidationException::withMessages([
+                'date' => "No se puede registrar asistencia: la fecha {$date} está marcada como festivo o día no lectivo institucional."
+            ]);
+        }
+
+        // 2. Si es fin de semana, se requiere un evento extraordinario (GENERAL o RECOVERY)
+        $carbonDate = Carbon::parse($date);
+        if ($carbonDate->isWeekend()) {
+            $isExtraordinary = (clone $eventsQuery)->whereIn('type', ['GENERAL', 'RECOVERY'])->exists();
+            if (!$isExtraordinary) {
+                throw ValidationException::withMessages([
+                    'date' => "No se puede registrar asistencia en fin de semana ({$date}) sin un evento académico extraordinario programado."
+                ]);
+            }
         }
     }
 

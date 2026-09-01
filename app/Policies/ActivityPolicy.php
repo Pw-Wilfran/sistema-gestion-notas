@@ -6,6 +6,7 @@ use App\Models\Activity;
 use App\Models\AcademicAssignment;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
+use Illuminate\Support\Facades\Log;
 
 class ActivityPolicy
 {
@@ -19,7 +20,7 @@ class ActivityPolicy
         }
 
         if ($user->isTeacher() && $assignment) {
-            return $assignment->teacher_id === $user->teacher?->id;
+            return $assignment->teacher_id == $user->teacher?->id;
         }
 
         return false;
@@ -35,7 +36,7 @@ class ActivityPolicy
         }
 
         if ($user->isTeacher()) {
-            return $activity->assignment->teacher_id === $user->teacher?->id;
+            return $activity->assignment->teacher_id == $user->teacher?->id;
         }
 
         return false;
@@ -46,12 +47,22 @@ class ActivityPolicy
      */
     public function create(User $user, ?AcademicAssignment $assignment = null): bool
     {
+        Log::info('ActivityPolicy@create', [
+            'user_id' => $user->id,
+            'isTeacher' => $user->isTeacher(),
+            'teacher_id' => $user->teacher?->id,
+            'assignment_teacher_id' => $assignment?->teacher_id,
+            'match' => $assignment && $user->teacher ? ($assignment->teacher_id === $user->teacher->id) : false,
+            'match_loose' => $assignment && $user->teacher ? ($assignment->teacher_id == $user->teacher->id) : false,
+        ]);
+
         if ($user->isAdmin()) {
             return true;
         }
 
         if ($user->isTeacher() && $assignment) {
-            return $assignment->teacher_id === $user->teacher?->id;
+            // Usamos == en lugar de === para evitar problemas de tipos de MySQL
+            return $assignment->teacher_id == $user->teacher?->id;
         }
 
         return false;
@@ -67,7 +78,7 @@ class ActivityPolicy
         }
 
         if ($user->isTeacher()) {
-            return $activity->assignment->teacher_id === $user->teacher?->id;
+            return $activity->assignment->teacher_id == $user->teacher?->id;
         }
 
         return false;

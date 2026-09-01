@@ -43,7 +43,7 @@ class AttendanceDayResource extends JsonResource
                         'observation' => $attendance->observation,
                     ] : [
                         'id'          => null,
-                        'status'      => \App\Enums\AttendanceStatus::PRESENT->value,
+                        'status'      => null,
                         'observation' => null,
                     ],
                 ];

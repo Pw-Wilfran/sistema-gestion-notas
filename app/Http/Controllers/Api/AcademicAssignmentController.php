@@ -24,24 +24,26 @@ class AcademicAssignmentController extends Controller
      * Lista todas las asignaciones activas de un año académico.
      * Devuelve una respuesta plana con metadatos del año y filtros activos.
      */
-    public function index(Request $request, int $yearId): JsonResponse
+    public function index(Request $request, int $yearId)
     {
         $this->authorize('viewAny', AcademicAssignment::class);
 
-        $filters = $request->only(['teacher_id', 'section_id', 'course_subject_id']);
+        $filters = $request->only(['teacher_id', 'section_id', 'course_subject_id', 'search', 'is_active']);
 
         /** @var \App\Models\User $user */
         $user = $request->user();
+        
         if (!$user->isAdmin()) {
             // Fuerza a que el docente solo pueda listar sus propias asignaciones
             $filters['teacher_id'] = $user->teacher?->id;
         }
 
         $academicYear = AcademicYear::select('id', 'year')->findOrFail($yearId);
+        $perPage = $request->integer('per_page', 15);
 
-        $assignments = $this->service->listForYear($yearId, $filters);
+        $assignments = $this->service->listForYear($yearId, $filters, $perPage);
 
-        return response()->json([
+        return AcademicAssignmentListResource::collection($assignments)->additional([
             'academic_year' => [
                 'id'   => $academicYear->id,
                 'year' => $academicYear->year,
@@ -50,8 +52,9 @@ class AcademicAssignmentController extends Controller
                 'teacher_id'       => $filters['teacher_id']        ?? null,
                 'section_id'       => $filters['section_id']        ?? null,
                 'course_subject_id'=> $filters['course_subject_id'] ?? null,
+                'search'           => $filters['search']            ?? null,
+                'is_active'        => $filters['is_active']         ?? null,
             ],
-            'data' => AcademicAssignmentListResource::collection($assignments),
         ]);
     }
 

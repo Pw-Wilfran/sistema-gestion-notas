@@ -51,12 +51,19 @@ class ActivityGradebookService
             ['first_name', 'asc']
         ])->values();
 
+        $gradingSystem = $activity->assignment->academicYear->gradingSystem;
+
         return [
             'activity' => [
                 'id'         => $activity->id,
                 'name'       => $activity->name,
                 'percentage' => $activity->percentage,
                 'due_date'   => $activity->due_date,
+            ],
+            'grading_config' => [
+                'min_value'     => $gradingSystem ? (float) $gradingSystem->min_value : 0.0,
+                'max_value'     => $gradingSystem ? (float) $gradingSystem->max_value : 5.0,
+                'passing_score' => $activity->assignment->courseSubject->passing_score ?? $gradingSystem?->passing_score ?? 3.0,
             ],
             'students' => $students
         ];
