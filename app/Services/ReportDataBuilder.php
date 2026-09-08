@@ -30,7 +30,10 @@ class ReportDataBuilder
         ReportType $type = ReportType::PERIOD,
         array $preloadedData = []
     ): ReportCardData {
-        $institution = $preloadedData['institution'] ?? Institution::where('is_active', true)->first();
+        $institution = $preloadedData['institution'] 
+            ?? $enrollment->institution 
+            ?? $enrollment->academicYear?->institution 
+            ?? Institution::where('is_active', true)->first();
         $academicYear = $enrollment->academicYear;
         $gradingSystem = $academicYear->gradingSystem;
 

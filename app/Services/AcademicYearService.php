@@ -107,7 +107,7 @@ class AcademicYearService
     private function ensureCanBeClosed(AcademicYear $academicYear): void
     {
         $openPeriodsCount = $academicYear->periods()
-            ->where('is_active', true)
+            ->where('status', '!=', 'CLOSED')
             ->count();
 
         if ($openPeriodsCount > 0) {

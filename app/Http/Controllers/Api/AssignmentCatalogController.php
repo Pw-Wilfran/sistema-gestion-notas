@@ -85,9 +85,7 @@ class AssignmentCatalogController extends Controller
                 'id'          => $rg->id,
                 'section_id'  => $rg->section_id,
                 'name'        => $rg->name,
-                'description' => $rg->description,
-            ]);
-
+                'description' => $rg->description,]);
         return response()->json([
             'academic_year_id' => $yearId,
             'sections'         => $sections,

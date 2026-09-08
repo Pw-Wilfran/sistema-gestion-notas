@@ -92,7 +92,7 @@ class ResultService
      */
     public function getFinalResults(int $sectionId): array
     {
-        $section = Section::with('academicYear:id,name,year')->findOrFail($sectionId);
+        $section = Section::with('academicYear:id,year')->findOrFail($sectionId);
 
         $results = FinalResult::query()
             ->with([

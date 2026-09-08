@@ -29,6 +29,22 @@ class PeriodClosingController extends Controller
     }
 
     /**
+     * Display the period closing for a specific period.
+     */
+    public function getByPeriod(Period $period): PeriodClosingResource|JsonResponse
+    {
+        $closing = $period->periodClosing()->with(['period', 'closedBy'])->first();
+        
+        if (!$closing) {
+            return response()->json([
+                'message' => 'No se encontró información de cierre para este período.'
+            ], 404);
+        }
+
+        return new PeriodClosingResource($closing);
+    }
+
+    /**
      * POST /periods/{period}/close
      *
      * Cierra el período indicado en la ruta.

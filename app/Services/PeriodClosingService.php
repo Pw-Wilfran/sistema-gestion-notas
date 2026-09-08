@@ -305,6 +305,12 @@ class PeriodClosingService
             ]);
         }
 
+        if ($period->academicYear?->status === 'CLOSED') {
+            throw ValidationException::withMessages([
+                'period_id' => 'No se puede reabrir un período perteneciente a un año académico cerrado.'
+            ]);
+        }
+
         DB::transaction(function () use ($period) {
             $userId = Auth::id() ?? 1;
 

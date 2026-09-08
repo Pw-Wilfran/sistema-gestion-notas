@@ -235,6 +235,7 @@ Route::middleware(['api', 'auth:sanctum', 'is_active'])->group(function () {
         Route::delete('periods/{period}',        [PeriodController::class, 'destroy']);
         
         Route::get('period-closings/{periodClosing}', [PeriodClosingController::class, 'show']);
+        Route::get('periods/{period}/closing', [PeriodClosingController::class, 'getByPeriod']);
         Route::get('rotation-groups/{rotation_group}/students', [RotationGroupController::class, 'getGroupStudents'])->name('rotation-groups.students.index');
         Route::get('rotation-groups/{rotation_group}/subjects', [RotationGroupSubjectController::class, 'index']);
         
