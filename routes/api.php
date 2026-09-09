@@ -144,9 +144,11 @@ Route::middleware(['api', 'auth:sanctum', 'is_active'])->group(function () {
             Route::delete('{assignment}',   [AcademicAssignmentController::class, 'destroy']);
         });
 
-        // Report Cards (Teacher actions for section)
+        // Report Cards (Admin and Teacher actions)
         Route::post('report-cards/section/{section}/period/{period}', [ReportCardController::class, 'sectionPeriod']);
         Route::post('report-cards/section/{section}/final', [ReportCardController::class, 'sectionFinal']);
+        Route::post('report-cards/student/{enrollment}/period/{period}', [ReportCardController::class, 'studentPeriod']);
+        Route::post('report-cards/student/{enrollment}/final', [ReportCardController::class, 'studentFinal']);
 
         // Actividades y Notas
         Route::apiResource('activities', ActivityController::class)->except(['index', 'store']);
@@ -255,7 +257,5 @@ Route::middleware(['api', 'auth:sanctum', 'is_active'])->group(function () {
         Route::get('report-cards', [ReportCardController::class, 'index']);
         Route::get('report-cards/{reportCard}', [ReportCardController::class, 'show']);
         Route::get('report-cards/{reportCard}/download', [ReportCardController::class, 'download']);
-        Route::post('report-cards/student/{enrollment}/period/{period}', [ReportCardController::class, 'studentPeriod']);
-        Route::post('report-cards/student/{enrollment}/final', [ReportCardController::class, 'studentFinal']);
     });
 });

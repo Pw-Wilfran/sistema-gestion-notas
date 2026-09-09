@@ -19,6 +19,8 @@ class InstitutionController extends Controller
      */
     public function index(Request $request): AnonymousResourceCollection
     {
+        $this->authorize('viewAny', Institution::class);
+
         $institutions = Institution::query()
             ->when(request()->user()->institution_id, function ($query) {
                 $query->where('id', request()->user()->institution_id);
@@ -70,6 +72,8 @@ class InstitutionController extends Controller
      */
     public function store(StoreInstitutionRequest $request): InstitutionResource
     {
+        $this->authorize('create', Institution::class);
+
         $validatedData = $request->validated();
 
         if ($request->hasFile('logo')) {
@@ -97,6 +101,8 @@ class InstitutionController extends Controller
      */
     public function show(Institution $institution): InstitutionResource
     {
+        $this->authorize('view', $institution);
+
         return new InstitutionResource($institution);
     }
 
@@ -107,7 +113,7 @@ class InstitutionController extends Controller
     UpdateInstitutionRequest $request,
     Institution $institution
     ): InstitutionResource {
-
+        $this->authorize('update', $institution);
 
         $validatedData = $request->validated();
 
@@ -144,6 +150,8 @@ class InstitutionController extends Controller
      */
     public function destroy(Institution $institution): JsonResponse
     {
+        $this->authorize('delete', $institution);
+
         if ($institution->academicYears()->exists()) {
             return response()->json([
                 'message' => 'No se puede eliminar una institución con años académicos registrados.'
@@ -168,6 +176,8 @@ class InstitutionController extends Controller
      */
     public function toggle(Institution $institution): InstitutionResource
     {
+        $this->authorize('toggle', $institution);
+
         $institution->update(['is_active' => ! $institution->is_active]);
 
         return new InstitutionResource($institution->fresh());

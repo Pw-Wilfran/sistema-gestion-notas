@@ -5,6 +5,9 @@ namespace App\Http\Requests;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
+use Illuminate\Validation\Rule;
+use App\Models\Student;
+
 class SyncGuardiansRequest extends FormRequest
 {
     /**
@@ -12,7 +15,8 @@ class SyncGuardiansRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true;
+        $student = $this->route('student');
+        return (bool) ($student && $this->user() && $this->user()->can('syncGuardians', $student));
     }
 
     /**
@@ -22,9 +26,23 @@ class SyncGuardiansRequest extends FormRequest
      */
     public function rules(): array
     {
+        $student = $this->route('student');
+        $institutionId = $student instanceof Student ? $student->institution_id : null;
+        if (!$institutionId && is_numeric($student)) {
+            $institutionId = Student::withoutGlobalScopes()->where('id', $student)->value('institution_id');
+        }
+        if (!$institutionId) {
+            $institutionId = $this->user()?->institution_id;
+        }
+
+        $guardianRule = Rule::exists('guardians', 'id');
+        if ($institutionId) {
+            $guardianRule->where('institution_id', $institutionId);
+        }
+
         return [
             'guardians'              => ['required', 'array', 'min:1'],
-            'guardians.*.id'         => ['required', 'integer', 'exists:guardians,id'],
+            'guardians.*.id'         => ['required', 'integer', $guardianRule],
             'guardians.*.is_primary' => ['boolean'],
         ];
     }
@@ -34,7 +52,7 @@ class SyncGuardiansRequest extends FormRequest
         return [
             'guardians.required'          => 'Debe enviar al menos un acudiente.',
             'guardians.*.id.required'     => 'El id del acudiente es obligatorio.',
-            'guardians.*.id.exists'       => 'Uno o más acudientes no existen.',
+            'guardians.*.id.exists'       => 'Uno o más acudientes no existen o no pertenecen a la institución del estudiante.',
         ];
     }
 }

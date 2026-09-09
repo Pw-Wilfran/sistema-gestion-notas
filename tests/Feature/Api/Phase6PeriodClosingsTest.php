@@ -167,7 +167,7 @@ class Phase6PeriodClosingsTest extends TestCase
         
         $response = $this->postJson("/api/assignments/{$data['assignment']->id}/attendances/bulk", [
             'period_id' => $data['period']->id,
-            'date' => '2026-02-01',
+            'date' => '2026-02-02',
             'attendances' => [
                 ['enrollment_id' => $data['enrollment']->id, 'status' => 'PRESENT']
             ]

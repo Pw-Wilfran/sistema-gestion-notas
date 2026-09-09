@@ -19,6 +19,8 @@ class SectionController extends Controller
      */
     public function index(Request $request): AnonymousResourceCollection
     {
+        $this->authorize('viewAny', Section::class);
+
         $sections = Section::query()
             ->with(['course', 'academicYear', 'directorTeacher.user'])
             ->withCount('enrollments')
@@ -44,6 +46,8 @@ class SectionController extends Controller
      */
     public function store(StoreSectionRequest $request): JsonResponse
     {
+        $this->authorize('create', Section::class);
+
         $duplicate = Section::where('course_id',        $request->course_id)
             ->where('academic_year_id', $request->academic_year_id)
             ->where('name',             $request->name)
@@ -69,6 +73,8 @@ class SectionController extends Controller
      */
     public function show(Section $section): SectionResource
     {
+        $this->authorize('view', $section);
+
         return new SectionResource(
             $section->load(['course', 'academicYear', 'directorTeacher.user'])
                 ->loadCount('enrollments')
@@ -80,6 +86,8 @@ class SectionController extends Controller
      */
     public function update(UpdateSectionRequest $request, Section $section): SectionResource
     {
+        $this->authorize('update', $section);
+
         $section->update($request->validated());
 
         return new SectionResource(
@@ -92,9 +100,23 @@ class SectionController extends Controller
      */
     public function destroy(Section $section): JsonResponse
     {
+        $this->authorize('delete', $section);
+
         if ($section->enrollments()->exists()) {
             return response()->json([
                 'message' => 'No se puede eliminar una sección con estudiantes matriculados.',
+            ], 422);
+        }
+
+        if ($section->academicAssignments()->exists()) {
+            return response()->json([
+                'message' => 'No se puede eliminar una sección con asignaciones académicas activas.',
+            ], 422);
+        }
+
+        if ($section->rotationGroups()->exists()) {
+            return response()->json([
+                'message' => 'No se puede eliminar una sección que tiene grupos de rotación configurados.',
             ], 422);
         }
 
@@ -108,6 +130,8 @@ class SectionController extends Controller
      */
     public function toggle(Section $section): SectionResource
     {
+        $this->authorize('toggle', $section);
+
         $section->update(['is_active' => ! $section->is_active]);
 
         return new SectionResource($section->fresh()->load(['course', 'academicYear']));

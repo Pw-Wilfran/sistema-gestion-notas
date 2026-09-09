@@ -9,6 +9,13 @@ use App\Models\CourseSubject;
 use App\Models\GradingScale;
 use App\Models\SystemSetting;
 use App\Models\Audit;
+use App\Models\Period;
+use App\Models\EnrollmentRotationGroup;
+use App\Models\RotationGroupSubject;
+use App\Models\EnrollmentSubject;
+use App\Models\Activity;
+use App\Models\PeriodResult;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Request;
 use Illuminate\Validation\ValidationException;
@@ -25,22 +32,26 @@ class FinalResultService
 
     /**
      * Calcula y guarda el resultado final anual global de un estudiante.
-     * @param int $enrollmentId
+     * @param Enrollment|int $enrollmentInput
+     * @param int|null $maxFailedAllowed
      * @return FinalResult
      * @throws ValidationException|Exception
      */
-    public function calculateForStudent(int $enrollmentId): FinalResult
+    public function calculateForStudent(Enrollment|int $enrollmentInput, ?int $maxFailedAllowed = null): FinalResult
     {
-        return DB::transaction(function () use ($enrollmentId) {
-            $enrollment = Enrollment::with('section.academicYear.gradingSystem')->findOrFail($enrollmentId);
+        return DB::transaction(function () use ($enrollmentInput, $maxFailedAllowed) {
+            $enrollment = ($enrollmentInput instanceof Enrollment)
+                ? $enrollmentInput
+                : Enrollment::with('section.academicYear.gradingSystem', 'student.user')->findOrFail($enrollmentInput);
+
             $academicYear = $enrollment->section->academicYear;
             $gradingSystem = $academicYear->gradingSystem;
 
-            // Validaciones obligatorias (reglas 2, 3, 14, etc.)
-            $this->validatePrerequisites($enrollment, $academicYear);
-
             // 1. Obtener todos los resultados finales por materia
-            $subjectResults = FinalSubjectResult::where('enrollment_id', $enrollmentId)->get();
+            $subjectResults = FinalSubjectResult::where('enrollment_id', $enrollment->id)->get();
+
+            // Validaciones obligatorias (reglas 2, 3, 14, etc.)
+            $this->validatePrerequisites($enrollment, $academicYear, $subjectResults);
 
             // 2. Calcular promedio general anual (regla 4)
             $finalAverage = $this->calculationService->calculateFinalGeneralAverage($subjectResults);
@@ -49,7 +60,9 @@ class FinalResultService
             $failedSubjects = $subjectResults->where('is_failed', true)->count();
 
             // 4. Determinar promoción (reglas 6,7,9)
-            $maxFailedAllowed = (int) (SystemSetting::where('key', 'max_failed_subjects_for_promotion')->value('value') ?? 1);
+            if ($maxFailedAllowed === null) {
+                $maxFailedAllowed = (int) (SystemSetting::where('key', 'max_failed_subjects_for_promotion')->value('value') ?? 1);
+            }
             $isPromotedByAverage = $finalAverage >= (float) $gradingSystem->passing_score;
             $isPromotedBySubjects = $failedSubjects <= $maxFailedAllowed;
             $isPromoted = $isPromotedByAverage && $isPromotedBySubjects;
@@ -64,12 +77,12 @@ class FinalResultService
                 ->first();
 
             // Obtener datos antiguos para auditoría
-            $oldResult = FinalResult::where('enrollment_id', $enrollmentId)->first();
+            $oldResult = FinalResult::where('enrollment_id', $enrollment->id)->first();
             $oldData = $oldResult ? $oldResult->toArray() : null;
 
             // 7. Guardar/actualizar resultado (regla 13: unique enrollment)
             $finalResult = FinalResult::updateOrCreate(
-                ['enrollment_id' => $enrollmentId],
+                ['enrollment_id' => $enrollment->id],
                 [
                     'institution_id'   => $enrollment->institution_id,
                     'grading_scale_id' => $scale?->id,
@@ -77,7 +90,6 @@ class FinalResultService
                     'final_status'     => $finalStatus,
                     'is_promoted'      => $isPromoted,
                     'failed_subjects'  => $failedSubjects,
-                    'ranking_position' => null, // Se calculará después para toda la sección
                 ]
             );
 
@@ -100,13 +112,19 @@ class FinalResultService
      */
     public function calculateForSection(int $sectionId): array
     {
-        $enrollments = Enrollment::where('section_id', $sectionId)->active()->get();
+        $enrollments = Enrollment::where('section_id', $sectionId)
+            ->active()
+            ->with('section.academicYear.gradingSystem', 'student.user')
+            ->get();
+
+        $maxFailedAllowed = (int) (SystemSetting::where('key', 'max_failed_subjects_for_promotion')->value('value') ?? 1);
+
         $results = [];
         $errors = [];
 
         foreach ($enrollments as $enrollment) {
             try {
-                $results[] = $this->calculateForStudent($enrollment->id);
+                $results[] = $this->calculateForStudent($enrollment, $maxFailedAllowed);
             } catch (Exception $e) {
                 $errors[$enrollment->id] = $e->getMessage();
             }
@@ -160,7 +178,10 @@ class FinalResultService
                 $position = $index + 1;
             }
 
-            $result->update(['ranking_position' => $position]);
+            // Evitar UPDATE si la posición no ha cambiado
+            if ($result->ranking_position !== $position) {
+                $result->update(['ranking_position' => $position]);
+            }
             $previousAverage = $result->final_average;
         }
     }
@@ -169,11 +190,15 @@ class FinalResultService
      * Valida prerequisitos antes de calcular.
      * @param Enrollment $enrollment
      * @param \App\Models\AcademicYear $academicYear
+     * @param Collection $subjectResults
      * @return void
      * @throws ValidationException
      */
-    protected function validatePrerequisites(Enrollment $enrollment, \App\Models\AcademicYear $academicYear): void
-    {
+    protected function validatePrerequisites(
+        Enrollment $enrollment,
+        \App\Models\AcademicYear $academicYear,
+        Collection $subjectResults
+    ): void {
         // Regla: Matrícula activa
         if (!$enrollment->is_active) {
             throw ValidationException::withMessages([
@@ -188,8 +213,8 @@ class FinalResultService
             ]);
         }
 
-        // Regla14: Año académico listo (opcional, pero al menos todos los periodos cerrados)
-        $openPeriods = \App\Models\Period::where('academic_year_id', $academicYear->id)
+        // Regla14: Año académico listo (al menos todos los periodos cerrados)
+        $openPeriods = Period::where('academic_year_id', $academicYear->id)
             ->where('status', '!=', 'CLOSED')
             ->exists();
         if ($openPeriods) {
@@ -198,18 +223,99 @@ class FinalResultService
             ]);
         }
 
-        // Regla3: Todas las materias deben tener FINAL_SUBJECT_RESULT
-        $courseSubjects = CourseSubject::where('course_id', $enrollment->section->course_id)->active()->get();
+        // Regla 3 & P0-D.4: Validar FinalSubjectResult según si la materia es regular o rotativa cursada
+        $periods = Period::where('academic_year_id', $academicYear->id)
+            ->where('is_active', true)
+            ->orderBy('number')
+            ->get();
+
+        $studentRotationGroupIds = EnrollmentRotationGroup::where('enrollment_id', $enrollment->id)
+            ->where('is_active', true)
+            ->pluck('rotation_group_id');
+
+        $sectionRotationSubjectIds = RotationGroupSubject::whereHas('rotationGroup', function ($q) use ($enrollment) {
+            $q->where('section_id', $enrollment->section_id);
+        })->pluck('course_subject_id')->unique()->toArray();
+
+        $subjectResultsMap = $subjectResults->keyBy('course_subject_id');
+
+        $courseSubjects = CourseSubject::where('course_id', $enrollment->section->course_id)
+            ->active()
+            ->get();
+
         foreach ($courseSubjects as $cs) {
-            $hasFinalSubjectResult = FinalSubjectResult::where('enrollment_id', $enrollment->id)
-                ->where('course_subject_id', $cs->id)
-                ->exists();
-            if (!$hasFinalSubjectResult) {
+            $isRotation = in_array($cs->id, $sectionRotationSubjectIds);
+            $isRequired = true;
+
+            if ($isRotation) {
+                // Materia rotativa: solo obligatoria si el estudiante efectivamente la cursó
+                $isRequired = $this->hasStudentTakenRotationSubject(
+                    $enrollment,
+                    $cs->id,
+                    $studentRotationGroupIds,
+                    $periods
+                );
+            }
+
+            if ($isRequired && !$subjectResultsMap->has($cs->id)) {
                 throw ValidationException::withMessages([
                     'course_subject_id' => "No existe resultado final para la materia con ID {$cs->id}."
                 ]);
             }
         }
+    }
+
+    /**
+     * Determina si el estudiante efectivamente cursó una materia rotativa.
+     * Reutiliza exactamente el mismo criterio académico de FinalSubjectResultService.
+     */
+    protected function hasStudentTakenRotationSubject(
+        Enrollment $enrollment,
+        int $courseSubjectId,
+        Collection $studentRotationGroupIds,
+        Collection $periods
+    ): bool {
+        $studentInRotationGroup = RotationGroupSubject::whereIn('rotation_group_id', $studentRotationGroupIds)
+            ->where('course_subject_id', $courseSubjectId)
+            ->exists();
+
+        $hasRotationEnrollment = EnrollmentSubject::where('enrollment_id', $enrollment->id)
+            ->where('course_subject_id', $courseSubjectId)
+            ->where('type', 'ROTATION')
+            ->where('is_active', true)
+            ->exists();
+
+        if (!$studentInRotationGroup && !$hasRotationEnrollment) {
+            return false;
+        }
+
+        // Períodos donde el estudiante estuvo inscrito o programado para esta rotación
+        $enrolledPeriodIds = EnrollmentSubject::where('enrollment_id', $enrollment->id)
+            ->where('course_subject_id', $courseSubjectId)
+            ->where('type', 'ROTATION')
+            ->where('is_active', true)
+            ->whereNotNull('period_id')
+            ->pluck('period_id')
+            ->toArray();
+
+        if (empty($enrolledPeriodIds) && $studentRotationGroupIds->isNotEmpty()) {
+            $enrolledPeriodIds = Activity::whereHas('assignment', function ($q) use ($enrollment, $courseSubjectId, $studentRotationGroupIds) {
+                $q->where('section_id', $enrollment->section_id)
+                    ->where('course_subject_id', $courseSubjectId)
+                    ->whereIn('rotation_group_id', $studentRotationGroupIds)
+                    ->where('is_active', true);
+            })->active()->distinct()->pluck('period_id')->toArray();
+        }
+
+        if (empty($enrolledPeriodIds)) {
+            $enrolledPeriodIds = PeriodResult::where('enrollment_id', $enrollment->id)
+                ->where('course_subject_id', $courseSubjectId)
+                ->whereIn('period_id', $periods->pluck('id'))
+                ->pluck('period_id')
+                ->toArray();
+        }
+
+        return !empty($enrolledPeriodIds);
     }
 
     /**

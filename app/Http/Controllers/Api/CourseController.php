@@ -24,6 +24,8 @@ class CourseController extends Controller
      */
     public function index(Request $request): AnonymousResourceCollection
     {
+        $this->authorize('viewAny', Course::class);
+
         $query = Course::query()
             ->withCount('courseSubjects')
             ->with('sections')
@@ -50,6 +52,8 @@ class CourseController extends Controller
      */
     public function store(StoreCourseRequest $request): CourseResource
     {
+        $this->authorize('create', Course::class);
+
         $course = Course::create($request->validated());
 
         return new CourseResource($course);
@@ -60,6 +64,8 @@ class CourseController extends Controller
      */
     public function show(Course $course): CourseResource
     {
+        $this->authorize('view', $course);
+
         $course->loadCount('courseSubjects');
         $course->load('sections');
 
@@ -71,6 +77,8 @@ class CourseController extends Controller
      */
     public function update(UpdateCourseRequest $request, Course $course): CourseResource
     {
+        $this->authorize('update', $course);
+
         $course->update($request->validated());
 
         return new CourseResource($course->fresh()->loadCount('courseSubjects'));
@@ -81,6 +89,8 @@ class CourseController extends Controller
      */
     public function destroy(Course $course): JsonResponse
     {
+        $this->authorize('delete', $course);
+
         if ($course->sections()->exists()) {
             return response()->json([
                 'message' => 'No se puede eliminar un grado que tiene secciones activas.',
@@ -103,6 +113,8 @@ class CourseController extends Controller
      */
     public function toggle(Course $course): CourseResource
     {
+        $this->authorize('toggle', $course);
+
         $course->update(['is_active' => ! $course->is_active]);
 
         return new CourseResource($course->fresh());

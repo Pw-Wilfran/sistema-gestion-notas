@@ -13,7 +13,7 @@ class StoreGuardianRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true;
+        return (bool) ($this->user() && $this->user()->can('create', \App\Models\Guardian::class));
     }
 
     /**

@@ -14,7 +14,8 @@ class UpdateStudentRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true;
+        $student = $this->route('student');
+        return (bool) ($student && $this->user() && $this->user()->can('update', $student));
     }
 
     /**

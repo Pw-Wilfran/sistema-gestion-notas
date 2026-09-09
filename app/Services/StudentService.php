@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use App\Models\Role;
 
+use App\Models\Guardian;
+
 class StudentService
 {
     /**
@@ -108,6 +110,25 @@ class StudentService
                     ]
                 ]
             ], 422));
+        }
+
+        $guardianIds = collect($guardians)->pluck('id')->filter()->all();
+        if (!empty($guardianIds)) {
+            $validCount = Guardian::withoutGlobalScopes()
+                ->whereIn('id', $guardianIds)
+                ->where('institution_id', $student->institution_id)
+                ->count();
+
+            if ($validCount !== count($guardianIds)) {
+                abort(response()->json([
+                    'message' => 'Uno o más acudientes no pertenecen a la institución del estudiante.',
+                    'errors' => [
+                        'guardians' => [
+                            'Uno o más acudientes no pertenecen a la institución del estudiante.'
+                        ]
+                    ]
+                ], 422));
+            }
         }
 
         $syncData = collect($guardians)

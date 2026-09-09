@@ -22,7 +22,6 @@ class BulkGradeRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'graded_by'              => ['nullable', 'exists:users,id'],
             'grades'                 => ['required', 'array', 'min:1'],
             'grades.*.enrollment_id' => ['required', 'exists:enrollments,id'],
             'grades.*.value'         => ['required', 'numeric', 'min:0'],

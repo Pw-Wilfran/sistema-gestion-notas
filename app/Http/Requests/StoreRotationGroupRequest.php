@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreRotationGroupRequest extends FormRequest
 {
@@ -22,8 +23,15 @@ class StoreRotationGroupRequest extends FormRequest
      */
     public function rules(): array
     {
+        $institutionId = $this->user()?->institution_id;
+
+        $sectionRule = Rule::exists('sections', 'id');
+        if ($institutionId !== null) {
+            $sectionRule = $sectionRule->where('institution_id', $institutionId);
+        }
+
         return [
-            'section_id'       => ['required', 'integer', 'exists:sections,id'],
+            'section_id'       => ['required', 'integer', $sectionRule],
             'name'             => ['required', 'string', 'max:100'],
             'description'      => ['nullable', 'string', 'max:500'],
             'is_active'        => ['boolean'],

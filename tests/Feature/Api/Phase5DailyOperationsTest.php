@@ -211,7 +211,7 @@ class Phase5DailyOperationsTest extends TestCase
 
         $response2 = $this->postJson("/api/assignments/{$assignment->id}/attendances/bulk", [
             'period_id' => $period->id,
-            'date' => '2026-02-01',
+            'date' => '2026-02-02',
             'attendances' => [
                 ['enrollment_id' => $enrollmentA->id, 'status' => 'PRESENT'],
             ]

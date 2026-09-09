@@ -28,10 +28,10 @@ class FinalSubjectResultService
      * Calcula y guarda el resultado final anual de una materia para un estudiante.
      * @param int $enrollmentId
      * @param int $courseSubjectId
-     * @return FinalSubjectResult
+     * @return FinalSubjectResult|null
      * @throws ValidationException|Exception
      */
-    public function calculateForStudentAndSubject(int $enrollmentId, int $courseSubjectId): FinalSubjectResult
+    public function calculateForStudentAndSubject(int $enrollmentId, int $courseSubjectId): ?FinalSubjectResult
     {
         return DB::transaction(function () use ($enrollmentId, $courseSubjectId) {
             $enrollment = Enrollment::with(['section.academicYear.gradingSystem', 'student.user'])->findOrFail($enrollmentId);
@@ -54,21 +54,105 @@ class FinalSubjectResultService
                 ]);
             }
 
-            // Regla 2: Obtener PERIOD_RESULT para cada periodo, validar que existan todos
-            $periodResults = collect();
-            foreach ($periods as $period) {
-                $periodResult = PeriodResult::where('enrollment_id', $enrollmentId)
-                    ->where('course_subject_id', $courseSubjectId)
-                    ->where('period_id', $period->id)
-                    ->first();
+            // Determinar si la materia es rotativa para este estudiante/sección
+            $studentRotationGroupIds = \App\Models\EnrollmentRotationGroup::where('enrollment_id', $enrollmentId)
+                ->where('is_active', true)
+                ->pluck('rotation_group_id');
 
-                if (!$periodResult) {
-                    throw ValidationException::withMessages([
-                        'course_subject_id' => "No existe resultado de periodo para el periodo {$period->name}."
-                    ]);
+            $isRotationSubject = \App\Models\RotationGroupSubject::where('course_subject_id', $courseSubjectId)
+                ->whereHas('rotationGroup', function ($q) use ($enrollment) {
+                    $q->where('section_id', $enrollment->section_id);
+                })
+                ->exists();
+
+            $studentInRotationGroup = \App\Models\RotationGroupSubject::whereIn('rotation_group_id', $studentRotationGroupIds)
+                ->where('course_subject_id', $courseSubjectId)
+                ->exists();
+
+            $hasRotationEnrollment = \App\Models\EnrollmentSubject::where('enrollment_id', $enrollmentId)
+                ->where('course_subject_id', $courseSubjectId)
+                ->where('type', 'ROTATION')
+                ->where('is_active', true)
+                ->exists();
+
+            $isRotation = $isRotationSubject && ($studentInRotationGroup || $hasRotationEnrollment);
+
+            $periodResults = collect();
+
+            if ($isRotation) {
+                // Períodos donde el estudiante estuvo inscrito o programado para esta rotación
+                $enrolledPeriodIds = \App\Models\EnrollmentSubject::where('enrollment_id', $enrollmentId)
+                    ->where('course_subject_id', $courseSubjectId)
+                    ->where('type', 'ROTATION')
+                    ->where('is_active', true)
+                    ->whereNotNull('period_id')
+                    ->pluck('period_id')
+                    ->toArray();
+
+                // Si no hay EnrollmentSubject explícito por período, buscar períodos donde hubo asignaciones/actividades del grupo
+                if (empty($enrolledPeriodIds) && $studentRotationGroupIds->isNotEmpty()) {
+                    $enrolledPeriodIds = \App\Models\Activity::whereHas('assignment', function ($q) use ($enrollment, $courseSubjectId, $studentRotationGroupIds) {
+                        $q->where('section_id', $enrollment->section_id)
+                          ->where('course_subject_id', $courseSubjectId)
+                          ->whereIn('rotation_group_id', $studentRotationGroupIds)
+                          ->where('is_active', true);
+                    })->active()->distinct()->pluck('period_id')->toArray();
                 }
 
-                $periodResults->push($periodResult->load('period'));
+                // Si aún está vacío, comprobar si existen PeriodResults generados
+                if (empty($enrolledPeriodIds)) {
+                    $enrolledPeriodIds = PeriodResult::where('enrollment_id', $enrollmentId)
+                        ->where('course_subject_id', $courseSubjectId)
+                        ->whereIn('period_id', $periods->pluck('id'))
+                        ->pluck('period_id')
+                        ->toArray();
+                }
+
+                // Si el estudiante nunca cursó ni fue programado para esta materia rotativa, no se genera resultado
+                if (empty($enrolledPeriodIds)) {
+                    return null;
+                }
+
+                // Validar que existan resultados para TODOS los períodos donde el estudiante efectivamente cursó la rotación
+                $targetPeriods = $periods->whereIn('id', $enrolledPeriodIds);
+                $periodResultsMap = PeriodResult::where('enrollment_id', $enrollmentId)
+                    ->where('course_subject_id', $courseSubjectId)
+                    ->whereIn('period_id', $targetPeriods->pluck('id'))
+                    ->with('period')
+                    ->get()
+                    ->keyBy('period_id');
+
+                foreach ($targetPeriods as $period) {
+                    $periodResult = $periodResultsMap->get($period->id);
+
+                    if (!$periodResult) {
+                        throw ValidationException::withMessages([
+                            'course_subject_id' => "No existe resultado de periodo para el periodo {$period->name} en la materia de rotación."
+                        ]);
+                    }
+
+                    $periodResults->push($periodResult);
+                }
+            } else {
+                // Materia regular: debe tener resultado en todos los periodos del año académico
+                $periodResultsMap = PeriodResult::where('enrollment_id', $enrollmentId)
+                    ->where('course_subject_id', $courseSubjectId)
+                    ->whereIn('period_id', $periods->pluck('id'))
+                    ->with('period')
+                    ->get()
+                    ->keyBy('period_id');
+
+                foreach ($periods as $period) {
+                    $periodResult = $periodResultsMap->get($period->id);
+
+                    if (!$periodResult) {
+                        throw ValidationException::withMessages([
+                            'course_subject_id' => "No existe resultado de periodo para el periodo {$period->name}."
+                        ]);
+                    }
+
+                    $periodResults->push($periodResult);
+                }
             }
 
             // Obtener datos antiguos para auditoría
@@ -107,7 +191,6 @@ class FinalSubjectResultService
                     'approval_status'  => $approvalStatus,
                     'periods_failed'   => $periodsFailed,
                     'is_failed'        => $isFailed,
-                    'ranking_position' => null, // Se calculará después para toda la sección
                 ]
             );
 
@@ -129,7 +212,7 @@ class FinalSubjectResultService
      * @return array Results and errors
      * @throws Exception
      */
-    public function calculateAllForStudent(int $enrollmentId): array
+    public function calculateAllForStudent(int $enrollmentId, bool $calculateRankings = true): array
     {
         $enrollment = Enrollment::with('section.academicYear')->findOrFail($enrollmentId);
         $academicYear = $enrollment->section->academicYear;
@@ -144,18 +227,23 @@ class FinalSubjectResultService
 
         foreach ($courseSubjects as $cs) {
             try {
-                $results[] = $this->calculateForStudentAndSubject($enrollmentId, $cs->id);
+                $res = $this->calculateForStudentAndSubject($enrollmentId, $cs->id);
+                if ($res !== null) {
+                    $results[] = $res;
+                }
             } catch (Exception $e) {
                 $errors[$cs->id] = $e->getMessage();
             }
         }
 
-        // Después de calcular todas las materias del estudiante, calcular rankings para cada materia en la sección
-        foreach ($courseSubjects as $cs) {
-            try {
-                $this->calculateRankingForSubjectInSection($enrollment->section_id, $cs->id);
-            } catch (Exception $e) {
-                // Just log ranking errors
+        // Si se solicita, calcular rankings para cada materia en la sección (para cálculos individuales)
+        if ($calculateRankings) {
+            foreach ($courseSubjects as $cs) {
+                try {
+                    $this->calculateRankingForSubjectInSection($enrollment->section_id, $cs->id);
+                } catch (Exception $e) {
+                    // Just log ranking errors
+                }
             }
         }
 
@@ -169,10 +257,25 @@ class FinalSubjectResultService
      */
     public function calculateForSection(int $sectionId): void
     {
+        $section = \App\Models\Section::findOrFail($sectionId);
         $enrollments = Enrollment::where('section_id', $sectionId)->active()->get();
 
+        // 1. Calcular resultados de materias para todos los estudiantes sin recalcular ranking en cada iteración
         foreach ($enrollments as $enrollment) {
-            $this->calculateAllForStudent($enrollment->id);
+            $this->calculateAllForStudent($enrollment->id, calculateRankings: false);
+        }
+
+        // 2. Calcular rankings una sola vez por cada materia del curso de la sección
+        $courseSubjects = CourseSubject::where('course_id', $section->course_id)
+            ->active()
+            ->get();
+
+        foreach ($courseSubjects as $cs) {
+            try {
+                $this->calculateRankingForSubjectInSection($sectionId, $cs->id);
+            } catch (Exception $e) {
+                // Just log ranking errors
+            }
         }
     }
 
@@ -218,7 +321,10 @@ class FinalSubjectResultService
                 $sameRankCount = 0;
             }
 
-            $result->update(['ranking_position' => $position]);
+            // Evitar UPDATE si la posición no ha cambiado
+            if ($result->ranking_position !== $position) {
+                $result->update(['ranking_position' => $position]);
+            }
 
             $previousAverage = $result->final_average;
         }

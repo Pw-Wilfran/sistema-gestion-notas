@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\AcademicYear;
 use App\Models\CourseSubject;
 use App\Models\RotationGroup;
 use App\Models\Section;
 use App\Models\Teacher;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 /**
  * Endpoint único de catálogos pre-filtrados por año académico.
@@ -17,8 +19,15 @@ use Illuminate\Http\JsonResponse;
  */
 class AssignmentCatalogController extends Controller
 {
-    public function index(int $yearId): JsonResponse
+    public function index(Request $request, int $yearId): JsonResponse
     {
+        $user = $request->user();
+        $academicYear = AcademicYear::find($yearId);
+
+        if (!$academicYear || ($user && $user->institution_id !== null && $academicYear->institution_id !== $user->institution_id)) {
+            abort(404, 'Año académico no encontrado.');
+        }
+
         // ── Secciones activas del año ─────────────────────────────────────────
         $sections = Section::where('academic_year_id', $yearId)
             ->where('is_active', true)

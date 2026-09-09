@@ -32,6 +32,32 @@ class ReportCardController extends Controller
         $reportType = $request->report_type;
         $periodId = $request->period_id;
 
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
+
+        // B-007: Validar que period_id y academic_year_id pertenezcan a la institución del usuario
+        if ($periodId && $user->institution_id !== null) {
+            $validPeriod = \App\Models\Period::where('id', $periodId)
+                ->where('institution_id', $user->institution_id)
+                ->exists();
+            if (!$validPeriod) {
+                return response()->json([
+                    'message' => 'El período especificado no pertenece a su institución.',
+                ], 404);
+            }
+        }
+
+        if ($request->filled('academic_year_id') && $user->institution_id !== null) {
+            $validYear = \App\Models\AcademicYear::where('id', $request->academic_year_id)
+                ->where('institution_id', $user->institution_id)
+                ->exists();
+            if (!$validYear) {
+                return response()->json([
+                    'message' => 'El año académico especificado no pertenece a su institución.',
+                ], 404);
+            }
+        }
+
         $query = Enrollment::with([
             'student.user',
             'section.course',
@@ -94,6 +120,14 @@ class ReportCardController extends Controller
     {
         // Verificar que el usuario autenticado puede generar/ver el boletin de este enrollment
         $this->authorize('create', [ReportCard::class, $enrollment]);
+
+        // B-007: Validar que el período pertenezca al año académico de la matrícula
+        if ($period->academic_year_id !== $enrollment->academic_year_id) {
+            return response()->json([
+                'message' => 'El período seleccionado no pertenece al año académico de la matrícula.',
+                'errors' => ['period_id' => ['El período seleccionado no pertenece al año académico de la matrícula.']]
+            ], 422);
+        }
 
         try {
             $preview = $request->boolean('preview');
@@ -158,6 +192,14 @@ class ReportCardController extends Controller
     public function sectionPeriod(Section $section, Period $period): JsonResponse
     {
         $this->authorize('createSection', [ReportCard::class, $section]);
+
+        // B-007: Validar que el período pertenezca al año académico de la sección
+        if ($period->academic_year_id !== $section->academic_year_id) {
+            return response()->json([
+                'message' => 'El período seleccionado no pertenece al año académico de la sección.',
+                'errors' => ['period_id' => ['El período seleccionado no pertenece al año académico de la sección.']]
+            ], 422);
+        }
 
         try {
             $results = $this->reportCardService->generateForSection(

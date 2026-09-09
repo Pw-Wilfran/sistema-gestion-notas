@@ -270,9 +270,23 @@
                     {{ $data->institution->name ?? 'INSTITUCIÓN EDUCATIVA' }}
                 </div>
                 <div class="header-info">
-                    Resolución Vigente No. {{ $data->institution->resolution ?? 'N/A' }}, Naturaleza Oficial<br>
-                    {{ $data->institution->city ?? 'Santander de Quilichao' }}, Resguardo {{ $data->institution->district ?? 'Indígena de Canoas' }}, Vereda {{ $data->institution->address ?? 'Las Vueltas' }}<br>
-                    NIT: {{ $data->institution->nit ?? 'N/A' }} &nbsp;&nbsp; DANE: {{ $data->institution->dane_code ?? 'N/A' }} &nbsp;&nbsp; ICFES: {{ $data->institution->icfes_code ?? '073528' }}
+                    @if (!empty($data->institution->resolution))
+                        Resolución Vigente No. {{ $data->institution->resolution }}, Naturaleza Oficial<br>
+                    @endif
+                    @php
+                        $locParts = array_filter([
+                            $data->institution->city ?? null,
+                            !empty($data->institution->district) ? 'Resguardo ' . $data->institution->district : null,
+                            !empty($data->institution->address) ? 'Vereda ' . $data->institution->address : null,
+                        ]);
+                    @endphp
+                    @if (!empty($locParts))
+                        {{ implode(', ', $locParts) }}<br>
+                    @endif
+                    NIT: {{ $data->institution->nit ?? 'N/A' }} &nbsp;&nbsp; DANE: {{ $data->institution->dane_code ?? 'N/A' }}
+                    @if (!empty($data->institution->icfes_code))
+                        &nbsp;&nbsp; ICFES: {{ $data->institution->icfes_code }}
+                    @endif
                 </div>
             </td>
             <td class="header-empty"></td>
@@ -280,7 +294,10 @@
     </table>
 
     <div class="header-codes">
-        NIT: {{ $data->institution->nit ?? 'N/A' }} &nbsp;&nbsp;&nbsp; DANE: {{ $data->institution->dane_code ?? 'N/A' }} &nbsp;&nbsp;&nbsp; ICFES: {{ $data->institution->icfes_code ?? '073528' }}
+        NIT: {{ $data->institution->nit ?? 'N/A' }} &nbsp;&nbsp;&nbsp; DANE: {{ $data->institution->dane_code ?? 'N/A' }}
+        @if (!empty($data->institution->icfes_code))
+            &nbsp;&nbsp;&nbsp; ICFES: {{ $data->institution->icfes_code }}
+        @endif
     </div>
 
     <div class="student-card">
@@ -452,9 +469,14 @@
         </table>
 
         <div
-            style="text-align: center; font-size: 6.5px; color: #475569; margin-top: 3px;  #e2e8f0; padding-top: 5px;">
-            {{ $data->institution->address ?? 'Vereda Las vueltas' }}<br>
-            NIT: {{ $data->institution->nit }} | Celular: {{ $data->institution->phone }}
+            style="text-align: center; font-size: 6.5px; color: #475569; margin-top: 3px; border-top: 1px solid #e2e8f0; padding-top: 5px;">
+            @if (!empty($data->institution->address))
+                {{ $data->institution->address }}<br>
+            @endif
+            NIT: {{ $data->institution->nit ?? 'N/A' }}
+            @if (!empty($data->institution->phone))
+                | Celular / Teléfono: {{ $data->institution->phone }}
+            @endif
         </div>
     </div>
 </body>

@@ -22,6 +22,43 @@ class GradeCalculationService
     }
 
     /**
+     * Calcula el promedio de una materia a partir de actividades y notas precargadas en memoria.
+     * Mantiene con exactitud la regla de redistribución proporcional si el peso calificado no suma 100%.
+     *
+     * @param \Illuminate\Support\Collection $activities
+     * @param \Illuminate\Support\Collection $studentGrades (indexado por activity_id)
+     * @return float
+     */
+    public function calculateSubjectAverageFromPreloaded(\Illuminate\Support\Collection $activities, \Illuminate\Support\Collection $studentGrades): float
+    {
+        if ($activities->isEmpty()) {
+            return 0.0;
+        }
+
+        $weightedSum = 0;
+        $totalPercentage = 0;
+
+        foreach ($activities as $activity) {
+            $grade = $studentGrades->get($activity->id);
+            $gradeValue = $grade ? (float) $grade->value : null;
+
+            if ($gradeValue !== null) {
+                // Cálculo: (Nota * Porcentaje) / 100
+                $weightedSum += ($gradeValue * ($activity->percentage / 100));
+                $totalPercentage += (float) $activity->percentage;
+            }
+        }
+
+        // 3. Ajuste si las actividades calificadas no suman 100% 
+        // (Se redistribuye el peso proporcionalmente a lo calificado)
+        if ($totalPercentage > 0 && $totalPercentage < 100) {
+            return ($weightedSum / $totalPercentage) * 100;
+        }
+
+        return (float) $weightedSum;
+    }
+
+    /**
      * Calcula el promedio de un estudiante en una materia específica para un periodo.
      * Basado en los porcentajes de las actividades.
      */
@@ -37,27 +74,12 @@ class GradeCalculationService
             return 0.0;
         }
 
-        $weightedSum = 0;
-        $totalPercentage = 0;
+        $grades = Grade::where('enrollment_id', $enrollmentId)
+            ->whereIn('activity_id', $activities->pluck('id'))
+            ->get()
+            ->keyBy('activity_id');
 
-        foreach ($activities as $activity) {
-            // 2. Buscar la nota del estudiante para esa actividad
-            $gradeValue = $this->calculateActivityAverage($enrollmentId, $activity->id);
-
-            if ($gradeValue !== null) {
-                // Cálculo: (Nota * Porcentaje) / 100
-                $weightedSum += ($gradeValue * ($activity->percentage / 100));
-                $totalPercentage += $activity->percentage;
-            }
-        }
-
-        // 3. Ajuste si las actividades calificadas no suman 100% 
-        // (Se redistribuye el peso proporcionalmente a lo calificado)
-        if ($totalPercentage > 0 && $totalPercentage < 100) {
-            return ($weightedSum / $totalPercentage) * 100;
-        }
-
-        return $weightedSum;
+        return $this->calculateSubjectAverageFromPreloaded($activities, $grades);
     }
 
     /**

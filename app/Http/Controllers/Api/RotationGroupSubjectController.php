@@ -15,6 +15,8 @@ class RotationGroupSubjectController extends Controller
      */
     public function index(RotationGroup $rotationGroup)
     {
+        $this->authorize('viewSubjects', $rotationGroup);
+
         $subjects = $rotationGroup->rotationGroupSubjects()
             ->with(['courseSubject.subject'])
             ->orderBy('rotation_order')
@@ -30,11 +32,19 @@ class RotationGroupSubjectController extends Controller
      */
     public function store(Request $request, RotationGroup $rotationGroup)
     {
+        $this->authorize('manageSubjects', $rotationGroup);
+
+        $institutionId = $request->user()?->institution_id;
+        $subjectRule = Rule::exists('course_subjects', 'id');
+        if ($institutionId !== null) {
+            $subjectRule = $subjectRule->where('institution_id', $institutionId);
+        }
+
         $validated = $request->validate([
             'course_subject_id' => [
                 'required',
                 'integer',
-                'exists:course_subjects,id',
+                $subjectRule,
             ],
             'rotation_order' => [
                 'required',
@@ -44,11 +54,11 @@ class RotationGroupSubjectController extends Controller
             'is_active' => 'sometimes|boolean'
         ]);
 
-        // Verificar si la materia seleccionada pertenece al grado de la sección del grupo
+        // Verificar si la materia seleccionada pertenece al grado de la sección del grupo y a la misma institución
         $courseSubject = \App\Models\CourseSubject::find($validated['course_subject_id']);
         $section = $rotationGroup->section;
         
-        if ($courseSubject && $section && $courseSubject->course_id !== $section->course_id) {
+        if (!$courseSubject || !$section || $courseSubject->course_id !== $section->course_id || $courseSubject->institution_id !== $rotationGroup->institution_id) {
             return response()->json([
                 'message' => 'The selected subject does not belong to the section\'s course.'
             ], 422);
@@ -89,6 +99,8 @@ class RotationGroupSubjectController extends Controller
      */
     public function destroy(RotationGroup $rotationGroup, int $courseSubjectId)
     {
+        $this->authorize('manageSubjects', $rotationGroup);
+
         $deleted = RotationGroupSubject::where('rotation_group_id', $rotationGroup->id)
             ->where('course_subject_id', $courseSubjectId)
             ->delete();
@@ -109,6 +121,8 @@ class RotationGroupSubjectController extends Controller
      */
     public function toggle(RotationGroup $rotationGroup, int $courseSubjectId)
     {
+        $this->authorize('manageSubjects', $rotationGroup);
+
         $subject = RotationGroupSubject::where('rotation_group_id', $rotationGroup->id)
             ->where('course_subject_id', $courseSubjectId)
             ->first();

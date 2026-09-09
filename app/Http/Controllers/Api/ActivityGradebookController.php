@@ -48,7 +48,7 @@ class ActivityGradebookController extends Controller
             $this->gradebookService->saveGradebook(
                 $activity,
                 $data['grades'],
-                $data['graded_by'] ?? null
+                $request->user()?->id ?? \Illuminate\Support\Facades\Auth::id()
             );
 
             return response()->json([

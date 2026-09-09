@@ -63,11 +63,11 @@ class GuardianService
             $user->save();
 
             $guardian->update([
-                'document' => $data['document'],
-                'relationship' => $data['relationship'],
-                'phone' => $data['phone'] ?? null,
-                'address' => $data['address'] ?? null,
-                'is_active' => $data['is_active'] ?? true,
+                'document' => array_key_exists('document', $data) ? $data['document'] : $guardian->document,
+                'relationship' => array_key_exists('relationship', $data) ? $data['relationship'] : $guardian->relationship,
+                'phone' => array_key_exists('phone', $data) ? $data['phone'] : $guardian->phone,
+                'address' => array_key_exists('address', $data) ? $data['address'] : $guardian->address,
+                'is_active' => array_key_exists('is_active', $data) ? $data['is_active'] : $guardian->is_active,
             ]);
 
             return $guardian->load('user.roles');
@@ -78,9 +78,21 @@ class GuardianService
     {
         DB::transaction(function () use ($guardian) {
 
-            $guardian->user->roles()->detach();
+            if ($guardian->students()->exists()) {
+                abort(response()->json([
+                    'message' => 'No se puede eliminar un acudiente con estudiantes asociados.',
+                    'errors' => [
+                        'guardian' => [
+                            'No se puede eliminar un acudiente con estudiantes asociados.'
+                        ]
+                    ]
+                ], 422));
+            }
 
-            $guardian->user()->delete();
+            if ($guardian->user) {
+                $guardian->user->roles()->detach();
+                $guardian->user()->delete();
+            }
 
             $guardian->delete();
         });

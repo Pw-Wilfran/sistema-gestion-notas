@@ -21,15 +21,19 @@ class StudentPolicy
     public function view(User $user, Student $student): bool
     {
         if ($user->isAdmin()) {
-            return true;
+            return $user->institution_id === null || $user->institution_id === $student->institution_id;
         }
 
         if ($user->isStudent()) {
-            return $user->student->id === $student->id;
+            return $user->student
+                && $user->student->id === $student->id
+                && ($user->institution_id === null || $user->institution_id === $student->institution_id);
         }
 
         if ($user->isGuardian()) {
-            return $user->guardian->students()->where('students.id', $student->id)->exists();
+            return $user->guardian
+                && ($user->institution_id === null || $user->institution_id === $student->institution_id)
+                && $user->guardian->students()->where('students.id', $student->id)->exists();
         }
 
         return false;
@@ -48,7 +52,7 @@ class StudentPolicy
      */
     public function update(User $user, Student $student): bool
     {
-        return $user->isAdmin();
+        return $user->isAdmin() && ($user->institution_id === null || $user->institution_id === $student->institution_id);
     }
 
     /**
@@ -56,6 +60,22 @@ class StudentPolicy
      */
     public function delete(User $user, Student $student): bool
     {
-        return $user->isAdmin();
+        return $user->isAdmin() && ($user->institution_id === null || $user->institution_id === $student->institution_id);
+    }
+
+    /**
+     * Determine whether the user can toggle the model's active status.
+     */
+    public function toggle(User $user, Student $student): bool
+    {
+        return $this->update($user, $student);
+    }
+
+    /**
+     * Determine whether the user can sync guardians for the student.
+     */
+    public function syncGuardians(User $user, Student $student): bool
+    {
+        return $this->update($user, $student);
     }
 }

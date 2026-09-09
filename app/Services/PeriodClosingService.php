@@ -29,7 +29,7 @@ class PeriodClosingService
     public function close(int $periodId, int $userId, ?string $observations = null): array
     {
         return DB::transaction(function () use ($periodId, $userId, $observations) {
-            // 1. Obtener el periodo y validaciones básicas
+            // 1. Obtener el periodo y validaciones básicas bajo lock pesimista
             $period = $this->validatePeriod($periodId);
             $academicYear = $period->academicYear;
             $gradingSystem = $academicYear->gradingSystem;
@@ -42,7 +42,7 @@ class PeriodClosingService
 
             // 2. Obtener datos necesarios
             $assignments = AcademicAssignment::where('academic_year_id', $academicYear->id)
-                ->with('courseSubject')
+                ->with(['courseSubject.subject'])
                 ->active()
                 ->get();
 
@@ -58,20 +58,27 @@ class PeriodClosingService
                 ]);
             }
 
+            // Optimización: Cargar todas las actividades del periodo para todas las asignaciones en UNA SOLA consulta
+            $activitiesByAssignment = \App\Models\Activity::whereIn('assignment_id', $assignments->pluck('id'))
+                ->where('period_id', $periodId)
+                ->active()
+                ->get()
+                ->groupBy('assignment_id');
+
             // 4. Validar actividades y porcentajes (Regla 2 y 3)
-            $this->validateActivitiesAndPercentages($assignments, $periodId);
+            $this->validateActivitiesAndPercentages($assignments, $periodId, $activitiesByAssignment);
 
             // 5. Validar notas faltantes (Regla 4)
-            $this->validateGradesComplete($assignments, $periodId, $enrollments, $gradingSystem);
+            $this->validateGradesComplete($assignments, $periodId, $enrollments, $gradingSystem, $activitiesByAssignment);
 
             // 6. Calcular PERIOD_RESULT (Regla 5)
             $this->calculatePeriodResults($assignments, $periodId);
 
             // 7. Validar que no haya resultados vacíos (Regla 6)
-            $this->validatePeriodResultsExist($assignments, $periodId, $enrollments);
+            $this->validatePeriodResultsExist($assignments, $periodId, $enrollments, $activitiesByAssignment);
 
             // 8. Crear registro de cierre (Regla 7)
-            $periodClosing = $this->createPeriodClosing($periodId, $userId, $observations, $enrollments->count());
+            $periodClosing = $this->createPeriodClosing($period, $userId, $observations, $enrollments->count());
 
             // 9. Cambiar estado del periodo (Regla 8)
             $period->update(['status' => 'CLOSED']);
@@ -93,11 +100,14 @@ class PeriodClosingService
     }
 
     /**
-     * Valida que el periodo esté activo y no haya sido cerrado antes.
+     * Valida que el periodo esté activo y no haya sido cerrado antes bajo lock pesimista.
      */
     protected function validatePeriod(int $periodId): Period
     {
-        $period = Period::with(['academicYear'])->findOrFail($periodId);
+        $period = Period::where('id', $periodId)
+            ->lockForUpdate()
+            ->with(['academicYear.gradingSystem'])
+            ->firstOrFail();
 
         // Regla 1: Solo cerrar periodos ACTIVE
         if ($period->status !== 'ACTIVE') {
@@ -120,15 +130,12 @@ class PeriodClosingService
     /**
      * Valida que las actividades existan y sus porcentajes sumen 100%.
      */
-    protected function validateActivitiesAndPercentages($assignments, int $periodId): void
+    protected function validateActivitiesAndPercentages($assignments, int $periodId, $activitiesByAssignment): void
     {
         $hasActivities = false;
 
         foreach ($assignments as $assignment) {
-            $activities = \App\Models\Activity::where('assignment_id', $assignment->id)
-                ->where('period_id', $periodId)
-                ->active()
-                ->get();
+            $activities = $activitiesByAssignment->get($assignment->id, collect());
 
             if ($activities->isEmpty()) {
                 continue;
@@ -161,21 +168,33 @@ class PeriodClosingService
     /**
      * Valida que todas las notas estén completas y dentro del rango.
      */
-    protected function validateGradesComplete($assignments, int $periodId, $enrollments, $gradingSystem): void
+    protected function validateGradesComplete($assignments, int $periodId, $enrollments, $gradingSystem, $activitiesByAssignment): void
     {
         foreach ($assignments as $assignment) {
-            $activities = \App\Models\Activity::where('assignment_id', $assignment->id)
-                ->where('period_id', $periodId)
-                ->active()
-                ->get();
+            $activities = $activitiesByAssignment->get($assignment->id, collect());
+
+            if ($activities->isEmpty()) {
+                continue;
+            }
+
+            // F-001: Universo elegible real de la asignación (respeta grupo de rotación o sección)
+            $relevantEnrollments = $assignment->getEnrollments();
+
+            if ($relevantEnrollments->isEmpty()) {
+                continue;
+            }
+
+            // F-006: Carga en lote para evitar N+1
+            $grades = \App\Models\Grade::whereIn('activity_id', $activities->pluck('id'))
+                ->whereIn('enrollment_id', $relevantEnrollments->pluck('id'))
+                ->get()
+                ->groupBy('activity_id');
 
             foreach ($activities as $activity) {
-                // Only check enrollments in this assignment's section!
-                $relevantEnrollments = $enrollments->filter(fn($e) => $e->section_id === $assignment->section_id);
+                $activityGrades = $grades->get($activity->id, collect())->keyBy('enrollment_id');
+
                 foreach ($relevantEnrollments as $enrollment) {
-                    $grade = \App\Models\Grade::where('enrollment_id', $enrollment->id)
-                        ->where('activity_id', $activity->id)
-                        ->first();
+                    $grade = $activityGrades->get($enrollment->id);
 
                     // Regla 4: No deben existir actividades sin notas
                     if (!$grade) {
@@ -212,25 +231,31 @@ class PeriodClosingService
     /**
      * Valida que existan PeriodResult para todos los estudiantes y materias.
      */
-    protected function validatePeriodResultsExist($assignments, int $periodId, $enrollments): void
+    protected function validatePeriodResultsExist($assignments, int $periodId, $enrollments, $activitiesByAssignment): void
     {
         foreach ($assignments as $assignment) {
-            $hasActivities = \App\Models\Activity::where('assignment_id', $assignment->id)
-                ->where('period_id', $periodId)
-                ->active()
-                ->exists();
+            $activities = $activitiesByAssignment->get($assignment->id, collect());
 
-            if (!$hasActivities) {
+            if ($activities->isEmpty()) {
                 continue;
             }
 
             // Obtener los estudiantes que realmente pertenecen a esta asignación
             $relevantEnrollments = $assignment->getEnrollments();
+
+            if ($relevantEnrollments->isEmpty()) {
+                continue;
+            }
+
+            // F-006: Consulta en lote
+            $results = PeriodResult::whereIn('enrollment_id', $relevantEnrollments->pluck('id'))
+                ->where('period_id', $periodId)
+                ->where('course_subject_id', $assignment->course_subject_id)
+                ->get()
+                ->keyBy('enrollment_id');
+
             foreach ($relevantEnrollments as $enrollment) {
-                $result = PeriodResult::where('enrollment_id', $enrollment->id)
-                    ->where('period_id', $periodId)
-                    ->where('course_subject_id', $assignment->course_subject_id)
-                    ->first();
+                $result = $results->get($enrollment->id);
 
                 if (!$result) {
                     throw ValidationException::withMessages([
@@ -244,16 +269,17 @@ class PeriodClosingService
     /**
      * Crea el registro de cierre.
      */
-    protected function createPeriodClosing(int $periodId, int $userId, ?string $observations, int $totalStudents): PeriodClosing
+    protected function createPeriodClosing(Period $period, int $userId, ?string $observations, int $totalStudents): PeriodClosing
     {
-        $totalResults = PeriodResult::where('period_id', $periodId)->count();
+        $totalResults = PeriodResult::where('period_id', $period->id)->count();
 
         return PeriodClosing::create([
-            'period_id'            => $periodId,
-            'closed_by'            => $userId,
-            'closed_at'            => now(),
-            'observations'         => $observations,
-            'total_students'       => $totalStudents,
+            'institution_id'          => $period->institution_id,
+            'period_id'               => $period->id,
+            'closed_by'               => $userId,
+            'closed_at'               => now(),
+            'observations'            => $observations,
+            'total_students'          => $totalStudents,
             'total_results_generated' => $totalResults,
         ]);
     }
@@ -299,29 +325,34 @@ class PeriodClosingService
      */
     public function reopen(Period $period): void
     {
-        if ($period->status !== 'CLOSED') {
-            throw ValidationException::withMessages([
-                'period_id' => 'El periodo no está cerrado.'
-            ]);
-        }
-
-        if ($period->academicYear?->status === 'CLOSED') {
-            throw ValidationException::withMessages([
-                'period_id' => 'No se puede reabrir un período perteneciente a un año académico cerrado.'
-            ]);
-        }
-
         DB::transaction(function () use ($period) {
+            $lockedPeriod = Period::where('id', $period->id)
+                ->lockForUpdate()
+                ->with('academicYear')
+                ->firstOrFail();
+
+            if ($lockedPeriod->status !== 'CLOSED') {
+                throw ValidationException::withMessages([
+                    'period_id' => "El periodo no está cerrado. Estado actual: {$lockedPeriod->status}"
+                ]);
+            }
+
+            if ($lockedPeriod->academicYear?->status === 'CLOSED') {
+                throw ValidationException::withMessages([
+                    'period_id' => 'No se puede reabrir un período perteneciente a un año académico cerrado.'
+                ]);
+            }
+
             $userId = Auth::id() ?? 1;
 
             // Eliminar el registro de cierre
-            $period->periodClosing()->delete();
+            $lockedPeriod->periodClosing()->delete();
 
             // Reabrir el periodo
-            $period->update(['status' => 'ACTIVE']);
+            $lockedPeriod->update(['status' => 'ACTIVE']);
 
             // Registrar auditoría de reapertura
-            $this->logAudit($userId, $period->id, 'PERIOD REOPENED', ['status' => 'CLOSED'], ['status' => 'ACTIVE']);
+            $this->logAudit($userId, $lockedPeriod->id, 'PERIOD REOPENED', ['status' => 'CLOSED'], ['status' => 'ACTIVE']);
         });
     }
 }

@@ -17,6 +17,8 @@ class RotationGroupController extends Controller
 {
     public function index(): AnonymousResourceCollection
     {
+        $this->authorize('viewAny', RotationGroup::class);
+
         $groups = RotationGroup::with(['section'])
             ->latest()
             ->paginate(20);
@@ -26,6 +28,8 @@ class RotationGroupController extends Controller
 
     public function store(StoreRotationGroupRequest $request): RotationGroupResource
     {
+        $this->authorize('create', RotationGroup::class);
+
         $group = RotationGroup::create($request->validated());
 
         return new RotationGroupResource($group->load(['section']));
@@ -33,11 +37,15 @@ class RotationGroupController extends Controller
 
     public function show(RotationGroup $rotationGroup): RotationGroupResource
     {
+        $this->authorize('view', $rotationGroup);
+
         return new RotationGroupResource($rotationGroup->load(['section']));
     }
 
     public function update(UpdateRotationGroupRequest $request, RotationGroup $rotationGroup): RotationGroupResource
     {
+        $this->authorize('update', $rotationGroup);
+
         $rotationGroup->update($request->validated());
 
         return new RotationGroupResource($rotationGroup->load(['section']));
@@ -45,9 +53,38 @@ class RotationGroupController extends Controller
 
     public function destroy(RotationGroup $rotationGroup): JsonResponse
     {
+        $this->authorize('delete', $rotationGroup);
+
+        if ($rotationGroup->academicAssignments()->exists()) {
+            return response()->json([
+                'message' => 'No se puede eliminar un grupo de rotación con asignaciones académicas vinculadas.',
+            ], 422);
+        }
+
+        if ($rotationGroup->rotationGroupSubjects()->exists()) {
+            return response()->json([
+                'message' => 'No se puede eliminar un grupo de rotación con materias asociadas.',
+            ], 422);
+        }
+
+        if ($rotationGroup->enrollmentRotationGroups()->where('is_active', true)->exists()) {
+            return response()->json([
+                'message' => 'No se puede eliminar un grupo de rotación con estudiantes asignados.',
+            ], 422);
+        }
+
         $rotationGroup->delete();
 
         return response()->json(['message' => 'Rotation group deleted successfully.'], 200);
+    }
+
+    public function toggle(RotationGroup $rotationGroup): RotationGroupResource
+    {
+        $this->authorize('toggle', $rotationGroup);
+
+        $rotationGroup->update(['is_active' => !$rotationGroup->is_active]);
+
+        return new RotationGroupResource($rotationGroup->fresh()->load(['section']));
     }
 
     public function executeRotation(
@@ -55,6 +92,8 @@ class RotationGroupController extends Controller
         RotationGroup $rotationGroup,
         \App\Services\Academic\RotationService $rotationService
     ): JsonResponse {
+        $this->authorize('rotate', $rotationGroup);
+
         $result = $rotationService->applyRotation(
             $rotationGroup->id,
             $request->validated('period_id'),
@@ -66,6 +105,8 @@ class RotationGroupController extends Controller
 
     public function getGroupStudents(RotationGroup $rotationGroup): JsonResponse
     {
+        $this->authorize('viewStudents', $rotationGroup);
+
         // Obtener todos los enrollments de la sección del grupo de rotación
         $sectionEnrollments = Enrollment::with('student.user')
             ->where('section_id', $rotationGroup->section_id)
@@ -104,21 +145,30 @@ class RotationGroupController extends Controller
 
     public function syncGroupStudents(Request $request, RotationGroup $rotationGroup): JsonResponse
     {
+        $this->authorize('syncStudents', $rotationGroup);
+
         $validated = $request->validate([
             'enrollment_ids' => 'required|array',
             'enrollment_ids.*' => 'integer|exists:enrollments,id'
         ]);
 
-        $enrollmentIds = $validated['enrollment_ids'];
+        $enrollmentIds = array_unique($validated['enrollment_ids']);
 
-        // Validar que todos los estudiantes pertenezcan a la sección del grupo
-        $invalidEnrollments = Enrollment::whereIn('id', $enrollmentIds)
-            ->where('section_id', '!=', $rotationGroup->section_id)
-            ->exists();
+        // Validar explícitamente:
+        // 1. Misma institución del grupo
+        // 2. Misma sección del grupo
+        // 3. Mismo año académico de la sección
+        // 4. Matrícula activa
+        $validCount = Enrollment::where('institution_id', $rotationGroup->institution_id)
+            ->where('section_id', $rotationGroup->section_id)
+            ->where('academic_year_id', $rotationGroup->section->academic_year_id)
+            ->where('is_active', true)
+            ->whereIn('id', $enrollmentIds)
+            ->count();
 
-        if ($invalidEnrollments) {
+        if ($validCount !== count($enrollmentIds)) {
             return response()->json([
-                'message' => 'Algunos estudiantes enviados no pertenecen a la sección de este grupo.'
+                'message' => 'Algunos estudiantes enviados no pertenecen a la sección y año de este grupo o no están activos.'
             ], 422);
         }
 

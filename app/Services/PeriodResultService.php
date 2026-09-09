@@ -79,7 +79,7 @@ class PeriodResultService
      */
     public function calculateForAssignment(int $assignmentId, int $periodId, bool $skipValidation = false): void
     {
-        $assignment = AcademicAssignment::with(['academicYear.gradingSystem', 'section'])->findOrFail($assignmentId);
+        $assignment = AcademicAssignment::with(['academicYear.gradingSystem', 'section', 'courseSubject'])->findOrFail($assignmentId);
         $period = Period::findOrFail($periodId);
 
         if (!$skipValidation) {
@@ -105,9 +105,100 @@ class PeriodResultService
             ]);
         }
 
-        DB::transaction(function () use ($assignment, $period, $enrollments, $gradingSystem) {
+        // 1. Cargar actividades activas de la asignación para el periodo (UNA SOLA CONSULTA)
+        $activities = \App\Models\Activity::where('assignment_id', $assignment->id)
+            ->where('period_id', $period->id)
+            ->active()
+            ->get();
+
+        if ($activities->isEmpty()) {
+            return; // No hay actividades para este periodo
+        }
+
+        $enrollmentIds = $enrollments->pluck('id')->all();
+
+        // 2. Cargar notas de todos los estudiantes para estas actividades (UNA SOLA CONSULTA)
+        $grades = \App\Models\Grade::whereIn('activity_id', $activities->pluck('id'))
+            ->whereIn('enrollment_id', $enrollmentIds)
+            ->get()
+            ->groupBy('enrollment_id');
+
+        // 3. Cargar recuperaciones para esta asignación y periodo (UNA SOLA CONSULTA)
+        $recoveries = \App\Models\Recovery::where('assignment_id', $assignment->id)
+            ->where('period_id', $period->id)
+            ->whereIn('enrollment_id', $enrollmentIds)
+            ->get()
+            ->keyBy('enrollment_id');
+
+        // 4. Cargar escalas de calificación del sistema (UNA SOLA CONSULTA)
+        $gradingScales = GradingScale::where('grading_system_id', $gradingSystem->id)
+            ->orderBy('min_score')
+            ->get();
+
+        $passingScore = (float) ($assignment->courseSubject?->passing_score ?? $gradingSystem->passing_score ?? 3.0);
+        $decimalPlaces = (int) ($gradingSystem->decimal_places ?? 2);
+
+        DB::transaction(function () use (
+            $enrollments,
+            $assignment,
+            $period,
+            $activities,
+            $grades,
+            $recoveries,
+            $gradingScales,
+            $passingScore,
+            $decimalPlaces
+        ) {
             foreach ($enrollments as $enrollment) {
-                $this->calculateAndStoreSingle($enrollment, $assignment, $period, $gradingSystem);
+                $studentGrades = $grades->get($enrollment->id, collect())->keyBy('activity_id');
+
+                // Verificar que existan notas para todas las actividades del periodo
+                $hasAllGrades = true;
+                foreach ($activities as $activity) {
+                    if (!$studentGrades->has($activity->id)) {
+                        $hasAllGrades = false;
+                        break;
+                    }
+                }
+
+                if (!$hasAllGrades) {
+                    continue; // No calculamos si faltan notas
+                }
+
+                // Calcular promedio con el servicio oficial
+                $average = $this->calculationService->calculateSubjectAverageFromPreloaded(
+                    $activities,
+                    $studentGrades
+                );
+
+                // Verificar si existe recuperación y si su nota es superior
+                $recovery = $recoveries->get($enrollment->id);
+                if ($recovery && (float) $recovery->final_score > $average) {
+                    $average = (float) $recovery->final_score;
+                }
+
+                // Buscar escala de calificación
+                $scale = $gradingScales->first(function ($s) use ($average) {
+                    return $s->min_score <= $average && $s->max_score >= $average;
+                });
+
+                // Determinar estado de aprobación
+                $approvalStatus = $average >= $passingScore ? 'APPROVED' : 'FAILED';
+
+                // Guardar o actualizar el resultado
+                PeriodResult::updateOrCreate(
+                    [
+                        'enrollment_id'     => $enrollment->id,
+                        'period_id'         => $period->id,
+                        'course_subject_id' => $assignment->course_subject_id,
+                    ],
+                    [
+                        'institution_id'   => $enrollment->institution_id,
+                        'grading_scale_id' => $scale?->id,
+                        'subject_average'  => round($average, $decimalPlaces),
+                        'approval_status'  => $approvalStatus,
+                    ]
+                );
             }
         });
     }
@@ -303,6 +394,7 @@ class PeriodResultService
                 'course_subject_id' => $assignment->course_subject_id,
             ],
             [
+                'institution_id'   => $enrollment->institution_id,
                 'grading_scale_id' => $scale?->id,
                 'subject_average'  => round($average, $gradingSystem->decimal_places ?? 2),
                 'approval_status'  => $approvalStatus,

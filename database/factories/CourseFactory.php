@@ -18,7 +18,7 @@ class CourseFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => 'Grade ' . fake()->numberBetween(1, 11),
+            'name' => 'Grade ' . fake()->unique()->numberBetween(1, 100000),
             'level' => 'MIDDLE',
             'academic_stage' => 'BASIC_SECONDARY',
         ];

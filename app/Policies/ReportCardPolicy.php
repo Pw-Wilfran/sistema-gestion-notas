@@ -6,12 +6,12 @@ use App\Models\ReportCard;
 use App\Models\Enrollment;
 use App\Models\User;
 use App\Models\Section;
+use Illuminate\Auth\Access\Response;
 
 class ReportCardPolicy
 {
     /**
-     * ADMIN y DOCENTE pueden listar. El controlador se encarga de filtrar
-     * el contexto (secciones del docente) para evitar fugas.
+     * ADMIN y DOCENTE pueden listar el catálogo de boletines.
      */
     public function viewAny(User $user): bool
     {
@@ -19,100 +19,130 @@ class ReportCardPolicy
     }
 
     /**
-     * Determina si el usuario puede ver un boletín específico.
-     *
-     * - ADMIN: siempre.
-     * - DOCENTE: puede ver para descarga/supervisión.
-     * - ESTUDIANTE: solo si el boletín corresponde a su propia matrícula.
-     * - ACUDIENTE: solo si el estudiante matriculado está vinculado a él.
+     * B-008: Determina si el usuario puede ver/descargar un boletín específico.
+     * Si pertenece a otra institución, responde 404 (denyAsNotFound).
      */
-    public function view(User $user, ReportCard $reportCard): bool
+    public function view(User $user, ReportCard $reportCard): Response
     {
+        // 1. Verificación directa de pertenencia a la misma institución
+        if ($user->institution_id !== null && $user->institution_id !== $reportCard->institution_id) {
+            return Response::denyAsNotFound();
+        }
+
         $enrollment = $reportCard->enrollment;
-
-        if ($enrollment->academicYear->institution_id !== $user->institution_id) {
-            return false;
+        if (!$enrollment || ($user->institution_id !== null && $enrollment->institution_id !== $user->institution_id)) {
+            return Response::denyAsNotFound();
         }
 
+        // 2. Administrador: acceso a toda la institución
         if ($user->isAdmin()) {
-            return true;
+            return Response::allow();
         }
 
+        // 3. Docente: solo si tiene asignación académica en la sección del estudiante
         if ($user->isTeacher()) {
-            return $user->teacher->academicAssignments()
+            $hasAssignment = $user->teacher?->academicAssignments()
                 ->where('section_id', $enrollment->section_id)
                 ->exists();
+
+            return $hasAssignment 
+                ? Response::allow() 
+                : Response::deny('No tienes asignaciones académicas en la sección de este estudiante.');
         }
 
+        // 4. Estudiante: solo su propio boletín
         if ($user->isStudent()) {
-            return $user->student?->id === $enrollment->student_id;
+            return ($user->student && $user->student->id === $enrollment->student_id)
+                ? Response::allow()
+                : Response::denyAsNotFound();
         }
 
+        // 5. Acudiente: solo sus acudidos
         if ($user->isGuardian()) {
-            return $user->guardian->students()
+            $isLinked = $user->guardian && $user->guardian->students()
                 ->where('students.id', $enrollment->student_id)
                 ->exists();
+
+            return $isLinked
+                ? Response::allow()
+                : Response::denyAsNotFound();
         }
 
-        return false;
+        return Response::deny('No autorizado para ver este boletín.');
     }
 
     /**
-     * Generar boletín de un estudiante específico ($enrollment).
-     * Se llama con: $this->authorize('create', [ReportCard::class, $enrollment])
+     * B-006: Generar boletín individual.
+     * Solo ADMINISTRADOR y DOCENTE con asignación pueden generar.
+     * ESTUDIANTE y ACUDIENTE tienen la generación denegada.
      */
-    public function create(User $user, ?Enrollment $enrollment = null): bool
+    public function create(User $user, ?Enrollment $enrollment = null): Response
     {
         if ($enrollment === null) {
-            return false;
+            return Response::deny('Matrícula no especificada.');
         }
 
-        if ($enrollment->academicYear->institution_id !== $user->institution_id) {
-            return false;
+        // 1. Aislamiento Multi-Tenant: acceso a otra institución retorna 404
+        if ($user->institution_id !== null && $user->institution_id !== $enrollment->institution_id) {
+            return Response::denyAsNotFound();
         }
 
+        // 2. Bloqueo estricto a Estudiantes y Acudientes (solo lectura/descarga)
+        if ($user->isStudent() || $user->isGuardian()) {
+            return Response::deny('Los estudiantes y acudientes no están autorizados para generar boletines.');
+        }
+
+        // 3. Administrador del tenant
         if ($user->isAdmin()) {
-            return true;
+            return Response::allow();
         }
 
+        // 4. Docente: solo si tiene asignaciones en la sección
         if ($user->isTeacher()) {
-            return $user->teacher->academicAssignments()
+            $hasAssignment = $user->teacher?->academicAssignments()
                 ->where('section_id', $enrollment->section_id)
                 ->exists();
+
+            return $hasAssignment
+                ? Response::allow()
+                : Response::deny('No tienes asignaciones académicas en la sección de este estudiante.');
         }
 
-        if ($user->isStudent()) {
-            return $user->student?->id === $enrollment->student_id;
-        }
-
-        if ($user->isGuardian()) {
-            return $user->guardian->students()
-                ->where('students.id', $enrollment->student_id)
-                ->exists();
-        }
-
-        return false;
+        return Response::deny('No autorizado para generar este boletín.');
     }
 
     /**
-     * Generar boletines para toda una sección.
+     * B-006: Generar boletines para toda una sección.
+     * Solo ADMINISTRADOR y DOCENTE con asignación en la sección.
      */
-    public function createSection(User $user, Section $section): bool
+    public function createSection(User $user, Section $section): Response
     {
-        if ($section->course->institution_id !== $user->institution_id) {
-            return false;
+        // 1. Aislamiento Multi-Tenant
+        if ($user->institution_id !== null && $user->institution_id !== $section->institution_id) {
+            return Response::denyAsNotFound();
         }
 
+        // 2. Bloqueo estricto a Estudiantes y Acudientes
+        if ($user->isStudent() || $user->isGuardian()) {
+            return Response::deny('Los estudiantes y acudientes no están autorizados para generar boletines.');
+        }
+
+        // 3. Administrador del tenant
         if ($user->isAdmin()) {
-            return true;
+            return Response::allow();
         }
 
+        // 4. Docente: solo con asignaciones en la sección
         if ($user->isTeacher()) {
-            return $user->teacher->academicAssignments()
+            $hasAssignment = $user->teacher?->academicAssignments()
                 ->where('section_id', $section->id)
                 ->exists();
+
+            return $hasAssignment
+                ? Response::allow()
+                : Response::deny('No tienes asignaciones académicas en esta sección.');
         }
 
-        return false;
+        return Response::deny('No autorizado para generar boletines de esta sección.');
     }
 }

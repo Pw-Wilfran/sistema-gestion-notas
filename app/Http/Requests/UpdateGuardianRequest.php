@@ -14,7 +14,8 @@ class UpdateGuardianRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true;
+        $guardian = $this->route('guardian');
+        return (bool) ($guardian && $this->user() && $this->user()->can('update', $guardian));
     }
 
     /**

@@ -21,6 +21,8 @@ class GuardianController extends Controller
 
     public function index(Request $request): AnonymousResourceCollection
     {
+        $this->authorize('viewAny', Guardian::class);
+
         $guardians = Guardian::query()
             ->with(['user.roles', 'students.user'])
             ->when($request->filled('search'), function ($query) use ($request) {
@@ -42,6 +44,7 @@ class GuardianController extends Controller
     public function store(
         StoreGuardianRequest $request
     ): GuardianResource {
+        $this->authorize('create', Guardian::class);
 
         $guardian = $this->guardianService->create(
             $request->validated()
@@ -54,6 +57,8 @@ class GuardianController extends Controller
 
     public function show(Guardian $guardian): GuardianResource
     {
+        $this->authorize('view', $guardian);
+
         return new GuardianResource(
             $guardian->load(['user.roles', 'students.user'])
         );
@@ -63,6 +68,7 @@ class GuardianController extends Controller
         UpdateGuardianRequest $request,
         Guardian $guardian
     ): GuardianResource {
+        $this->authorize('update', $guardian);
 
         $guardian = $this->guardianService->update(
             $guardian,
@@ -74,6 +80,8 @@ class GuardianController extends Controller
 
     public function destroy(Guardian $guardian): JsonResponse
     {
+        $this->authorize('delete', $guardian);
+
         $this->guardianService->delete($guardian);
 
         return response()->json([

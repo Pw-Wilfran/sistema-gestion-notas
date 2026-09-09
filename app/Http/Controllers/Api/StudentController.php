@@ -29,6 +29,8 @@ class StudentController extends Controller
      */
     public function index(Request $request): AnonymousResourceCollection
     {
+        $this->authorize('viewAny', Student::class);
+
         $students = Student::query()
             ->with('user')
             ->when($request->filled('search'), fn ($q) =>
@@ -58,6 +60,8 @@ class StudentController extends Controller
      */
     public function store(StoreStudentRequest $request): JsonResponse
     {
+        $this->authorize('create', Student::class);
+
         $student = $this->studentService
             ->create($request->validated());
 
@@ -84,6 +88,8 @@ class StudentController extends Controller
      */
     public function update(UpdateStudentRequest $request, Student $student): StudentResource 
     {
+        $this->authorize('update', $student);
+
         $student = $this->studentService
             ->update($student, $request->validated());
 
@@ -116,6 +122,8 @@ class StudentController extends Controller
      */
     public function toggle(Student $student): StudentResource
     {
+        $this->authorize('toggle', $student);
+
         $student = $this->studentService
             ->toggle($student);
 
@@ -131,6 +139,7 @@ class StudentController extends Controller
     SyncGuardiansRequest $request,
     Student $student
     ): StudentResource {
+        $this->authorize('syncGuardians', $student);
 
         $student = $this->studentService
             ->syncGuardians(

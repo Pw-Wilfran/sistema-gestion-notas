@@ -16,7 +16,8 @@ class PdfGenerator
     {
         $options = new Options();
         $options->set('isHtml5ParserEnabled', true);
-        $options->set('isRemoteEnabled', true);
+        // Deshabilitar llamadas remotas salientes para mitigar SSRF; los logos se embeben en Base64
+        $options->set('isRemoteEnabled', false);
 
         $dompdf = new Dompdf($options);
         $html = view('reports.report-card', ['data' => $data])->render();

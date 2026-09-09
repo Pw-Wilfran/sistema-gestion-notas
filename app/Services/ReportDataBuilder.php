@@ -30,21 +30,26 @@ class ReportDataBuilder
         ReportType $type = ReportType::PERIOD,
         array $preloadedData = []
     ): ReportCardData {
+        // B-003: La institución debe provenir exclusivamente de la matrícula o año lectivo del tenant
         $institution = $preloadedData['institution'] 
             ?? $enrollment->institution 
             ?? $enrollment->academicYear?->institution 
-            ?? Institution::where('is_active', true)->first();
+            ?? ($enrollment->institution_id ? Institution::find($enrollment->institution_id) : null);
+
+        if (!$institution) {
+            throw new \DomainException("No se pudo determinar la institución para la matrícula ID: {$enrollment->id}.");
+        }
         $academicYear = $enrollment->academicYear;
         $gradingSystem = $academicYear->gradingSystem;
 
         // 1. Determinar periodos a mostrar
-        $periods = $this->getPeriodsForReport($academicYear, $type, $period);
+        $periods = $this->getPeriodsForReport($academicYear, $type, $period, $preloadedData);
 
         // 2. Obtener resultados y estructurar filas
         $subjects = $this->buildSubjectRows($enrollment, $type, $period, $preloadedData);
 
         // 3. Obtener resumen (usando el nuevo servicio)
-        $summary = $this->summaryService->make($enrollment, $type->isPeriod() ? $period : null);
+        $summary = $this->summaryService->make($enrollment, $type->isPeriod() ? $period : null, $preloadedData['summary_context'] ?? []);
 
         // 4. Observación general
         $generalObservation = $this->getGeneralObservation($enrollment, $type, $period, $preloadedData);
@@ -110,8 +115,16 @@ class ReportDataBuilder
         );
     }
 
-    protected function getPeriodsForReport(object $academicYear, ReportType $type, ?Period $period): Collection
+    protected function getPeriodsForReport(object $academicYear, ReportType $type, ?Period $period, array $preloadedData = []): Collection
     {
+        if (isset($preloadedData['periods']) && $preloadedData['periods'] instanceof Collection) {
+            $periods = $preloadedData['periods'];
+            if ($type->isPeriod() && $period) {
+                return $periods->where('number', '<=', $period->number)->sortBy('number')->values();
+            }
+            return $periods->sortBy('number')->values();
+        }
+
         $query = Period::where('academic_year_id', $academicYear->id)
             ->orderBy('number');
 
@@ -124,20 +137,35 @@ class ReportDataBuilder
 
     protected function buildSubjectRows(Enrollment $enrollment, ReportType $type, ?Period $period, array $preloadedData): Collection
     {
-        $periodsQuery = Period::where('academic_year_id', $enrollment->academic_year_id);
-        if ($type->isPeriod() && $period) {
-            $periodsQuery->where('number', '<=', $period->number);
-        }
-        $relevantPeriodIds = $periodsQuery->pluck('id');
-
-        // Obtener resultados base (materias a mostrar) según el tipo
-        if ($type->isPeriod()) {
-            $baseResults = PeriodResult::with(['courseSubject.subject', 'courseSubject.academicAssignments.teacher.user'])
-                ->where('enrollment_id', $enrollment->id)
-                ->where('period_id', $period->id)
-                ->get();
+        if (isset($preloadedData['periods']) && $preloadedData['periods'] instanceof Collection) {
+            $periods = $preloadedData['periods'];
+            if ($type->isPeriod() && $period) {
+                $relevantPeriodIds = $periods->where('number', '<=', $period->number)->pluck('id');
+            } else {
+                $relevantPeriodIds = $periods->pluck('id');
+            }
         } else {
-            $baseResults = FinalSubjectResult::with(['courseSubject.subject', 'courseSubject.academicAssignments.teacher.user'])
+            $periodsQuery = Period::where('academic_year_id', $enrollment->academic_year_id);
+            if ($type->isPeriod() && $period) {
+                $periodsQuery->where('number', '<=', $period->number);
+            }
+            $relevantPeriodIds = $periodsQuery->pluck('id');
+        }
+
+        // F-003: Obtener resultados base (materias a mostrar) según el tipo
+        if ($type->isPeriod()) {
+            // Obtener todas las materias con resultado en los períodos relevantes hasta la fecha
+            $allRelevantResults = PeriodResult::with(['courseSubject.subject', 'gradingScale'])
+                ->where('enrollment_id', $enrollment->id)
+                ->whereIn('period_id', $relevantPeriodIds)
+                ->get();
+
+            // Agrupar por materia y tomar el resultado del período actual si existe, o el más reciente
+            $baseResults = $allRelevantResults->groupBy('course_subject_id')->map(function ($results) use ($period) {
+                return $results->firstWhere('period_id', $period->id) ?? $results->sortByDesc('period_id')->first();
+            })->values();
+        } else {
+            $baseResults = FinalSubjectResult::with(['courseSubject.subject', 'gradingScale'])
                 ->where('enrollment_id', $enrollment->id)
                 ->get();
         }
@@ -160,9 +188,26 @@ class ReportDataBuilder
             ->get()
             ->groupBy('course_subject_id');
 
-        return $baseResults->map(function ($result) use ($type, $period, $attendances, $observations, $allPeriodResults) {
+        // F-007: Cargar asignaciones de la sección del estudiante para resolver docente y asistencias contextuales
+        $studentRotationGroupIds = \App\Models\EnrollmentRotationGroup::where('enrollment_id', $enrollment->id)
+            ->where('is_active', true)
+            ->pluck('rotation_group_id');
+
+        $sectionAssignments = $preloadedData['section_assignments'] ?? \App\Models\AcademicAssignment::where('academic_year_id', $enrollment->academic_year_id)
+            ->where('section_id', $enrollment->section_id)
+            ->where('is_active', true)
+            ->with(['teacher.user'])
+            ->get()
+            ->groupBy('course_subject_id');
+
+        return $baseResults->map(function ($result) use ($type, $period, $attendances, $observations, $allPeriodResults, $sectionAssignments, $studentRotationGroupIds) {
             $courseSubject = $result->courseSubject;
-            $assignment = $courseSubject->academicAssignments->first();
+            $subjectAssignments = $sectionAssignments->get($courseSubject->id, collect());
+
+            // Priorizar la asignación del grupo de rotación del estudiante o la general de la sección
+            $assignment = $subjectAssignments->first(function ($a) use ($studentRotationGroupIds) {
+                return $a->rotation_group_id && $studentRotationGroupIds->contains($a->rotation_group_id);
+            }) ?? $subjectAssignments->firstWhere('rotation_group_id', null);
             
             $scores = [];
             $coursePeriodResults = $allPeriodResults->get($result->course_subject_id, collect());
