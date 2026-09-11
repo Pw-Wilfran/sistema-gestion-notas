@@ -32,6 +32,14 @@ class AcademicYearService
      */
     public function update(AcademicYear $academicYear, array $data): AcademicYear
     {
+        unset($data['institution_id']);
+
+        if ($academicYear->status === AcademicYearStatus::CLOSED->value || $academicYear->status === 'CLOSED') {
+            throw ValidationException::withMessages([
+                'academic_year' => 'No se puede modificar un año académico cerrado (histórico).',
+            ]);
+        }
+
         $newStatus = $data['status'] ?? null;
 
         if ($newStatus === AcademicYearStatus::CLOSED->value) {
@@ -52,6 +60,39 @@ class AcademicYearService
         });
 
         return $academicYear->fresh();
+    }
+
+    /**
+     * Elimina un año académico.
+     * Solo se puede eliminar si está INACTIVE y no tiene dependencias académicas.
+     */
+    public function delete(AcademicYear $academicYear): void
+    {
+        if ($academicYear->status !== AcademicYearStatus::INACTIVE->value && $academicYear->status !== 'INACTIVE') {
+            throw ValidationException::withMessages([
+                'academic_year' => 'Solo se puede eliminar un año académico en estado INACTIVE.',
+            ]);
+        }
+
+        $hasDependencies = $academicYear->periods()->exists()
+            || $academicYear->sections()->exists()
+            || $academicYear->enrollments()->exists()
+            || $academicYear->academicAssignments()->exists()
+            || $academicYear->academicEvents()->exists();
+
+        if ($hasDependencies) {
+            throw ValidationException::withMessages([
+                'academic_year' => 'No se puede eliminar el año académico porque contiene dependencias académicas asociadas (períodos, secciones, matrículas, asignaciones o eventos).',
+            ]);
+        }
+
+        try {
+            $academicYear->delete();
+        } catch (\Illuminate\Database\QueryException $e) {
+            throw ValidationException::withMessages([
+                'academic_year' => 'No se puede eliminar el año académico debido a restricciones de integridad referencial.',
+            ]);
+        }
     }
 
     /**

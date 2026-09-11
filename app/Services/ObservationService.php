@@ -54,22 +54,20 @@ class ObservationService
             ]);
         }
 
-        // 3. Validación de Enrollments (Fail-fast atómico)
+        // 3. Validación de Enrollments (Fail-fast atómico respetando rotaciones y tenant)
         $requestedEnrollmentIds = collect($observations)->pluck('enrollment_id')->unique()->toArray();
         
-        $validEnrollments = Enrollment::whereIn('id', $requestedEnrollmentIds)
+        $eligibleEnrollments = $assignment->getEnrollments()
             ->where('institution_id', $institutionId)
-            ->where('section_id', $assignment->section_id)
             ->where('academic_year_id', $assignment->academic_year_id)
-            ->where('is_active', true)
             ->pluck('id')
             ->toArray();
             
-        $invalidIds = array_diff($requestedEnrollmentIds, $validEnrollments);
+        $invalidIds = array_diff($requestedEnrollmentIds, $eligibleEnrollments);
         
         if (!empty($invalidIds)) {
             throw ValidationException::withMessages([
-                'enrollments' => 'Uno o más estudiantes son inválidos (fuera de sección, año, tenant o inactivos). IDs inválidos: ' . implode(', ', $invalidIds),
+                'enrollments' => 'Uno o más estudiantes son inválidos (fuera de grupo, sección, año, tenant o inactivos). IDs inválidos: ' . implode(', ', $invalidIds),
             ]);
         }
         

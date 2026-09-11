@@ -22,7 +22,7 @@ class RecoveryBusinessRules
         ?float $recoveryScore = null
     ): array {
         // 1. Validar que la asignación existe y pertenece al docente autenticado
-        $assignment = AcademicAssignment::with('courseSubject', 'section.academicYear.gradingSystem')->find($assignmentId);
+        $assignment = AcademicAssignment::with(['courseSubject', 'academicYear.gradingSystem', 'section.academicYear.gradingSystem'])->find($assignmentId);
         
         if (!$assignment) {
             throw ValidationException::withMessages(['assignment_id' => 'La asignación académica no existe.']);
@@ -36,17 +36,44 @@ class RecoveryBusinessRules
             throw ValidationException::withMessages(['assignment_id' => 'La asignación académica no está activa.']);
         }
 
-        $gradingSystem = $assignment->section->academicYear->gradingSystem;
+        $academicYear = $assignment->academicYear ?? $assignment->section?->academicYear;
+        if ($academicYear && ($academicYear->status === 'CLOSED' || $academicYear->status === \App\Enums\AcademicYearStatus::CLOSED->value)) {
+            throw ValidationException::withMessages([
+                'academic_year' => 'No se pueden gestionar recuperaciones en un año académico cerrado.'
+            ]);
+        }
+
+        $gradingSystem = $academicYear?->gradingSystem;
         if (!$gradingSystem) {
             throw ValidationException::withMessages(['assignment_id' => 'No hay un sistema de calificación configurado.']);
         }
 
         // 2. Validar que la matrícula esté activa y en la asignación correcta
         $enrollment = Enrollment::find($enrollmentId);
+        if ($enrollment && (int) $enrollment->institution_id !== (int) $assignment->institution_id) {
+            throw ValidationException::withMessages([
+                'enrollment_id' => 'El estudiante no pertenece a la misma institución de la asignación.'
+            ]);
+        }
+
         $validEnrollments = $assignment->getEnrollments()->pluck('id')->toArray();
         
         if (!$enrollment || $enrollment->status !== 'ACTIVE' || !in_array($enrollmentId, $validEnrollments)) {
             throw ValidationException::withMessages(['enrollment_id' => 'El estudiante no tiene una matrícula activa en esta materia.']);
+        }
+
+        // 2.1 Validar coherencia del periodo con la asignación y el año académico
+        $period = \App\Models\Period::withoutGlobalScopes()->find($periodId);
+        if (!$period || (int) $period->academic_year_id !== (int) $assignment->academic_year_id) {
+            throw ValidationException::withMessages([
+                'period_id' => 'El periodo no pertenece al año académico de la asignación.'
+            ]);
+        }
+
+        if ((int) $period->institution_id !== (int) $assignment->institution_id) {
+            throw ValidationException::withMessages([
+                'period_id' => 'Inconsistencia institucional en el periodo.'
+            ]);
         }
 
         // 3. Validar cierre del periodo y habilitación de recuperaciones

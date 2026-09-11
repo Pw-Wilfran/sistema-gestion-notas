@@ -18,13 +18,18 @@ class ActivityService
 
     public function create(AcademicAssignment $assignment, array $data): Activity
     {
-        $this->ensureYearIsActive($assignment->academic_year_id);
-        $this->ensurePeriodBelongsToYear($data['period_id'], $assignment->academic_year_id);
-        $this->ensurePercentageDoesNotExceed($assignment, $data['period_id'], $data['percentage']);
-
         return DB::transaction(function () use ($assignment, $data) {
+            $lockedAssignment = AcademicAssignment::where('id', $assignment->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $this->ensureYearIsActive($lockedAssignment->academic_year_id);
+            $this->ensurePeriodBelongsToYear($data['period_id'], $lockedAssignment->academic_year_id);
+            $this->ensurePeriodIsNotClosed($data['period_id']);
+            $this->ensurePercentageDoesNotExceed($lockedAssignment, $data['period_id'], (float) $data['percentage']);
+
             return Activity::create([
-                'assignment_id'    => $assignment->id,
+                'assignment_id'    => $lockedAssignment->id,
                 'period_id'        => $data['period_id'],
                 'name'             => $data['name'],
                 'type'             => $data['type'],
@@ -43,27 +48,40 @@ class ActivityService
 
     public function update(Activity $activity, array $data): Activity
     {
-        $this->ensureYearIsActive($activity->assignment->academic_year_id);
+        return DB::transaction(function () use ($activity, $data) {
+            $lockedAssignment = AcademicAssignment::where('id', $activity->assignment_id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        // Si se cambia el porcentaje, verificar que el total no supere 100
-        if (isset($data['percentage']) && (float) $data['percentage'] !== (float) $activity->percentage) {
-            $this->ensurePercentageDoesNotExceed(
-                $activity->assignment,
-                $activity->period_id,
-                $data['percentage'],
-                excludeActivityId: $activity->id
-            );
-        }
+            $this->ensureYearIsActive($lockedAssignment->academic_year_id);
+            $this->ensurePeriodIsNotClosed($activity->period_id);
 
-        // No se puede editar una actividad que ya tiene notas registradas (solo nombre/fecha)
-        if ($activity->hasGrades()) {
-            $safeFields = ['name', 'due_date', 'is_active'];
-            $data = array_intersect_key($data, array_flip($safeFields));
-        }
+            // Si se cambia el porcentaje, verificar que el total no supere 100
+            if (isset($data['percentage']) && (float) $data['percentage'] !== (float) $activity->percentage) {
+                $this->ensurePercentageDoesNotExceed(
+                    $lockedAssignment,
+                    $activity->period_id,
+                    (float) $data['percentage'],
+                    excludeActivityId: $activity->id
+                );
+            }
 
-        $activity->update($data);
+            // No se puede editar una actividad que ya tiene notas registradas (solo nombre/fecha)
+            if ($activity->hasGrades()) {
+                if (array_key_exists('is_active', $data) && filter_var($data['is_active'], FILTER_VALIDATE_BOOLEAN) === false) {
+                    throw ValidationException::withMessages([
+                        'is_active' => 'No se puede desactivar una actividad que ya tiene notas registradas.',
+                    ]);
+                }
 
-        return $activity->fresh();
+                $safeFields = ['name', 'due_date'];
+                $data = array_intersect_key($data, array_flip($safeFields));
+            }
+
+            $activity->update($data);
+
+            return $activity->fresh();
+        });
     }
 
     // ─────────────────────────────────────────
@@ -72,15 +90,23 @@ class ActivityService
 
     public function deactivate(Activity $activity): Activity
     {
-        if ($activity->hasGrades()) {
-            throw ValidationException::withMessages([
-                'activity' => 'No se puede eliminar una actividad que ya tiene notas registradas.',
-            ]);
-        }
+        return DB::transaction(function () use ($activity) {
+            AcademicAssignment::where('id', $activity->assignment_id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $activity->update(['is_active' => false]);
+            $this->ensurePeriodIsNotClosed($activity->period_id);
 
-        return $activity->fresh();
+            if ($activity->hasGrades()) {
+                throw ValidationException::withMessages([
+                    'activity' => 'No se puede eliminar una actividad que ya tiene notas registradas.',
+                ]);
+            }
+
+            $activity->update(['is_active' => false]);
+
+            return $activity->fresh();
+        });
     }
 
     // ─────────────────────────────────────────
@@ -181,6 +207,19 @@ class ActivityService
             $remaining = 100 - $currentTotal;
             throw ValidationException::withMessages([
                 'percentage' => "El porcentaje excede el límite. Disponible para este período: {$remaining}%.",
+            ]);
+        }
+    }
+
+    /**
+     * Verifica que el período no esté cerrado.
+     */
+    private function ensurePeriodIsNotClosed(int $periodId): void
+    {
+        $period = Period::find($periodId);
+        if ($period && $period->status === 'CLOSED') {
+            throw ValidationException::withMessages([
+                'period_id' => 'No se puede crear o modificar actividades en un período cerrado.',
             ]);
         }
     }

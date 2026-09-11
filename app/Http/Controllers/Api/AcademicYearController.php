@@ -45,7 +45,7 @@ class AcademicYearController extends Controller
 
     public function destroy(AcademicYear $academicYear): JsonResponse
     {
-        $academicYear->delete();
+        $this->service->delete($academicYear);
 
         return response()->json(['message' => 'Academic year deleted successfully.'], 200);
     }

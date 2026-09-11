@@ -161,59 +161,80 @@ class PeriodService
      */
     public function activate(Period $period): array
     {
-        $academicYear = $period->academicYear;
+        return DB::transaction(function () use ($period) {
+            // 1. Primero bloquear el AcademicYear padre
+            $academicYear = AcademicYear::where('id', $period->academic_year_id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        // 1. El año académico debe estar ACTIVE
-        if ($academicYear->status !== 'ACTIVE') {
-            throw ValidationException::withMessages([
-                'period' => 'No se puede activar un período en un año académico que no está activo.',
-            ]);
-        }
-
-        // 2. El período no debe estar CLOSED
-        if ($period->status === 'CLOSED') {
-            throw ValidationException::withMessages([
-                'period' => 'Un período cerrado no puede activarse.',
-            ]);
-        }
-
-        // 3. No debe existir otro período ACTIVE en el mismo año
-        $activePeriod = Period::where('academic_year_id', $academicYear->id)
-            ->where('status', 'ACTIVE')
-            ->where('id', '!=', $period->id)
-            ->first();
-
-        if ($activePeriod) {
-            throw ValidationException::withMessages([
-                'period' => "Ya existe un período activo ({$activePeriod->name}) en este año académico. Ciérralo antes de activar otro.",
-            ]);
-        }
-
-        // 4. Si no es el primer período, el anterior debe estar CLOSED
-        $previousPeriodId = null;
-        if ($period->number > 1) {
-            $previous = Period::where('academic_year_id', $academicYear->id)
-                ->where('number', $period->number - 1)
-                ->first();
-
-            if ($previous && $previous->status !== 'CLOSED') {
+            // 2. El año académico debe estar ACTIVE
+            if ($academicYear->status !== 'ACTIVE') {
                 throw ValidationException::withMessages([
-                    'period' => "El período anterior ({$previous->name}) debe estar cerrado antes de activar este.",
+                    'period' => 'No se puede activar un período en un año académico que no está activo.',
                 ]);
             }
 
-            $previousPeriodId = $previous?->id;
-        }
+            // 3. Bloquear el Period objetivo dentro de la misma transacción
+            $lockedPeriod = Period::where('id', $period->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $period->update([
-            'status'    => 'ACTIVE',
-            'is_active' => true,
-        ]);
+            // 4. El período no debe estar CLOSED
+            if ($lockedPeriod->status === 'CLOSED') {
+                throw ValidationException::withMessages([
+                    'period' => 'Un período cerrado no puede activarse.',
+                ]);
+            }
 
-        return [
-            'current_period'  => $period->fresh()->id,
-            'previous_period' => $previousPeriodId,
-        ];
+            // 5. Pre-calcular período anterior para retorno y validación
+            $previousPeriodId = null;
+            $previous = null;
+            if ($lockedPeriod->number > 1) {
+                $previous = Period::where('academic_year_id', $academicYear->id)
+                    ->where('number', $lockedPeriod->number - 1)
+                    ->first();
+                $previousPeriodId = $previous?->id;
+            }
+
+            // Si ya está ACTIVE, conservar comportamiento actual idempotente
+            if ($lockedPeriod->status === 'ACTIVE') {
+                return [
+                    'current_period'  => $lockedPeriod->id,
+                    'previous_period' => $previousPeriodId,
+                ];
+            }
+
+            // 6. No debe existir otro período ACTIVE en el mismo año
+            $activePeriod = Period::where('academic_year_id', $academicYear->id)
+                ->where('status', 'ACTIVE')
+                ->where('id', '!=', $lockedPeriod->id)
+                ->first();
+
+            if ($activePeriod) {
+                throw ValidationException::withMessages([
+                    'period' => "Ya existe un período activo ({$activePeriod->name}) en este año académico. Ciérralo antes de activar otro.",
+                ]);
+            }
+
+            // 7. Si no es el primer período, el anterior debe estar CLOSED
+            if ($lockedPeriod->number > 1) {
+                if ($previous && $previous->status !== 'CLOSED') {
+                    throw ValidationException::withMessages([
+                        'period' => "El período anterior ({$previous->name}) debe estar cerrado antes de activar este.",
+                    ]);
+                }
+            }
+
+            $lockedPeriod->update([
+                'status'    => 'ACTIVE',
+                'is_active' => true,
+            ]);
+
+            return [
+                'current_period'  => $lockedPeriod->fresh()->id,
+                'previous_period' => $previousPeriodId,
+            ];
+        });
     }
 
     // ─────────────────────────────────────────────────────────────────────────

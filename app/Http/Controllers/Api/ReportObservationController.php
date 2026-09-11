@@ -47,7 +47,11 @@ class ReportObservationController extends Controller
     {
         $this->authorize('create', ReportObservation::class);
         try {
-            $observation = $this->service->create($request->validated());
+            $data = $request->validated();
+            if ($request->user()->isTeacher()) {
+                $data['teacher_id'] = $request->user()->teacher->id;
+            }
+            $observation = $this->service->create($data);
             return response()->json(new ReportObservationResource($observation->load(['enrollment.student.user', 'period', 'teacher.user', 'courseSubject.subject'])), 201);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json(['message' => $e->getMessage(), 'errors' => $e->errors()], 422);

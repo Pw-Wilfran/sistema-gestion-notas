@@ -32,7 +32,7 @@ class UpdateAcademicYearRequest extends FormRequest
 
         return [
             'grading_system_id' => ['sometimes', 'integer', Rule::exists('grading_systems', 'id')->where('institution_id', $user->institution_id)],
-            'institution_id'    => ['sometimes', 'integer', 'exists:institutions,id'],
+            'institution_id'    => ['prohibited'],
             'year'              => [
                 'sometimes',
                 'integer',

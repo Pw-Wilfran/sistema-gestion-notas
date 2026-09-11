@@ -93,9 +93,16 @@ Route::middleware(['api', 'auth:sanctum', 'is_active'])->group(function () {
         Route::patch('academic-years/{academic_year}/close', [AcademicYearController::class, 'close'])->name('academic-years.close');
 
         // Periodos (Acciones de admin)
+        Route::post('academic-years/{academic_year}/periods', [PeriodController::class, 'store']);
+        Route::put('periods/{period}',           [PeriodController::class, 'update']);
+        Route::delete('periods/{period}',        [PeriodController::class, 'destroy']);
         Route::post('periods/{period}/activate', [PeriodController::class, 'activate']);
         Route::post('periods/{period}/close',    [PeriodClosingController::class, 'close']);
         Route::post('periods/{period}/reopen',   [PeriodClosingController::class, 'reopen']);
+
+        // Eventos (Acciones de admin)
+        Route::put('events/{academicEvent}',     [AcademicEventController::class, 'update']);
+        Route::delete('events/{academicEvent}',  [AcademicEventController::class, 'destroy']);
         
         // Final Results Calculation
         Route::post('final-subject-results/calculate', [FinalSubjectResultController::class, 'calculate']);
@@ -131,7 +138,6 @@ Route::middleware(['api', 'auth:sanctum', 'is_active'])->group(function () {
             Route::post('assignments', [AcademicAssignmentController::class, 'store']);
             Route::get('assignment-catalogs', [AssignmentCatalogController::class, 'index']);
             Route::get('periods',  [PeriodController::class, 'index']);
-            Route::post('periods', [PeriodController::class, 'store']);
             Route::get('events',  [AcademicEventController::class, 'index']);
             Route::post('events', [AcademicEventController::class, 'store']);
             Route::get('enrollments',  [EnrollmentController::class, 'index']);
@@ -229,12 +235,7 @@ Route::middleware(['api', 'auth:sanctum', 'is_active'])->group(function () {
         Route::get('enrollment-subjects/{enrollmentSubject}', [EnrollmentSubjectController::class, 'show'])->name('enrollment-subjects.show');
 
         Route::get('events/{academicEvent}',    [AcademicEventController::class, 'show']);
-        Route::put('events/{academicEvent}',    [AcademicEventController::class, 'update']);
-        Route::delete('events/{academicEvent}', [AcademicEventController::class, 'destroy']);
-
         Route::get('periods/{period}',           [PeriodController::class, 'show']);
-        Route::put('periods/{period}',           [PeriodController::class, 'update']);
-        Route::delete('periods/{period}',        [PeriodController::class, 'destroy']);
         
         Route::get('period-closings/{periodClosing}', [PeriodClosingController::class, 'show']);
         Route::get('periods/{period}/closing', [PeriodClosingController::class, 'getByPeriod']);

@@ -61,6 +61,7 @@ class RecoveryService
 
             // 5. Crear registro de recuperación
             $recovery = Recovery::create([
+                'institution_id'    => $validation['assignment']->institution_id,
                 'enrollment_id'     => $data['enrollment_id'],
                 'assignment_id'     => $data['assignment_id'],
                 'period_id'         => $data['period_id'],

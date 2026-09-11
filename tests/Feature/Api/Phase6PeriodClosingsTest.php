@@ -29,7 +29,18 @@ class Phase6PeriodClosingsTest extends TestCase
         $this->artisan('db:seed', ['--class' => 'RoleSeeder']);
     }
 
-    protected function createBaseStructure()
+    /**
+     * @return array{
+     *     institution: Institution,
+     *     teacher: Teacher,
+     *     user: User,
+     *     assignment: AcademicAssignment,
+     *     period: Period,
+     *     enrollment: Enrollment,
+     *     activity: \App\Models\Activity
+     * }
+     */
+    protected function createBaseStructure(): array
     {
         $institution = Institution::create(['name' => 'Colegio 1', 'is_active' => true]);
         
@@ -78,6 +89,7 @@ class Phase6PeriodClosingsTest extends TestCase
 
         $sectionA = Section::create(['institution_id' => $institution->id, 'course_id' => $course->id, 'academic_year_id' => $academicYear->id, 'name' => '6A', 'is_active' => true]);
 
+        /** @var User $user */
         $user = User::factory()->create(['institution_id' => $institution->id, 'is_active' => true]);
         $role = Role::where('name', 'DOCENTE')->first();
         DB::table('role_users')->insert(['role_id' => $role->id, 'user_id' => $user->id]);
@@ -92,6 +104,7 @@ class Phase6PeriodClosingsTest extends TestCase
             'is_active' => true
         ]);
 
+        /** @var User $studentUser */
         $studentUser = User::factory()->create(['institution_id' => $institution->id, 'is_active' => true]);
         $studentRole = Role::where('name', 'ESTUDIANTE')->first();
         DB::table('role_users')->insert(['role_id' => $studentRole->id, 'user_id' => $studentUser->id]);
@@ -131,7 +144,10 @@ class Phase6PeriodClosingsTest extends TestCase
     public function test_period_closing_state_transitions()
     {
         $data = $this->createBaseStructure();
-        $this->actingAs($data['user']);
+        
+        /** @var User $user */
+        $user = $data['user'];
+        $this->actingAs($user);
         
         // --- 1. GRADES ABIERTAS ---
         $response = $this->postJson("/api/activities/{$data['activity']->id}/grades/bulk", [
@@ -208,14 +224,18 @@ class Phase6PeriodClosingsTest extends TestCase
         // --- 6. RECOVERIES ENABLED ---
         $closing->update(['recoveries_enabled' => true]);
         
-        \App\Models\PeriodResult::create([
-            'institution_id' => $data['institution']->id,
-            'enrollment_id' => $data['enrollment']->id,
-            'course_subject_id' => $data['assignment']->course_subject_id,
-            'period_id' => $data['period']->id,
-            'subject_average' => 2.0,
-            'status' => 'FAILED'
-        ]);
+        \App\Models\PeriodResult::updateOrCreate(
+            [
+                'enrollment_id' => $data['enrollment']->id,
+                'course_subject_id' => $data['assignment']->course_subject_id,
+                'period_id' => $data['period']->id,
+            ],
+            [
+                'institution_id' => $data['institution']->id,
+                'subject_average' => 2.0,
+                'approval_status' => 'FAILED',
+            ]
+        );
         
         $response = $this->postJson("/api/recoveries", [
             'enrollment_id' => $data['enrollment']->id,

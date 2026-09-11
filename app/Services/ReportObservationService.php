@@ -24,6 +24,9 @@ class ReportObservationService
      */
     public function update(ReportObservation $observation, array $data): ReportObservation
     {
+        // No permitir modificar campos inmutables
+        unset($data['teacher_id'], $data['enrollment_id'], $data['period_id']);
+
         // Combinamos datos actuales con nuevos para validar reglas de negocio
         $combinedData = array_merge($observation->toArray(), $data);
         $this->validateBusinessRules($combinedData);
@@ -47,9 +50,17 @@ class ReportObservationService
     private function validateBusinessRules(array $data): void
     {
         // 1. El estudiante debe estar matriculado (ya validado por exists en Request)
-        $enrollment = Enrollment::findOrFail($data['enrollment_id']);
+        $enrollment = Enrollment::with('section')->findOrFail($data['enrollment_id']);
 
-        // 2. El período debe pertenecer al año académico de la matrícula
+        // 2. El docente debe pertenecer a la misma institución
+        $teacher = \App\Models\Teacher::findOrFail($data['teacher_id']);
+        if ($teacher->institution_id !== $enrollment->institution_id) {
+            throw ValidationException::withMessages([
+                'teacher_id' => 'El docente no pertenece a la misma institución de la matrícula.'
+            ]);
+        }
+
+        // 3. El período debe pertenecer al año académico de la matrícula
         $period = Period::findOrFail($data['period_id']);
         if ($period->academic_year_id !== $enrollment->academic_year_id) {
             throw ValidationException::withMessages([
@@ -59,14 +70,29 @@ class ReportObservationService
         
         $this->validatePeriodOpen($period->id);
 
-        // 3. Si es observación académica, exigir course_subject_id
+        // 4. Si es observación académica, exigir course_subject_id
         if ($data['type'] === 'ACADEMIC' && empty($data['course_subject_id'])) {
             throw ValidationException::withMessages([
                 'course_subject_id' => 'Las observaciones académicas requieren especificar una materia.'
             ]);
         }
 
-        // 4. Si es observación general/disciplinaria, el course_subject_id puede ser null (ya manejado por nullable)
+        // 5. Si se proporciona course_subject_id, validar tenant y pertenencia al grado o curso del estudiante
+        if (!empty($data['course_subject_id'])) {
+            $courseSubject = \App\Models\CourseSubject::withoutGlobalScopes()->find($data['course_subject_id']);
+
+            if (!$courseSubject || (int) $courseSubject->institution_id !== (int) $enrollment->institution_id) {
+                throw ValidationException::withMessages([
+                    'course_subject_id' => 'La materia no pertenece a la institución de la matrícula.'
+                ]);
+            }
+
+            if (!$enrollment->section || (int) $courseSubject->course_id !== (int) $enrollment->section->course_id) {
+                throw ValidationException::withMessages([
+                    'course_subject_id' => 'La materia no pertenece al grado o curso de la matrícula del estudiante.'
+                ]);
+            }
+        }
     }
 
     private function validatePeriodOpen(int $periodId): void

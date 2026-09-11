@@ -38,9 +38,7 @@ class AttendanceService
             throw ValidationException::withMessages(['institution' => 'Inconsistencia institucional en la asignación.']);
         }
         
-        if (!$assignment->is_active) {
-            throw ValidationException::withMessages(['assignment' => 'La asignación académica no está activa.']);
-        }
+        $this->businessRules->validateAssignment($assignment);
 
         // 2. Coherencia del Periodo
         $period = Period::with('periodClosing')->findOrFail($periodId);
@@ -49,11 +47,11 @@ class AttendanceService
              throw ValidationException::withMessages(['period' => 'Inconsistencia institucional o de año académico en el periodo.']);
         }
         
-        if (!$period->is_active) {
+        if (!$period->is_active || $period->status !== 'ACTIVE') {
             throw ValidationException::withMessages(['period' => 'El periodo académico está inactivo.']);
         }
 
-        if ($period->periodClosing) {
+        if ($period->status === 'CLOSED' || $period->periodClosing) {
              throw ValidationException::withMessages(['period' => 'El periodo académico está cerrado.']);
         }
 
