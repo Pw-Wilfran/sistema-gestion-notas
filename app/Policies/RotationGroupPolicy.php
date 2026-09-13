@@ -18,15 +18,29 @@ class RotationGroupPolicy
 
     public function view(User $user, RotationGroup $rotationGroup): Response
     {
-        if (!$user->isAdmin()) {
-            return Response::deny();
-        }
-
         if ($user->institution_id !== null && $user->institution_id !== $rotationGroup->institution_id) {
             return Response::denyAsNotFound();
         }
 
-        return Response::allow();
+        if ($user->isAdmin()) {
+            return Response::allow();
+        }
+
+        if ($user->isTeacher()) {
+            $hasAssignment = \App\Models\AcademicAssignment::where('teacher_id', $user->teacher?->id)
+                ->where(function ($q) use ($rotationGroup) {
+                    $q->where('rotation_group_id', $rotationGroup->id)
+                      ->orWhere('section_id', $rotationGroup->section_id);
+                })
+                ->where('is_active', true)
+                ->exists();
+
+            if ($hasAssignment) {
+                return Response::allow();
+            }
+        }
+
+        return Response::deny();
     }
 
     public function create(User $user): bool

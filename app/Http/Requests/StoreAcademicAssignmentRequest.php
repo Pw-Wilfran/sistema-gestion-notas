@@ -85,7 +85,19 @@ class StoreAcademicAssignmentRequest extends FormRequest
                     }
                 }
 
-                // ── Guard 2: Duplicado con rotation_group_id = NULL ───────────────────
+                // ── Guard 2: Coincidencia grupo de rotación ↔ sección ──────────────────
+                $rotationGroupId = $this->input('rotation_group_id');
+                if ($rotationGroupId && $sectionId) {
+                    $rotationGroup = \App\Models\RotationGroup::select('id', 'section_id')->find($rotationGroupId);
+                    if ($rotationGroup && $rotationGroup->section_id !== $sectionId) {
+                        $validator->errors()->add(
+                            'rotation_group_id',
+                            'El grupo de rotación no pertenece a la sección seleccionada.'
+                        );
+                    }
+                }
+
+                // ── Guard 3: Duplicado con rotation_group_id = NULL ───────────────────
                 // MySQL permite múltiples NULLs en índices únicos; lo validamos a mano.
                 if ($validator->errors()->isEmpty()) {
                     $rotationGroupId  = $this->input('rotation_group_id');

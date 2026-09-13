@@ -111,4 +111,16 @@ class CourseSubjectController extends Controller
             'message' => 'Course subject deleted successfully.'
         ]);
     }
+
+    /**
+     * PATCH /api/course-subjects/{course_subject}/toggle
+     */
+    public function toggle(CourseSubject $courseSubject): CourseSubjectResource
+    {
+        $courseSubject->update(['is_active' => ! $courseSubject->is_active]);
+
+        return new CourseSubjectResource(
+            $courseSubject->fresh()->load(['course', 'subject.area'])
+        );
+    }
 }

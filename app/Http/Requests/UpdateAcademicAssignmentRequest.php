@@ -46,6 +46,31 @@ class UpdateAcademicAssignmentRequest extends FormRequest
         ];
     }
 
+    public function after(): array
+    {
+        return [
+            function ($validator) {
+                $rotationGroupId = $this->input('rotation_group_id');
+                if ($rotationGroupId) {
+                    $assignment = $this->route('assignment');
+                    $sectionId = is_object($assignment)
+                        ? $assignment->section_id
+                        : \App\Models\AcademicAssignment::find($assignment)?->section_id;
+
+                    if ($sectionId) {
+                        $rotationGroup = \App\Models\RotationGroup::select('id', 'section_id')->find($rotationGroupId);
+                        if ($rotationGroup && $rotationGroup->section_id !== $sectionId) {
+                            $validator->errors()->add(
+                                'rotation_group_id',
+                                'El grupo de rotación no pertenece a la sección seleccionada.'
+                            );
+                        }
+                    }
+                }
+            }
+        ];
+    }
+
     public function messages(): array
     {
         return [

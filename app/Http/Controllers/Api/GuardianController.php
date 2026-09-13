@@ -36,7 +36,7 @@ class GuardianController extends Controller
                         });
                 });
             })
-            ->paginate(10);
+            ->paginate($request->integer('per_page', 10));
 
         return GuardianResource::collection($guardians);
     }

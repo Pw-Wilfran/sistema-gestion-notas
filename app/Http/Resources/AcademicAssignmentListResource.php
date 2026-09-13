@@ -37,6 +37,8 @@ class AcademicAssignmentListResource extends JsonResource
             'rotation_group_id' => $this->rotation_group_id,
             'rotation_group'   => $this->rotationGroup?->name,
 
+            'students_count'   => $this->getStudentsCount(),
+
             'is_active'        => $this->is_active,
         ];
     }

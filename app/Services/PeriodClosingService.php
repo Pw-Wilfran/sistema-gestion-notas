@@ -343,13 +343,28 @@ class PeriodClosingService
                 ]);
             }
 
+            // Validar que no exista otro período ACTIVE en el mismo año académico
+            $activePeriod = Period::where('academic_year_id', $lockedPeriod->academic_year_id)
+                ->where('status', 'ACTIVE')
+                ->where('id', '!=', $lockedPeriod->id)
+                ->first();
+
+            if ($activePeriod) {
+                throw ValidationException::withMessages([
+                    'period_id' => "Ya existe un período activo ({$activePeriod->name}) en este año académico. Ciérralo antes de reabrir otro."
+                ]);
+            }
+
             $userId = Auth::id() ?? 1;
 
             // Eliminar el registro de cierre
             $lockedPeriod->periodClosing()->delete();
 
             // Reabrir el periodo
-            $lockedPeriod->update(['status' => 'ACTIVE']);
+            $lockedPeriod->update([
+                'status'    => 'ACTIVE',
+                'is_active' => true,
+            ]);
 
             // Registrar auditoría de reapertura
             $this->logAudit($userId, $lockedPeriod->id, 'PERIOD REOPENED', ['status' => 'CLOSED'], ['status' => 'ACTIVE']);

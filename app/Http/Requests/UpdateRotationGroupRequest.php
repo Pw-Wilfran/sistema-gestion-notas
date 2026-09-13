@@ -23,18 +23,29 @@ class UpdateRotationGroupRequest extends FormRequest
      */
     public function rules(): array
     {
-        $institutionId = $this->user()?->institution_id;
-
-        $sectionRule = Rule::exists('sections', 'id');
-        if ($institutionId !== null) {
-            $sectionRule = $sectionRule->where('institution_id', $institutionId);
-        }
-
         return [
-            'section_id'       => ['sometimes', 'integer', $sectionRule],
             'name'             => ['sometimes', 'string', 'max:100'],
             'description'      => ['sometimes', 'nullable', 'string', 'max:500'],
             'is_active'        => ['sometimes', 'boolean'],
+        ];
+    }
+
+    public function after(): array
+    {
+        return [
+            function ($validator) {
+                if ($this->has('section_id')) {
+                    $rotationGroup = $this->route('rotation_group');
+                    $groupId = is_object($rotationGroup) ? $rotationGroup->id : (int) $rotationGroup;
+                    $group = \App\Models\RotationGroup::find($groupId);
+                    if ($group && (int) $this->input('section_id') !== (int) $group->section_id) {
+                        $validator->errors()->add(
+                            'section_id',
+                            'La sección del grupo de rotación es inmutable y no puede modificarse.'
+                        );
+                    }
+                }
+            }
         ];
     }
 }

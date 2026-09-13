@@ -61,6 +61,16 @@ Route::middleware(['api', 'auth:sanctum', 'is_active'])->group(function () {
         Route::apiResource('teachers', TeacherController::class);
         Route::patch('teachers/{teacher}/toggle', [TeacherController::class, 'toggle'])->name('teachers.toggle');
 
+        Route::apiResource('students', StudentController::class)->except(['show', 'destroy']);
+        Route::patch('students/{student}/toggle', [StudentController::class, 'toggle'])->name('students.toggle');
+        Route::put('students/{student}/guardians', [StudentController::class, 'syncGuardians'])->name('students.guardians');
+
+        Route::apiResource('guardians', GuardianController::class)->except(['show']);
+
+        Route::put('enrollments/{enrollment}',           [EnrollmentController::class, 'update']);
+        Route::delete('enrollments/{enrollment}',        [EnrollmentController::class, 'destroy']);
+        Route::post('enrollments/{enrollment}/withdraw', [EnrollmentController::class, 'withdraw']);
+
         Route::apiResource('roles', RoleController::class)->only(['index'])->parameters(['roles' => 'role']);
 
         Route::apiResource('areas', AreaController::class)->except(['index', 'show'])->parameters(['areas' => 'area']);
@@ -127,6 +137,11 @@ Route::middleware(['api', 'auth:sanctum', 'is_active'])->group(function () {
 
         Route::patch('enrollment-subjects/{enrollmentSubject}/activate', [EnrollmentSubjectController::class, 'activate']);
         Route::patch('enrollment-subjects/{enrollmentSubject}/deactivate', [EnrollmentSubjectController::class, 'deactivate']);
+
+        // Academic Assignments (Mutaciones exclusivas de Administrador)
+        Route::post('academic-years/{academic_year}/assignments', [AcademicAssignmentController::class, 'store']);
+        Route::put('assignments/{assignment}',                    [AcademicAssignmentController::class, 'update']);
+        Route::delete('assignments/{assignment}',                 [AcademicAssignmentController::class, 'destroy']);
     });
 
     // ==========================================
@@ -135,20 +150,21 @@ Route::middleware(['api', 'auth:sanctum', 'is_active'])->group(function () {
     Route::middleware('role:ADMINISTRADOR,DOCENTE')->group(function () {
         Route::prefix('academic-years/{academic_year}')->group(function () {
             Route::get('assignments', [AcademicAssignmentController::class, 'index']);
-            Route::post('assignments', [AcademicAssignmentController::class, 'store']);
             Route::get('assignment-catalogs', [AssignmentCatalogController::class, 'index']);
             Route::get('periods',  [PeriodController::class, 'index']);
             Route::get('events',  [AcademicEventController::class, 'index']);
             Route::post('events', [AcademicEventController::class, 'store']);
             Route::get('enrollments',  [EnrollmentController::class, 'index']);
-            Route::post('enrollments', [EnrollmentController::class, 'store']);
+            Route::post('enrollments', [EnrollmentController::class, 'store'])->middleware('role:ADMINISTRADOR');
         });
 
         Route::prefix('assignments')->group(function () {
-            Route::get('{assignment}',      [AcademicAssignmentController::class, 'show']);
-            Route::put('{assignment}',      [AcademicAssignmentController::class, 'update']);
-            Route::delete('{assignment}',   [AcademicAssignmentController::class, 'destroy']);
+            Route::get('{assignment}', [AcademicAssignmentController::class, 'show']);
         });
+
+        // Rotations (Consulta autorizada para Docente y Admin)
+        Route::get('rotation-groups/{rotation_group}/students', [RotationGroupController::class, 'getGroupStudents'])->name('rotation-groups.students.index');
+        Route::get('rotation-groups/{rotation_group}/subjects', [RotationGroupSubjectController::class, 'index']);
 
         // Report Cards (Admin and Teacher actions)
         Route::post('report-cards/section/{section}/period/{period}', [ReportCardController::class, 'sectionPeriod']);
@@ -220,16 +236,9 @@ Route::middleware(['api', 'auth:sanctum', 'is_active'])->group(function () {
 
         Route::get('system-settings/key/{key}', [SystemSettingController::class, 'findByKey'])->name('system-settings.by-key');
 
-        Route::apiResource('students', StudentController::class)->except(['destroy']);
-        Route::patch('students/{student}/toggle', [StudentController::class, 'toggle'])->name('students.toggle');
-        Route::put('students/{student}/guardians', [StudentController::class, 'syncGuardians'])->name('students.guardians');
-        
-        Route::apiResource('guardians', GuardianController::class);
-
-        Route::get('enrollments/{enrollment}',              [EnrollmentController::class, 'show']);
-        Route::put('enrollments/{enrollment}',              [EnrollmentController::class, 'update']);
-        Route::delete('enrollments/{enrollment}',           [EnrollmentController::class, 'destroy']);
-        Route::post('enrollments/{enrollment}/withdraw',    [EnrollmentController::class, 'withdraw']);
+        Route::get('students/{student}', [StudentController::class, 'show'])->middleware('role:ADMINISTRADOR,ESTUDIANTE,ACUDIENTE');
+        Route::get('guardians/{guardian}', [GuardianController::class, 'show'])->middleware('role:ADMINISTRADOR,ACUDIENTE');
+        Route::get('enrollments/{enrollment}', [EnrollmentController::class, 'show']);
 
         Route::get('enrollments/{enrollment}/subjects', [EnrollmentSubjectController::class, 'index'])->name('enrollments.subjects.index');
         Route::get('enrollment-subjects/{enrollmentSubject}', [EnrollmentSubjectController::class, 'show'])->name('enrollment-subjects.show');
@@ -239,8 +248,6 @@ Route::middleware(['api', 'auth:sanctum', 'is_active'])->group(function () {
         
         Route::get('period-closings/{periodClosing}', [PeriodClosingController::class, 'show']);
         Route::get('periods/{period}/closing', [PeriodClosingController::class, 'getByPeriod']);
-        Route::get('rotation-groups/{rotation_group}/students', [RotationGroupController::class, 'getGroupStudents'])->name('rotation-groups.students.index');
-        Route::get('rotation-groups/{rotation_group}/subjects', [RotationGroupSubjectController::class, 'index']);
         
         Route::get('enrollments/{enrollment}/attendances', [AttendanceController::class, 'studentHistory']);
         Route::get('enrollments/{enrollment}/attendance-stats', [AttendanceController::class, 'studentStats']);

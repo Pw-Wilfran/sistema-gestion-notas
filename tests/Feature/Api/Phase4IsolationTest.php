@@ -65,8 +65,8 @@ class Phase4IsolationTest extends TestCase
         $subjectA2 = Subject::factory()->create(['institution_id' => $institutionA->id]);
         $courseSubjectA1 = CourseSubject::create(['institution_id' => $institutionA->id, 'course_id' => $courseA->id, 'subject_id' => $subjectA1->id, 'is_active' => true]);
         $courseSubjectA2 = CourseSubject::create(['institution_id' => $institutionA->id, 'course_id' => $courseA->id, 'subject_id' => $subjectA2->id, 'is_active' => true]);
-        $sectionA1 = Section::factory()->create(['institution_id' => $institutionA->id, 'academic_year_id' => $yearA->id, 'course_id' => $courseA->id, 'is_active' => true]);
-        $sectionA2 = Section::factory()->create(['institution_id' => $institutionA->id, 'academic_year_id' => $yearA->id, 'course_id' => $courseA->id, 'is_active' => true]);
+        $sectionA1 = Section::factory()->create(['institution_id' => $institutionA->id, 'academic_year_id' => $yearA->id, 'course_id' => $courseA->id, 'name' => 'SecA1', 'is_active' => true]);
+        $sectionA2 = Section::factory()->create(['institution_id' => $institutionA->id, 'academic_year_id' => $yearA->id, 'course_id' => $courseA->id, 'name' => 'SecA2', 'is_active' => true]);
 
         // Setup Academic Structure B
         $gradingB = GradingSystem::create(['institution_id' => $institutionB->id, 'name' => 'Grade B', 'type' => 'QUANTITATIVE', 'passing_score' => 3.0, 'max_value' => 5.0, 'min_value' => 0.0]);

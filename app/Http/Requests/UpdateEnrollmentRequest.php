@@ -26,9 +26,8 @@ class UpdateEnrollmentRequest extends FormRequest
         $user = $this->user();
 
         return [
-            'student_id'      => ['sometimes', 'integer', Rule::exists('students', 'id')->where('institution_id', $user->institution_id)],
             'section_id'      => ['sometimes', 'integer', Rule::exists('sections', 'id')->where('institution_id', $user->institution_id)],
-            'status'          => ['sometimes', 'in:ACTIVE,WITHDRAWN,TRANSFERRED'],
+            'status'          => ['sometimes', 'in:ACTIVE,WITHDRAWN,INACTIVE,CLOSED'],
             'enrollment_date' => ['sometimes', 'date'],
             'observations'    => ['nullable', 'string', 'max:500'],
         ];

@@ -70,6 +70,10 @@ class StudentService
                 $user->email      = array_key_exists('email', $data) ? $data['email'] : $user->email;
                 $user->username   = $data['username'] ?? $user->username;
 
+                if (array_key_exists('is_active', $data)) {
+                    $user->is_active = (bool) $data['is_active'];
+                }
+
                 if (! empty($data['password'])) {
                     $user->password_hash = Hash::make($data['password']);
                 }

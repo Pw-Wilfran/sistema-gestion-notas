@@ -15,13 +15,22 @@ use App\Models\EnrollmentRotationGroup;
 
 class RotationGroupController extends Controller
 {
-    public function index(): AnonymousResourceCollection
+    public function index(Request $request): AnonymousResourceCollection
     {
         $this->authorize('viewAny', RotationGroup::class);
 
-        $groups = RotationGroup::with(['section'])
-            ->latest()
-            ->paginate(20);
+        $query = RotationGroup::with(['section']);
+
+        if ($request->filled('section_id')) {
+            $query->where('section_id', $request->integer('section_id'));
+        }
+
+        if ($request->has('is_active')) {
+            $query->where('is_active', filter_var($request->is_active, FILTER_VALIDATE_BOOLEAN));
+        }
+
+        $perPage = $request->integer('per_page', 20);
+        $groups = $query->latest()->paginate($perPage);
 
         return RotationGroupResource::collection($groups);
     }
@@ -119,6 +128,16 @@ class RotationGroupController extends Controller
             ->pluck('enrollment_id')
             ->toArray();
 
+        // Obtener enrollment_ids asignados a OTROS grupos de rotación activos en la misma sección
+        $otherGroupEnrollmentIds = EnrollmentRotationGroup::where('rotation_group_id', '!=', $rotationGroup->id)
+            ->where('is_active', true)
+            ->whereHas('rotationGroup', function ($q) use ($rotationGroup) {
+                $q->where('section_id', $rotationGroup->section_id)
+                  ->where('is_active', true);
+            })
+            ->pluck('enrollment_id')
+            ->toArray();
+
         $available = [];
         $assigned = [];
 
@@ -132,7 +151,7 @@ class RotationGroupController extends Controller
 
             if (in_array($enrollment->id, $assignedEnrollmentIds)) {
                 $assigned[] = $studentData;
-            } else {
+            } elseif (!in_array($enrollment->id, $otherGroupEnrollmentIds)) {
                 $available[] = $studentData;
             }
         }
@@ -169,6 +188,24 @@ class RotationGroupController extends Controller
         if ($validCount !== count($enrollmentIds)) {
             return response()->json([
                 'message' => 'Algunos estudiantes enviados no pertenecen a la sección y año de este grupo o no están activos.'
+            ], 422);
+        }
+
+        // H-E-12: Validar exclusividad en la misma sección (no permitir pertenecer a 2 grupos activos simultáneos)
+        $conflictingEnrollmentIds = EnrollmentRotationGroup::where('rotation_group_id', '!=', $rotationGroup->id)
+            ->where('is_active', true)
+            ->whereIn('enrollment_id', $enrollmentIds)
+            ->whereHas('rotationGroup', function ($q) use ($rotationGroup) {
+                $q->where('section_id', $rotationGroup->section_id)
+                  ->where('is_active', true);
+            })
+            ->pluck('enrollment_id')
+            ->toArray();
+
+        if (!empty($conflictingEnrollmentIds)) {
+            return response()->json([
+                'message' => 'Uno o más estudiantes ya pertenecen a otro grupo de rotación activo en esta misma sección.',
+                'conflicting_enrollment_ids' => $conflictingEnrollmentIds,
             ], 422);
         }
 

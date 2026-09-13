@@ -65,6 +65,10 @@ class TeacherService
                 $user->email      = $data['email'] ?? $user->email;
                 $user->username   = $data['username'] ?? $user->username;
 
+                if (array_key_exists('is_active', $data)) {
+                    $user->is_active = (bool) $data['is_active'];
+                }
+
                 if (! empty($data['password'])) {
                     $user->password_hash = Hash::make($data['password']);
                 }
@@ -73,9 +77,9 @@ class TeacherService
 
                 // 2. Actualizar datos del docente
                 $teacher->update([
-                    'document'   => $data['document'],
-                    'phone'      => $data['phone'] ?? null,
-                    'is_active'  => $data['is_active'] ?? $teacher->is_active,
+                    'document'   => array_key_exists('document', $data) ? $data['document'] : $teacher->document,
+                    'phone'      => array_key_exists('phone', $data) ? $data['phone'] : $teacher->phone,
+                    'is_active'  => array_key_exists('is_active', $data) ? $data['is_active'] : $teacher->is_active,
                 ]);
             });
 

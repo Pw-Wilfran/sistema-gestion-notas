@@ -424,6 +424,7 @@ class PeriodClosingOptimizationAndConcurrencyTest extends TestCase
         $service->reopen($env['period']);
 
         $this->assertEquals('ACTIVE', $env['period']->fresh()->status);
+        $this->assertTrue((bool)$env['period']->fresh()->is_active);
         $this->assertFalse(PeriodClosing::where('period_id', $env['period']->id)->exists());
 
         // Verificar auditoría de reapertura
@@ -446,6 +447,27 @@ class PeriodClosingOptimizationAndConcurrencyTest extends TestCase
             $this->fail('Se esperaba ValidationException por año académico cerrado.');
         } catch (ValidationException $e) {
             $this->assertStringContainsString('año académico cerrado', $e->getMessage());
+        }
+
+        // 5. Si existe otro período ACTIVE en el mismo año académico, reabrir debe ser rechazado
+        $env['academicYear']->update(['status' => 'ACTIVE']);
+        $otherPeriod = Period::create([
+            'institution_id' => $env['institution']->id,
+            'academic_year_id' => $env['academicYear']->id,
+            'name' => 'P2',
+            'number' => 2,
+            'percentage' => 25,
+            'start_date' => '2026-04-01',
+            'end_date' => '2026-06-30',
+            'status' => 'ACTIVE',
+            'is_active' => true,
+        ]);
+
+        try {
+            $service->reopen($period);
+            $this->fail('Se esperaba ValidationException porque ya existe otro período activo.');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('Ya existe un período activo', $e->getMessage());
         }
     }
 

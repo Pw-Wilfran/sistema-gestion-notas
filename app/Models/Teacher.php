@@ -42,7 +42,7 @@ class Teacher extends Model
      */
     public function directedSections()
     {
-        return $this->hasMany(Section::class, 'director_teacher_id', 'teacher_id');
+        return $this->hasMany(Section::class, 'director_teacher_id', 'id');
     }
 
     /**

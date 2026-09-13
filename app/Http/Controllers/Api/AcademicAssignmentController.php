@@ -96,7 +96,9 @@ class AcademicAssignmentController extends Controller
 
         $updated = $this->service->update($assignment, $request->validated(), $request->user()->institution_id);
 
-        return response()->json($updated);
+        return response()->json(
+            new AcademicAssignmentResource($this->service->findForDashboard($updated->id))
+        );
     }
 
     /**

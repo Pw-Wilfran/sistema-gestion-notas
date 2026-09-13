@@ -31,23 +31,30 @@ class CourseSubjectService
 
     public function update(CourseSubject $courseSubject, array $data): CourseSubject
     {
-        $this->validateCourseExists($data['course_id']);
-        $this->validateSubjectExists($data['subject_id']);
+        $courseId = $data['course_id'] ?? $courseSubject->course_id;
+        $subjectId = $data['subject_id'] ?? $courseSubject->subject_id;
+
+        if (isset($data['course_id'])) {
+            $this->validateCourseExists($data['course_id']);
+        }
+        if (isset($data['subject_id'])) {
+            $this->validateSubjectExists($data['subject_id']);
+        }
 
         $this->validateUniqueCourseSubject(
-            $data['course_id'],
-            $data['subject_id'],
+            $courseId,
+            $subjectId,
             $courseSubject->id
         );
 
         $courseSubject->update([
-            'course_id'      => $data['course_id'],
-            'subject_id'     => $data['subject_id'],
-            'weekly_hours'   => $data['weekly_hours'],
-            'annual_hours'   => $data['annual_hours'],
-            'passing_score'  => $data['passing_score'],
-            'is_required'    => $data['is_required'],
-            'is_active'      => $data['is_active'] ?? $courseSubject->is_active,
+            'course_id'      => $courseId,
+            'subject_id'     => $subjectId,
+            'weekly_hours'   => $data['weekly_hours'] ?? $courseSubject->weekly_hours,
+            'annual_hours'   => $data['annual_hours'] ?? $courseSubject->annual_hours,
+            'passing_score'  => $data['passing_score'] ?? $courseSubject->passing_score,
+            'is_required'    => array_key_exists('is_required', $data) ? $data['is_required'] : $courseSubject->is_required,
+            'is_active'      => array_key_exists('is_active', $data) ? $data['is_active'] : $courseSubject->is_active,
         ]);
 
         return $courseSubject->fresh();

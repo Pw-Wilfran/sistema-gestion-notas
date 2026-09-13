@@ -128,9 +128,22 @@ class EnrollmentService
         if (isset($data['section_id']) && $data['section_id'] != $enrollment->section_id) {
             $newSection = Section::findOrFail($data['section_id']);
 
+            if ($newSection->institution_id !== $enrollment->institution_id) {
+                throw ValidationException::withMessages([
+                    'section_id' => 'La nueva sección no pertenece a la misma institución de la matrícula.',
+                ]);
+            }
+
             if ($newSection->academic_year_id !== $enrollment->academic_year_id) {
                 throw ValidationException::withMessages([
                     'section_id' => 'La nueva sección no pertenece al mismo año académico de la matrícula.',
+                ]);
+            }
+
+            $currentSection = $enrollment->section;
+            if ($currentSection && $newSection->course_id !== $currentSection->course_id) {
+                throw ValidationException::withMessages([
+                    'section_id' => 'No se puede cambiar la matrícula a una sección de un curso diferente.',
                 ]);
             }
 
@@ -147,6 +160,7 @@ class EnrollmentService
             }
         }
 
+        unset($data['student_id'], $data['academic_year_id']);
         $enrollment->update($data);
 
         return $enrollment->fresh();

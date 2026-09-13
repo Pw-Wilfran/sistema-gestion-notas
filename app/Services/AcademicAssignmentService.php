@@ -205,10 +205,15 @@ class AcademicAssignmentService
         }
 
         if (isset($data['rotation_group_id'])) {
-            $rotationGroup = \App\Models\RotationGroup::select('id', 'institution_id')->findOrFail($data['rotation_group_id']);
+            $rotationGroup = \App\Models\RotationGroup::select('id', 'section_id', 'institution_id')->findOrFail($data['rotation_group_id']);
             if ($rotationGroup->institution_id !== $institutionId) {
                 throw ValidationException::withMessages([
                     'rotation_group_id' => 'Inconsistencia institucional detectada en el grupo de rotación.',
+                ]);
+            }
+            if ($rotationGroup->section_id !== $section->id) {
+                throw ValidationException::withMessages([
+                    'rotation_group_id' => 'El grupo de rotación no pertenece a la sección seleccionada.',
                 ]);
             }
         }
