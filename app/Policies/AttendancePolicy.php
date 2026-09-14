@@ -22,15 +22,17 @@ class AttendancePolicy
             return false;
         }
 
-        // Si es admin o directivo, podría tener permiso global, pero para este caso el 
-        // usuario indica: "El profesor únicamente puede registrar asistencia de sus asignaciones."
-        // Verificamos si el usuario tiene relación teacher y si coincide con el assignment.
+        // El rol ADMINISTRADOR tiene prioridad institucional completa
+        if ($user->isAdmin()) {
+            return true;
+        }
+
+        // Si es docente, únicamente puede gestionar sus propias asignaciones
         if ($user->teacher) {
             return $user->teacher->id === $assignment->teacher_id;
         }
 
-        // Permitimos acceso a admin si tiene el rol en base de datos
-        return $user->hasRole('ADMINISTRADOR') || $user->hasRole('ADMINISTRADOR');
+        return false;
     }
 
     /**

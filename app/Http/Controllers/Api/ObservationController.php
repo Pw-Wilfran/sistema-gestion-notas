@@ -60,7 +60,7 @@ class ObservationController extends Controller
             'students'   => $enrollments->map(function ($enrollment) {
                 return [
                     'enrollment_id' => $enrollment->id,
-                    'student'       => $enrollment->student->full_name,
+                    'student'       => $enrollment->student->user->full_name ?? 'Desconocido',
                     'list_number'   => $enrollment->list_number,
                     'observation'   => $enrollment->observation ? [
                         'id'          => $enrollment->observation->id,
