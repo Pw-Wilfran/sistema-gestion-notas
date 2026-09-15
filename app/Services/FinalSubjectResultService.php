@@ -167,8 +167,8 @@ class FinalSubjectResultService
             // Regla 6: Contar periodos perdidos
             $periodsFailed = $periodResults->where('approval_status', 'FAILED')->count();
 
-            // Regla 7: Determinar aprobación usando CourseSubject.passing_score
-            $passingScore = (float) $courseSubject->passing_score;
+            // Regla 7: Determinar aprobación usando la escala institucional (GradingSystem)
+            $passingScore = (float) ($gradingSystem?->passing_score ?? $courseSubject->passing_score ?? 3.0);
             $isFailed = $finalAverage < $passingScore;
             $approvalStatus = $isFailed ? 'FAILED' : 'APPROVED';
 

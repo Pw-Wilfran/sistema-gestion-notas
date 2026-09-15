@@ -23,7 +23,7 @@ class CourseSubjectService
             'subject_id'     => $data['subject_id'],
             'weekly_hours'   => $data['weekly_hours'],
             'annual_hours'   => $data['annual_hours'],
-            'passing_score'  => $data['passing_score'],
+            'passing_score'  => $data['passing_score'] ?? null,
             'is_required'    => $data['is_required'],
             'is_active'      => true,
         ]);
@@ -52,7 +52,7 @@ class CourseSubjectService
             'subject_id'     => $subjectId,
             'weekly_hours'   => $data['weekly_hours'] ?? $courseSubject->weekly_hours,
             'annual_hours'   => $data['annual_hours'] ?? $courseSubject->annual_hours,
-            'passing_score'  => $data['passing_score'] ?? $courseSubject->passing_score,
+            'passing_score'  => array_key_exists('passing_score', $data) ? $data['passing_score'] : $courseSubject->passing_score,
             'is_required'    => array_key_exists('is_required', $data) ? $data['is_required'] : $courseSubject->is_required,
             'is_active'      => array_key_exists('is_active', $data) ? $data['is_active'] : $courseSubject->is_active,
         ]);

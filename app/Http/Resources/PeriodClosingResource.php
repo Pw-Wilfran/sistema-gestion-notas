@@ -22,6 +22,8 @@ class PeriodClosingResource extends JsonResource
             'closedBy' => new UserResource($this->whenLoaded('closedBy')),
             'closed_at' => $this->closed_at?->toDateTimeString(),
             'observations' => $this->observations,
+            'grades_closed' => (bool) $this->grades_closed,
+            'recoveries_enabled' => (bool) $this->recoveries_enabled,
             'total_students' => $this->total_students,
             'total_results_generated' => $this->total_results_generated,
             'created_at' => $this->created_at?->toDateTimeString(),

@@ -27,7 +27,7 @@ class StoreCourseSubjectRequest extends FormRequest
             'subject_id'    => ['required', 'integer', 'exists:subjects,id'],
             'weekly_hours'  => ['required', 'integer', 'min:1'],
             'annual_hours'  => ['required', 'integer', 'min:1'],
-            'passing_score' => ['required', 'numeric', 'min:0', 'max:10'],
+            'passing_score' => ['nullable', 'numeric', 'min:0'],
             'is_required'   => ['boolean'],
             'is_active'     => ['boolean'],
         ];

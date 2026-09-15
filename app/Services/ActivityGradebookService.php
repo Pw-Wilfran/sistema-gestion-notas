@@ -62,8 +62,8 @@ class ActivityGradebookService
             ],
             'grading_config' => [
                 'min_value'     => $gradingSystem ? (float) $gradingSystem->min_value : 0.0,
-                'max_value'     => $gradingSystem ? (float) $gradingSystem->max_value : 5.0,
-                'passing_score' => $activity->assignment->courseSubject->passing_score ?? $gradingSystem?->passing_score ?? 3.0,
+                'max_value'     => $gradingSystem ? (float) $gradingSystem->max_value : 10.0,
+                'passing_score' => (float) ($gradingSystem?->passing_score ?? $activity->assignment->courseSubject?->passing_score ?? 3.0),
             ],
             'students' => $students
         ];

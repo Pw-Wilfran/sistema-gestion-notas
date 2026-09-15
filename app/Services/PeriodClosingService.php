@@ -281,6 +281,8 @@ class PeriodClosingService
             'observations'            => $observations,
             'total_students'          => $totalStudents,
             'total_results_generated' => $totalResults,
+            'grades_closed'           => true,
+            'recoveries_enabled'      => true,
         ]);
     }
 

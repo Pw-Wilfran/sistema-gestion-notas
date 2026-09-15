@@ -27,7 +27,7 @@ class UpdateCourseSubjectRequest extends FormRequest
             'subject_id'    => ['sometimes', 'integer', 'exists:subjects,id'],
             'weekly_hours'  => ['sometimes', 'integer', 'min:1'],
             'annual_hours'  => ['sometimes', 'integer', 'min:1'],
-            'passing_score' => ['sometimes', 'numeric', 'min:0', 'max:10'],
+            'passing_score' => ['sometimes', 'nullable', 'numeric', 'min:0'],
             'is_required'   => ['sometimes', 'boolean'],
             'is_active'     => ['sometimes', 'boolean'],
         ];

@@ -135,7 +135,7 @@ class PeriodResultService
             ->orderBy('min_score')
             ->get();
 
-        $passingScore = (float) ($assignment->courseSubject?->passing_score ?? $gradingSystem->passing_score ?? 3.0);
+        $passingScore = (float) ($gradingSystem->passing_score ?? $assignment->courseSubject?->passing_score ?? 3.0);
         $decimalPlaces = (int) ($gradingSystem->decimal_places ?? 2);
 
         DB::transaction(function () use (
@@ -383,7 +383,7 @@ class PeriodResultService
             ->first();
 
         // 5. Determinar estado de aprobación
-        $passingScore = $assignment->courseSubject->passing_score ?? $gradingSystem->passing_score ?? 3.0;
+        $passingScore = (float) ($gradingSystem->passing_score ?? $assignment->courseSubject?->passing_score ?? 3.0);
         $approvalStatus = $average >= $passingScore ? 'APPROVED' : 'FAILED';
 
         // 6. Guardar o actualizar el resultado

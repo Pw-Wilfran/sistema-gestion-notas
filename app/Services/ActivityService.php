@@ -34,7 +34,7 @@ class ActivityService
                 'name'             => $data['name'],
                 'type'             => $data['type'],
                 'percentage'       => $data['percentage'],
-                'max_score'        => $data['max_score'] ?? 5.00,
+                'max_score'        => $data['max_score'] ?? ($lockedAssignment->academicYear->gradingSystem?->max_value ?? 10.00),
                 'due_date'         => $data['due_date'] ?? null,
                 'calculation_type' => $data['calculation_type'],
                 'is_active'        => true,
