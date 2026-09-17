@@ -204,10 +204,10 @@ class ReportDataBuilder
             $courseSubject = $result->courseSubject;
             $subjectAssignments = $sectionAssignments->get($courseSubject->id, collect());
 
-            // Priorizar la asignación del grupo de rotación del estudiante o la general de la sección
+            // Priorizar la asignación del grupo de rotación del estudiante, la general de la sección, o la asignación activa de la materia
             $assignment = $subjectAssignments->first(function ($a) use ($studentRotationGroupIds) {
                 return $a->rotation_group_id && $studentRotationGroupIds->contains($a->rotation_group_id);
-            }) ?? $subjectAssignments->firstWhere('rotation_group_id', null);
+            }) ?? $subjectAssignments->firstWhere('rotation_group_id', null) ?? $subjectAssignments->first();
             
             $scores = [];
             $coursePeriodResults = $allPeriodResults->get($result->course_subject_id, collect());

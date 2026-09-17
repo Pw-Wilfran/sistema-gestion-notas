@@ -45,7 +45,7 @@ class AttendanceController extends Controller
         $period = Period::findOrFail($periodId);
 
         // Cargamos los estudiantes activos de esta asignación
-        $enrollments = $assignment->getEnrollments();
+        $enrollments = $assignment->getEnrollments($period->id);
         
         // Cargamos la asistencia para esa fecha
         $attendances = Attendance::where('assignment_id', $assignment->id)

@@ -25,8 +25,17 @@ class AttendanceDayResource extends JsonResource
                 'subject' => $this->resource['assignment']->courseSubject->subject->name ?? null,
             ],
             'period' => [
-                'id'   => $this->resource['period']->id,
-                'name' => $this->resource['period']->name,
+                'id'         => $this->resource['period']->id,
+                'name'       => $this->resource['period']->name,
+                'start_date' => $this->resource['period']->start_date instanceof \DateTimeInterface
+                    ? $this->resource['period']->start_date->format('Y-m-d')
+                    : (string) ($this->resource['period']->start_date ?? ''),
+                'end_date'   => $this->resource['period']->end_date instanceof \DateTimeInterface
+                    ? $this->resource['period']->end_date->format('Y-m-d')
+                    : (string) ($this->resource['period']->end_date ?? ''),
+                'status'     => $this->resource['period']->status instanceof \BackedEnum
+                    ? $this->resource['period']->status->value
+                    : (string) ($this->resource['period']->status ?? ''),
             ],
             'date' => $this->resource['date'],
             'students' => $this->resource['students']->map(function ($enrollment) {

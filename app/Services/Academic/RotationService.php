@@ -53,20 +53,21 @@ class RotationService
             }
 
             // 4. Validar existencia de AcademicAssignment (docente asignado a la materia)
-            // Primero, buscar asignación específica para el grupo de rotación
+            // Prioridad 1: Buscar asignación específica para el grupo de rotación actual
             $assignment = \App\Models\AcademicAssignment::where('course_subject_id', $courseSubjectId)
                 ->where('section_id', $group->section_id)
                 ->where('academic_year_id', $group->section->academic_year_id)
+                ->where('institution_id', $group->institution_id)
                 ->where('rotation_group_id', $groupId)
                 ->where('is_active', true)
                 ->first();
 
-            // Si no hay asignación específica, buscar la genérica para la sección
+            // Prioridad 2: Buscar asignación activa de la misma materia, sección y año (permitiendo cualquier rotation_group_id o NULL)
             if (!$assignment) {
                 $assignment = \App\Models\AcademicAssignment::where('course_subject_id', $courseSubjectId)
                     ->where('section_id', $group->section_id)
                     ->where('academic_year_id', $group->section->academic_year_id)
-                    ->whereNull('rotation_group_id')
+                    ->where('institution_id', $group->institution_id)
                     ->where('is_active', true)
                     ->first();
             }
@@ -92,13 +93,34 @@ class RotationService
             $createdCount = 0;
 
             foreach ($enrollmentIds as $enrollmentId) {
-                // 6. Validar idempotencia (No duplicar asignaciones si ya existe)
-                $exists = EnrollmentSubject::where('enrollment_id', $enrollmentId)
+                // 6. Reconciliación de exclusividad en el período actual:
+                // Desactivar cualquier otra materia rotativa que el estudiante tenga activa en este mismo período.
+                EnrollmentSubject::where('enrollment_id', $enrollmentId)
+                    ->where('period_id', $periodId)
+                    ->where('type', 'ROTATION')
+                    ->where('course_subject_id', '!=', $courseSubjectId)
+                    ->where('is_active', true)
+                    ->update([
+                        'is_active' => false,
+                        'status'    => 'DROPPED',
+                    ]);
+
+                // 7. Idempotencia y asignación de la materia objetivo
+                $existing = EnrollmentSubject::where('enrollment_id', $enrollmentId)
                     ->where('course_subject_id', $courseSubjectId)
                     ->where('period_id', $periodId)
-                    ->exists();
+                    ->first();
 
-                if (!$exists) {
+                if ($existing) {
+                    if (!$existing->is_active || $existing->status !== 'ENROLLED') {
+                        $existing->update([
+                            'is_active'   => true,
+                            'status'      => 'ENROLLED',
+                            'selected_at' => now(),
+                        ]);
+                        $createdCount++;
+                    }
+                } else {
                     EnrollmentSubject::create([
                         'enrollment_id'     => $enrollmentId,
                         'course_subject_id' => $courseSubjectId,

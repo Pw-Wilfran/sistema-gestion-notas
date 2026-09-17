@@ -163,13 +163,55 @@ class AcademicAssignment extends Model
     }
 
     /**
-     * Retorna las matrículas (estudiantes) de esta asignación.
-     * Soporta tanto grupos de rotación como secciones regulares.
-     * Para grupos de rotación, la fuente de verdad es EnrollmentRotationGroup.
+     * Determina si la asignación o materia pertenece al flujo de rotación.
      */
-    public function getEnrollments()
+    public function isRotationSubject(): bool
     {
-        if ($this->rotation_group_id) {
+        if ($this->rotation_group_id !== null) {
+            return true;
+        }
+
+        return \App\Models\RotationGroupSubject::where('course_subject_id', $this->course_subject_id)
+            ->whereHas('rotationGroup', function ($q) {
+                $q->where('section_id', $this->section_id)
+                  ->where('is_active', true);
+            })
+            ->where('is_active', true)
+            ->exists();
+    }
+
+    /**
+     * Retorna las matrículas (estudiantes) de esta asignación.
+     * Soporta tanto grupos de rotación como secciones regulares y resolución contextual por período.
+     * 
+     * - Si se especifica $periodId y la materia es rotativa, la fuente de verdad es EnrollmentSubject (ROTATION).
+     * - Para grupos de rotación sin período especificado, la fuente de verdad es EnrollmentRotationGroup.
+     * - Para secciones regulares, se obtienen las matrículas activas de la sección.
+     */
+    public function getEnrollments(?int $periodId = null)
+    {
+        if ($periodId !== null && $this->isRotationSubject()) {
+            $rotationEnrollmentIds = \App\Models\EnrollmentSubject::where('course_subject_id', $this->course_subject_id)
+                ->where('period_id', $periodId)
+                ->where('type', 'ROTATION')
+                ->where('status', 'ENROLLED')
+                ->where('is_active', true)
+                ->whereHas('enrollment', function ($q) {
+                    $q->where('section_id', $this->section_id)
+                      ->where('academic_year_id', $this->academic_year_id)
+                      ->where('is_active', true);
+                })
+                ->pluck('enrollment_id');
+
+            if ($rotationEnrollmentIds->isNotEmpty()) {
+                return \App\Models\Enrollment::with('student.user')
+                    ->whereIn('id', $rotationEnrollmentIds)
+                    ->where('is_active', true)
+                    ->get();
+            }
+        }
+
+        if ($this->rotation_group_id && $this->rotationGroup) {
             // Fuente de verdad: quién pertenece al grupo de rotación
             $enrollmentIds = $this->rotationGroup
                 ->enrollmentRotationGroups()

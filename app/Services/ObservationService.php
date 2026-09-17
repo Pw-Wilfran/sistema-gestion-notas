@@ -57,7 +57,7 @@ class ObservationService
         // 3. Validación de Enrollments (Fail-fast atómico respetando rotaciones y tenant)
         $requestedEnrollmentIds = collect($observations)->pluck('enrollment_id')->unique()->toArray();
         
-        $eligibleEnrollments = $assignment->getEnrollments()
+        $eligibleEnrollments = $assignment->getEnrollments($periodId)
             ->where('institution_id', $institutionId)
             ->where('academic_year_id', $assignment->academic_year_id)
             ->pluck('id')

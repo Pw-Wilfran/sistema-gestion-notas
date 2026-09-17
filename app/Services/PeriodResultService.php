@@ -97,7 +97,7 @@ class PeriodResultService
         }
 
         // Obtener todos los estudiantes matriculados en esta asignación (soporta grupos de rotación)
-        $enrollments = $assignment->getEnrollments();
+        $enrollments = $assignment->getEnrollments($period->id);
 
         if ($enrollments->isEmpty()) {
             throw ValidationException::withMessages([

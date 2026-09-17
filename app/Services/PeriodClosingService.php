@@ -178,7 +178,7 @@ class PeriodClosingService
             }
 
             // F-001: Universo elegible real de la asignación (respeta grupo de rotación o sección)
-            $relevantEnrollments = $assignment->getEnrollments();
+            $relevantEnrollments = $assignment->getEnrollments($periodId);
 
             if ($relevantEnrollments->isEmpty()) {
                 continue;
@@ -241,7 +241,7 @@ class PeriodClosingService
             }
 
             // Obtener los estudiantes que realmente pertenecen a esta asignación
-            $relevantEnrollments = $assignment->getEnrollments();
+            $relevantEnrollments = $assignment->getEnrollments($periodId);
 
             if ($relevantEnrollments->isEmpty()) {
                 continue;

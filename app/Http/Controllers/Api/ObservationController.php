@@ -37,7 +37,7 @@ class ObservationController extends Controller
         $period = \App\Models\Period::findOrFail($periodId);
 
         // Cargamos los estudiantes activos de esta asignación
-        $enrollments = $assignment->getEnrollments();
+        $enrollments = $assignment->getEnrollments((int) $periodId);
         
         // Cargamos las observaciones para este periodo, docente y materia
         $observations = ReportObservation::where('period_id', $periodId)

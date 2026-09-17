@@ -63,7 +63,7 @@ class ResultService
             'teacher.user:id,first_name,last_name'
         ]);
 
-        $enrollmentIds = $assignment->getEnrollments()->pluck('id');
+        $enrollmentIds = $assignment->getEnrollments($period->id)->pluck('id');
 
         $results = PeriodResult::query()
             ->with([

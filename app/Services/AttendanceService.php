@@ -61,7 +61,7 @@ class AttendanceService
         // 3. Validación de Enrollments (Fail-fast atómico según asignación y grupo)
         $requestedEnrollmentIds = collect($attendances)->pluck('enrollment_id')->unique()->toArray();
         
-        $eligibleEnrollments = $assignment->getEnrollments()
+        $eligibleEnrollments = $assignment->getEnrollments($periodId)
             ->where('institution_id', $institutionId)
             ->where('academic_year_id', $assignment->academic_year_id)
             ->pluck('id')

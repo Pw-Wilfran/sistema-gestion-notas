@@ -70,7 +70,7 @@ class GradeService
             }
 
             // 3. Validación de Enrollments respetando grupos de rotación (Fail-fast atómico)
-            $validEnrollmentIds = $assignment->getEnrollments()->pluck('id')->toArray();
+            $validEnrollmentIds = $assignment->getEnrollments($period->id)->pluck('id')->toArray();
             $requestedEnrollmentIds = collect($grades)->pluck('enrollment_id')->unique()->toArray();
 
             $invalidIds = array_diff($requestedEnrollmentIds, $validEnrollmentIds);

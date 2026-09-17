@@ -9,7 +9,6 @@ use App\Models\Role;
 use App\Models\GradingSystem;
 use App\Models\GradingScale;
 use App\Models\AcademicYear;
-use App\Models\Period;
 use App\Models\SystemSetting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -44,8 +43,8 @@ class TenantRegistrationController extends Controller
             $institution = Institution::create([
                 'name' => $validated['institution_name'],
                 'official_name' => $validated['institution_name'],
-                'email' => $validated['institution_email'],
-                'phone' => $validated['institution_phone'],
+                'email' => $validated['institution_email'] ?? null,
+                'phone' => $validated['institution_phone'] ?? null,
                 'is_active' => true,
             ]);
 
@@ -144,27 +143,6 @@ class TenantRegistrationController extends Controller
             'status' => 'ACTIVE',
             'is_active' => true,
         ]);
-
-        // 4 Periodos base
-        $periods = [
-            ['number' => 1, 'name' => 'Primer Periodo', 'start' => "$currentYear-01-01", 'end' => "$currentYear-03-31"],
-            ['number' => 2, 'name' => 'Segundo Periodo', 'start' => "$currentYear-04-01", 'end' => "$currentYear-06-30"],
-            ['number' => 3, 'name' => 'Tercer Periodo', 'start' => "$currentYear-07-01", 'end' => "$currentYear-09-30"],
-            ['number' => 4, 'name' => 'Cuarto Periodo', 'start' => "$currentYear-10-01", 'end' => "$currentYear-12-31"],
-        ];
-
-        foreach ($periods as $period) {
-            Period::create([
-                'institution_id' => $institutionId,
-                'academic_year_id' => $academicYear->id,
-                'number' => $period['number'],
-                'name' => $period['name'],
-                'percentage' => 25,
-                'start_date' => $period['start'],
-                'end_date' => $period['end'],
-                'status' => 'ACTIVE',
-            ]);
-        }
 
         // Configuración del sistema
         SystemSetting::create([

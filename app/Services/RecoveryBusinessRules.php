@@ -56,7 +56,7 @@ class RecoveryBusinessRules
             ]);
         }
 
-        $validEnrollments = $assignment->getEnrollments()->pluck('id')->toArray();
+        $validEnrollments = $assignment->getEnrollments($periodId)->pluck('id')->toArray();
         
         if (!$enrollment || $enrollment->status !== 'ACTIVE' || !in_array($enrollmentId, $validEnrollments)) {
             throw ValidationException::withMessages(['enrollment_id' => 'El estudiante no tiene una matrícula activa en esta materia.']);

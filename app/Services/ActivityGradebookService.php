@@ -26,7 +26,7 @@ class ActivityGradebookService
     {
         $this->validateOwnership($activity);
 
-        $enrollments = $activity->assignment->getEnrollments();
+        $enrollments = $activity->assignment->getEnrollments($activity->period_id);
         $grades = Grade::where('activity_id', $activity->id)
             ->whereIn('enrollment_id', $enrollments->pluck('id'))
             ->get()
@@ -121,7 +121,7 @@ class ActivityGradebookService
             $upsertData = [];
 
             // Asegurarnos que no inserten notas para estudiantes fuera de la asignación (respeta rotaciones)
-            $validEnrollmentIds = $assignment->getEnrollments()->pluck('id')->toArray();
+            $validEnrollmentIds = $assignment->getEnrollments($activity->period_id)->pluck('id')->toArray();
 
             foreach ($grades as $grade) {
                 if (!in_array($grade['enrollment_id'], $validEnrollmentIds)) {
