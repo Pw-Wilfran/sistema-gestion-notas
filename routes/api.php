@@ -165,6 +165,7 @@ Route::middleware(['api', 'auth:sanctum', 'is_active'])->group(function () {
         // Rotations (Consulta autorizada para Docente y Admin)
         Route::get('rotation-groups/{rotation_group}/students', [RotationGroupController::class, 'getGroupStudents'])->name('rotation-groups.students.index');
         Route::get('rotation-groups/{rotation_group}/subjects', [RotationGroupSubjectController::class, 'index']);
+        Route::get('rotation-groups/{rotation_group}/periods-status', [RotationGroupController::class, 'getPeriodsStatus'])->name('rotation-groups.periods-status');
 
         // Report Cards (Admin and Teacher actions)
         Route::post('report-cards/section/{section}/period/{period}', [ReportCardController::class, 'sectionPeriod']);
@@ -202,10 +203,12 @@ Route::middleware(['api', 'auth:sanctum', 'is_active'])->group(function () {
         Route::patch('recoveries/{recovery}/cancel', [RecoveryController::class, 'cancel']);
         Route::delete('recoveries/{recovery}', [RecoveryController::class, 'destroy']);
 
-        // Calcular resultados
+        // Calcular resultados de período y finales por sección
         Route::post('periods/{period}/calculate-results', [PeriodResultController::class, 'calculate']);
         Route::post('assignments/{assignment}/calculate-results', [PeriodResultController::class, 'calculateAssignment']);
         Route::post('sections/{section}/calculate-results', [PeriodResultController::class, 'calculateSection']);
+        Route::post('sections/{section}/calculate-final-subject-results', [FinalSubjectResultController::class, 'calculate']);
+        Route::post('sections/{section}/calculate-final-results', [FinalResultController::class, 'calculate']);
     });
 
     // ==========================================

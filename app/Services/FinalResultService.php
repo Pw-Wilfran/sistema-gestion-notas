@@ -37,9 +37,9 @@ class FinalResultService
      * @return FinalResult
      * @throws ValidationException|Exception
      */
-    public function calculateForStudent(Enrollment|int $enrollmentInput, ?int $maxFailedAllowed = null): FinalResult
+    public function calculateForStudent(Enrollment|int $enrollmentInput, ?int $maxFailedAllowed = null, ?array $context = null): FinalResult
     {
-        return DB::transaction(function () use ($enrollmentInput, $maxFailedAllowed) {
+        return DB::transaction(function () use ($enrollmentInput, $maxFailedAllowed, $context) {
             $enrollment = ($enrollmentInput instanceof Enrollment)
                 ? $enrollmentInput
                 : Enrollment::with('section.academicYear.gradingSystem', 'student.user')->findOrFail($enrollmentInput);
@@ -51,7 +51,7 @@ class FinalResultService
             $subjectResults = FinalSubjectResult::where('enrollment_id', $enrollment->id)->get();
 
             // Validaciones obligatorias (reglas 2, 3, 14, etc.)
-            $this->validatePrerequisites($enrollment, $academicYear, $subjectResults);
+            $this->validatePrerequisites($enrollment, $academicYear, $subjectResults, $context);
 
             // 2. Calcular promedio general anual (regla 4)
             $finalAverage = $this->calculationService->calculateFinalGeneralAverage($subjectResults);
@@ -119,12 +119,28 @@ class FinalResultService
 
         $maxFailedAllowed = (int) (SystemSetting::where('key', 'max_failed_subjects_for_promotion')->value('value') ?? 1);
 
+        $assignedSubjectIds = \App\Models\AcademicAssignment::where('section_id', $sectionId)
+            ->where('is_active', true)
+            ->pluck('course_subject_id');
+
+        $firstEnrollment = $enrollments->first();
+        $academicYearId = $firstEnrollment?->section?->academic_year_id;
+
+        $openPeriods = $academicYearId ? Period::where('academic_year_id', $academicYearId)->where('status', '!=', 'CLOSED')->exists() : false;
+        $periods = $academicYearId ? Period::where('academic_year_id', $academicYearId)->where('is_active', true)->orderBy('number')->get() : collect();
+
+        $context = [
+            'assignedSubjectIds' => $assignedSubjectIds,
+            'openPeriods' => $openPeriods,
+            'periods' => $periods,
+        ];
+
         $results = [];
         $errors = [];
 
         foreach ($enrollments as $enrollment) {
             try {
-                $results[] = $this->calculateForStudent($enrollment, $maxFailedAllowed);
+                $results[] = $this->calculateForStudent($enrollment, $maxFailedAllowed, $context);
             } catch (Exception $e) {
                 $errors[$enrollment->id] = $e->getMessage();
             }
@@ -197,7 +213,8 @@ class FinalResultService
     protected function validatePrerequisites(
         Enrollment $enrollment,
         \App\Models\AcademicYear $academicYear,
-        Collection $subjectResults
+        Collection $subjectResults,
+        ?array $context = null
     ): void {
         // Regla: Matrícula activa
         if (!$enrollment->is_active) {
@@ -206,15 +223,8 @@ class FinalResultService
             ]);
         }
 
-        // Validar que el año académico NO esté cerrado (si está cerrado, bloquear)
-        if ($academicYear->status === 'CLOSED') {
-            throw ValidationException::withMessages([
-                'academic_year_id' => 'El año académico está cerrado, no se puede recalcular.'
-            ]);
-        }
-
         // Regla14: Año académico listo (al menos todos los periodos cerrados)
-        $openPeriods = Period::where('academic_year_id', $academicYear->id)
+        $openPeriods = $context['openPeriods'] ?? Period::where('academic_year_id', $academicYear->id)
             ->where('status', '!=', 'CLOSED')
             ->exists();
         if ($openPeriods) {
@@ -224,7 +234,7 @@ class FinalResultService
         }
 
         // Regla 3 & P0-D.4: Validar FinalSubjectResult según si la materia es regular o rotativa cursada
-        $periods = Period::where('academic_year_id', $academicYear->id)
+        $periods = $context['periods'] ?? Period::where('academic_year_id', $academicYear->id)
             ->where('is_active', true)
             ->orderBy('number')
             ->get();
@@ -239,9 +249,36 @@ class FinalResultService
 
         $subjectResultsMap = $subjectResults->keyBy('course_subject_id');
 
-        $courseSubjects = CourseSubject::where('course_id', $enrollment->section->course_id)
-            ->active()
-            ->get();
+        // Obtener las CourseSubject asignadas a la sección, matriculadas de rotación o con resultados de período
+        $assignedSubjectIds = $context['assignedSubjectIds'] ?? \App\Models\AcademicAssignment::where('section_id', $enrollment->section_id)
+            ->where('is_active', true)
+            ->pluck('course_subject_id');
+
+        if ($assignedSubjectIds->isNotEmpty()) {
+            $rotationSubjectIds = \App\Models\EnrollmentSubject::where('enrollment_id', $enrollment->id)
+                ->where('type', 'ROTATION')
+                ->where('is_active', true)
+                ->pluck('course_subject_id');
+
+            $periodResultSubjectIds = PeriodResult::where('enrollment_id', $enrollment->id)
+                ->pluck('course_subject_id');
+
+            $allRelevantSubjectIds = $assignedSubjectIds
+                ->concat($rotationSubjectIds)
+                ->concat($periodResultSubjectIds)
+                ->unique()
+                ->filter();
+
+            $courseSubjects = CourseSubject::where('course_id', $enrollment->section->course_id)
+                ->whereIn('id', $allRelevantSubjectIds)
+                ->active()
+                ->get();
+        } else {
+            // Fallback para entornos/tests sin asignaciones ni inscripciones explícitas
+            $courseSubjects = CourseSubject::where('course_id', $enrollment->section->course_id)
+                ->active()
+                ->get();
+        }
 
         foreach ($courseSubjects as $cs) {
             $isRotation = in_array($cs->id, $sectionRotationSubjectIds);

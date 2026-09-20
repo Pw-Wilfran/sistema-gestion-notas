@@ -39,10 +39,10 @@ class BaseDataSeeder extends Seeder
             ['username' => 'admin'],
             [
                 'institution_id' => $institution->id,
-                'first_name' => 'Admin',
-                'last_name' => 'Demo',
+                'first_name' => 'Administrador',
+                'last_name' => 'Sistema',
                 'email' => 'admin@demo.co',
-                'password_hash' => Hash::make('password'),
+                'password_hash' => Hash::make('admin123'),
                 'is_active' => true,
             ]
         );

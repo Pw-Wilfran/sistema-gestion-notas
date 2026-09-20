@@ -13,10 +13,13 @@ class CalculateFinalSubjectResultRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        // Merge route parameters into the request
+        $section = $this->route('section');
+        $academicYear = $this->route('academic_year');
+
+        // Merge route parameters into the request, extracting id if Eloquent model
         $this->merge([
-            'section_id' => $this->route('section'),
-            'academic_year_id' => $this->route('academic_year'),
+            'section_id' => is_object($section) && isset($section->id) ? $section->id : ($this->input('section_id') ?? $section),
+            'academic_year_id' => is_object($academicYear) && isset($academicYear->id) ? $academicYear->id : ($this->input('academic_year_id') ?? $academicYear),
         ]);
     }
 

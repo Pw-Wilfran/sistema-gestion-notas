@@ -236,4 +236,102 @@ class RotationGroupController extends Controller
             'message' => 'Estudiantes sincronizados correctamente.'
         ]);
     }
+
+    /**
+     * Retorna el estado real de rotación por período para el grupo de rotación.
+     */
+    public function getPeriodsStatus(RotationGroup $rotationGroup): JsonResponse
+    {
+        $this->authorize('view', $rotationGroup);
+
+        $section = $rotationGroup->section;
+        if (!$section || !$section->academic_year_id) {
+            return response()->json(['data' => []], 200);
+        }
+
+        $periods = \App\Models\Period::where('academic_year_id', $section->academic_year_id)
+            ->orderBy('number')
+            ->get();
+
+        $groupEnrollmentIds = $rotationGroup->enrollmentRotationGroups()
+            ->where('is_active', true)
+            ->pluck('enrollment_id');
+
+        $rotationGroupSubjects = $rotationGroup->rotationGroupSubjects()
+            ->with('courseSubject.subject')
+            ->get();
+
+        $result = [];
+
+        foreach ($periods as $period) {
+            $activeES = \App\Models\EnrollmentSubject::whereIn('enrollment_id', $groupEnrollmentIds)
+                ->where('period_id', $period->id)
+                ->where('type', 'ROTATION')
+                ->where('status', 'ENROLLED')
+                ->where('is_active', true)
+                ->with('courseSubject.subject')
+                ->get();
+
+            $uniqueCsIds = $activeES->pluck('course_subject_id')->unique();
+
+            if ($activeES->isEmpty()) {
+                $status = 'PENDING';
+                $statusLabel = 'Pendiente';
+                $csId = null;
+                $subjectName = null;
+                $rotationOrder = null;
+                $isUniform = true;
+                $distribution = [];
+            } elseif ($uniqueCsIds->count() === 1) {
+                $csId = $uniqueCsIds->first();
+                $esFirst = $activeES->first();
+                $subjectName = $esFirst->courseSubject?->subject?->name ?? ('Materia #' . $csId);
+                $rgs = $rotationGroupSubjects->firstWhere('course_subject_id', $csId);
+                $rotationOrder = $rgs?->rotation_order;
+                $status = 'APPLIED';
+                $statusLabel = 'Aplicada';
+                $isUniform = true;
+                $distribution = [
+                    [
+                        'course_subject_id' => $csId,
+                        'subject_name'      => $subjectName,
+                        'count'             => $activeES->count(),
+                    ]
+                ];
+            } else {
+                $status = 'MIXED';
+                $statusLabel = 'Asignación no uniforme';
+                $csId = null;
+                $subjectName = 'Mixto';
+                $rotationOrder = null;
+                $isUniform = false;
+                $distribution = $activeES->groupBy('course_subject_id')->map(function ($items, $idKey) {
+                    return [
+                        'course_subject_id' => (int) $idKey,
+                        'subject_name'      => $items->first()->courseSubject?->subject?->name ?? ('Materia #' . $idKey),
+                        'count'             => $items->count(),
+                    ];
+                })->values()->toArray();
+            }
+
+            $result[] = [
+                'period_id'         => $period->id,
+                'period_number'     => $period->number,
+                'period_name'       => $period->name,
+                'period_status'     => $period->status,
+                'can_modify'        => $period->status !== 'CLOSED',
+                'status'            => $status,
+                'status_label'      => $statusLabel,
+                'course_subject_id' => $csId,
+                'subject_name'      => $subjectName,
+                'rotation_order'    => $rotationOrder,
+                'is_uniform'        => $isUniform,
+                'enrolled_count'    => $activeES->count(),
+                'total_students'    => $groupEnrollmentIds->count(),
+                'distribution'      => $distribution,
+            ];
+        }
+
+        return response()->json(['data' => $result]);
+    }
 }

@@ -212,15 +212,41 @@ class FinalSubjectResultService
      * @return array Results and errors
      * @throws Exception
      */
-    public function calculateAllForStudent(int $enrollmentId, bool $calculateRankings = true): array
+    public function calculateAllForStudent(int $enrollmentId, bool $calculateRankings = true, ?\Illuminate\Support\Collection $sectionAssignedSubjectIds = null): array
     {
         $enrollment = Enrollment::with('section.academicYear')->findOrFail($enrollmentId);
         $academicYear = $enrollment->section->academicYear;
 
-        // Obtener todas las CourseSubject del grado de la sección
-        $courseSubjects = CourseSubject::where('course_id', $enrollment->section->course_id)
-            ->active()
-            ->get();
+        // Obtener las CourseSubject asignadas a la sección, matriculadas o con resultados de período
+        $assignedSubjectIds = $sectionAssignedSubjectIds ?? \App\Models\AcademicAssignment::where('section_id', $enrollment->section_id)
+            ->where('is_active', true)
+            ->pluck('course_subject_id');
+
+        if ($assignedSubjectIds->isNotEmpty()) {
+            $rotationSubjectIds = \App\Models\EnrollmentSubject::where('enrollment_id', $enrollment->id)
+                ->where('type', 'ROTATION')
+                ->where('is_active', true)
+                ->pluck('course_subject_id');
+
+            $periodResultSubjectIds = PeriodResult::where('enrollment_id', $enrollment->id)
+                ->pluck('course_subject_id');
+
+            $allRelevantSubjectIds = $assignedSubjectIds
+                ->concat($rotationSubjectIds)
+                ->concat($periodResultSubjectIds)
+                ->unique()
+                ->filter();
+
+            $courseSubjects = CourseSubject::where('course_id', $enrollment->section->course_id)
+                ->whereIn('id', $allRelevantSubjectIds)
+                ->active()
+                ->get();
+        } else {
+            // Fallback para entornos/tests sin asignaciones explícitas en la sección
+            $courseSubjects = CourseSubject::where('course_id', $enrollment->section->course_id)
+                ->active()
+                ->get();
+        }
 
         $results = [];
         $errors = [];
@@ -260,9 +286,13 @@ class FinalSubjectResultService
         $section = \App\Models\Section::findOrFail($sectionId);
         $enrollments = Enrollment::where('section_id', $sectionId)->active()->get();
 
+        $assignedSubjectIds = \App\Models\AcademicAssignment::where('section_id', $sectionId)
+            ->where('is_active', true)
+            ->pluck('course_subject_id');
+
         // 1. Calcular resultados de materias para todos los estudiantes sin recalcular ranking en cada iteración
         foreach ($enrollments as $enrollment) {
-            $this->calculateAllForStudent($enrollment->id, calculateRankings: false);
+            $this->calculateAllForStudent($enrollment->id, calculateRankings: false, sectionAssignedSubjectIds: $assignedSubjectIds);
         }
 
         // 2. Calcular rankings una sola vez por cada materia del curso de la sección
@@ -358,13 +388,6 @@ class FinalSubjectResultService
         if (!$academicYear->gradingSystem) {
             throw ValidationException::withMessages([
                 'academic_year_id' => 'No hay sistema de calificación configurado para este año académico.'
-            ]);
-        }
-
-        // Validar que el año académico NO esté cerrado (si está cerrado, bloquear)
-        if ($academicYear->status === 'CLOSED') {
-            throw ValidationException::withMessages([
-                'academic_year_id' => 'El año académico está cerrado, no se puede recalcular.'
             ]);
         }
 

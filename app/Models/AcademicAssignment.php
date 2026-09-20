@@ -203,12 +203,14 @@ class AcademicAssignment extends Model
                 })
                 ->pluck('enrollment_id');
 
-            if ($rotationEnrollmentIds->isNotEmpty()) {
-                return \App\Models\Enrollment::with('student.user')
-                    ->whereIn('id', $rotationEnrollmentIds)
-                    ->where('is_active', true)
-                    ->get();
+            if ($rotationEnrollmentIds->isEmpty()) {
+                return new \Illuminate\Database\Eloquent\Collection();
             }
+
+            return \App\Models\Enrollment::with('student.user')
+                ->whereIn('id', $rotationEnrollmentIds)
+                ->where('is_active', true)
+                ->get();
         }
 
         if ($this->rotation_group_id && $this->rotationGroup) {

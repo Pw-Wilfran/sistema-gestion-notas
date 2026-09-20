@@ -14,23 +14,24 @@ class StudentGuardianSeeder extends Seeder
         $students = Student::all();
         $guardians = Guardian::all();
 
-        foreach ($students as $index => $student) {
-            // Assign 1 or 2 guardians per student
-            $numGuardians = rand(1, 2);
-            $selectedGuardians = $guardians->random($numGuardians);
+        if ($students->isEmpty() || $guardians->isEmpty()) {
+            return;
+        }
 
-            foreach ($selectedGuardians as $gIndex => $guardian) {
-                StudentGuardian::updateOrCreate(
-                    [
-                        'student_id'  => $student->id,
-                        'guardian_id' => $guardian->id,
-                    ],
-                    [
-                        'is_primary' => $gIndex === 0, // first guardian is primary
-                        'is_active'  => true,
-                    ]
-                );
-            }
+        $guardianCount = $guardians->count();
+
+        foreach ($students as $index => $student) {
+            $guardian = $guardians[$index % $guardianCount];
+            StudentGuardian::updateOrCreate(
+                [
+                    'student_id'  => $student->id,
+                    'guardian_id' => $guardian->id,
+                ],
+                [
+                    'is_primary' => true,
+                    'is_active'  => true,
+                ]
+            );
         }
     }
 }

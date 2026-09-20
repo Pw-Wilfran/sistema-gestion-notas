@@ -57,7 +57,7 @@ class AcademicAssignmentResource extends JsonResource
 
             'is_active'  => $this->is_active,
         ];
-        
+
         if ($this->relationLoaded('activities')) {
             $data['activities'] = ActivityResource::collection($this->activities);
         }
@@ -65,7 +65,7 @@ class AcademicAssignmentResource extends JsonResource
         if ($this->relationLoaded('academicYear') && $this->academicYear && $this->academicYear->relationLoaded('periods')) {
             $periods = $this->academicYear->periods;
             $currentPeriod = $periods->firstWhere('status', 'ACTIVE');
-            
+
             if ($currentPeriod) {
                 $data['current_period'] = [
                     'id' => $currentPeriod->id,
@@ -122,4 +122,3 @@ class AcademicAssignmentResource extends JsonResource
         return $data;
     }
 }
-

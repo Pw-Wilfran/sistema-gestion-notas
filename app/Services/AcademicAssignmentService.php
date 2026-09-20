@@ -94,15 +94,15 @@ class AcademicAssignmentService
         $perPage = min($perPage, 100);
 
         $query = AcademicAssignment::with([
-                // Eager loading selectivo — solo columnas necesarias para la tabla
-                'teacher:id,user_id,document',
-                'teacher.user:id,first_name,last_name',
-                'section:id,course_id,name',          // course_id incluido para filtrado local en Angular
-                'section.course:id,name',
-                'courseSubject:id,course_id,subject_id,weekly_hours',
-                'courseSubject.subject:id,name,code',
-                'rotationGroup:id,name',
-            ])
+            // Eager loading selectivo — solo columnas necesarias para la tabla
+            'teacher:id,user_id,document',
+            'teacher.user:id,first_name,last_name',
+            'section:id,course_id,name',          // course_id incluido para filtrado local en Angular
+            'section.course:id,name',
+            'courseSubject:id,course_id,subject_id,weekly_hours',
+            'courseSubject.subject:id,name,code',
+            'rotationGroup:id,name',
+        ])
             ->forYear($academicYearId);
 
         if (isset($filters['is_active'])) {
@@ -127,17 +127,17 @@ class AcademicAssignmentService
 
         if (!empty($filters['search'])) {
             $search = $filters['search'];
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 // Search in teacher name
-                $q->whereHas('teacher.user', function($q2) use ($search) {
+                $q->whereHas('teacher.user', function ($q2) use ($search) {
                     $q2->where('first_name', 'like', "%{$search}%")
-                       ->orWhere('last_name', 'like', "%{$search}%");
+                        ->orWhere('last_name', 'like', "%{$search}%");
                 })
-                // Search in subject name or code
-                ->orWhereHas('courseSubject.subject', function($q2) use ($search) {
-                    $q2->where('name', 'like', "%{$search}%")
-                       ->orWhere('code', 'like', "%{$search}%");
-                });
+                    // Search in subject name or code
+                    ->orWhereHas('courseSubject.subject', function ($q2) use ($search) {
+                        $q2->where('name', 'like', "%{$search}%")
+                            ->orWhere('code', 'like', "%{$search}%");
+                    });
             });
         }
 
@@ -157,15 +157,15 @@ class AcademicAssignmentService
             'academicYear:id,year',
             'academicYear.periods' => function ($q) {
                 $q->select('id', 'academic_year_id', 'name', 'number', 'status')
-                  ->where('is_active', true)
-                  ->orderBy('number');
+                    ->where('is_active', true)
+                    ->orderBy('number');
             },
         ])
-        ->withCount([
-            'activities as activities_count' => fn($q) => $q->active(),
-            'grades as grades_registered' // This uses the hasManyThrough relation
-        ])
-        ->findOrFail($id);
+            ->withCount([
+                'activities as activities_count' => fn($q) => $q->active(),
+                'grades as grades_registered' // This uses the hasManyThrough relation
+            ])
+            ->findOrFail($id);
     }
 
 
@@ -195,10 +195,12 @@ class AcademicAssignmentService
         $courseSubject = CourseSubject::select('id', 'course_id', 'institution_id')->findOrFail($data['course_subject_id']);
         $section = Section::select('id', 'course_id', 'academic_year_id', 'institution_id')->findOrFail($data['section_id']);
 
-        if ($teacher->institution_id !== $institutionId ||
+        if (
+            $teacher->institution_id !== $institutionId ||
             $courseSubject->institution_id !== $institutionId ||
             $section->institution_id !== $institutionId ||
-            $year->institution_id !== $institutionId) {
+            $year->institution_id !== $institutionId
+        ) {
             throw ValidationException::withMessages([
                 'general' => 'Inconsistencia institucional detectada.',
             ]);

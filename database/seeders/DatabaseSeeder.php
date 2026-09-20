@@ -2,13 +2,14 @@
 
 namespace Database\Seeders;
 
-// use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
     /**
      * Seed the application's database.
+     * Modo limpio: genera institución, admin, períodos, escalas, áreas,
+     * 18 materias, cursos de 6° a 11°, docentes sin asignar, estudiantes sin matricular y acudientes.
      */
     public function run(): void
     {
@@ -29,13 +30,6 @@ class DatabaseSeeder extends Seeder
             StudentSeeder::class,
             GuardianSeeder::class,
             StudentGuardianSeeder::class,
-            EnrollmentSeeder::class,
-            EnrollmentSubjectSeeder::class,
-            RotationSeeder::class,
-            ActivitySeeder::class,
-            GradeSeeder::class,
-            AttendanceSeeder::class,
-            ReportObservationSeeder::class,
         ]);
     }
 }
