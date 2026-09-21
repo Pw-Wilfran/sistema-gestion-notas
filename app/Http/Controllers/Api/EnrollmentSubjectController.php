@@ -16,12 +16,13 @@ class EnrollmentSubjectController extends Controller
 
     public function index(Enrollment $enrollment)
     {
+        $this->authorize('view', $enrollment);
+
         $subjects = $enrollment
             ->enrollmentSubjects()
             ->with([
                 'courseSubject.subject',
                 'courseSubject.course',
-                'rotationGroup',
             ])
             ->get();
 
@@ -40,7 +41,6 @@ class EnrollmentSubjectController extends Controller
         return new EnrollmentSubjectResource(
             $subject->load([
                 'courseSubject.subject',
-                'rotationGroup'
             ])
         );
     }
@@ -55,7 +55,6 @@ class EnrollmentSubjectController extends Controller
         return new EnrollmentSubjectResource(
             $subject->load([
                 'courseSubject.subject',
-                'rotationGroup'
             ])
         );
     }
@@ -67,7 +66,6 @@ class EnrollmentSubjectController extends Controller
             $enrollmentSubject->load([
                 'enrollment',
                 'courseSubject.subject',
-                'rotationGroup'
             ])
         );
     }

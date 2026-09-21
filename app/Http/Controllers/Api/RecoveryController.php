@@ -65,7 +65,7 @@ class RecoveryController extends Controller
         $periodId = $request->period_id;
         $period = \App\Models\Period::findOrFail($periodId);
 
-        $assignment->load(['courseSubject.subject', 'section']);
+        $assignment->load(['courseSubject.subject', 'section', 'academicYear.gradingSystem']);
 
         // Validar que el periodo está cerrado y las recuperaciones habilitadas
         $periodClosing = PeriodClosing::where('period_id', $periodId)->first();
@@ -76,7 +76,7 @@ class RecoveryController extends Controller
             ], 403);
         }
 
-        $gradingSystem = $assignment->section->academicYear->gradingSystem;
+        $gradingSystem = $assignment->academicYear?->gradingSystem ?? $assignment->section?->academicYear?->gradingSystem;
         $passingScore = $gradingSystem ? (float) $gradingSystem->passing_score : 3.0;
 
         $failedResults = PeriodResult::with('enrollment.student.user')
@@ -118,6 +118,12 @@ class RecoveryController extends Controller
             'period' => [
                 'id' => $period->id,
                 'name' => $period->name
+            ],
+            'grading_system' => [
+                'min_score'      => $gradingSystem ? (float) $gradingSystem->min_value : 0.0,
+                'max_score'      => $gradingSystem ? (float) $gradingSystem->max_value : 5.0,
+                'passing_score'  => $passingScore,
+                'decimal_places' => $gradingSystem ? (int) $gradingSystem->decimal_places : 2,
             ],
             'summary' => [
                 'failed_students' => $totalFailed,

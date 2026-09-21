@@ -108,11 +108,23 @@ class EnrollmentResource extends JsonResource
         // withCount cargados desde el controller (evita N+1)
         if (isset($this->grades_count)) {
             return $this->grades_count > 0
-                || ($this->attendances_count ?? 0) > 0;
+                || ($this->attendances_count ?? 0) > 0
+                || ($this->period_results_count ?? 0) > 0
+                || ($this->final_subject_results_count ?? 0) > 0
+                || ($this->final_result_count ?? 0) > 0
+                || ($this->report_cards_count ?? 0) > 0
+                || ($this->recoveries_count ?? 0) > 0
+                || ($this->report_observations_count ?? 0) > 0;
         }
 
         // Fallback si no viene el count
         return $this->grades()->exists()
-            || $this->attendances()->exists();
+            || $this->attendances()->exists()
+            || $this->periodResults()->exists()
+            || $this->finalSubjectResults()->exists()
+            || $this->finalResult()->exists()
+            || $this->reportCards()->exists()
+            || $this->recoveries()->exists()
+            || $this->reportObservations()->exists();
     }
 }

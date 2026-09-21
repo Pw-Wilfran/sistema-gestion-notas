@@ -47,6 +47,26 @@ class AcademicAssignmentResource extends JsonResource
                 'year' => $this->academicYear->year,
             ]),
 
+            'grading_system' => $this->when(
+                $this->relationLoaded('academicYear') && $this->academicYear,
+                function () {
+                    $gs = $this->academicYear->gradingSystem;
+
+                    if (!$gs) {
+                        return null;
+                    }
+
+                    return [
+                        'id'             => $gs->id,
+                        'name'           => $gs->name,
+                        'min_score'      => (float) $gs->min_value,
+                        'max_score'      => (float) $gs->max_value,
+                        'passing_score'  => (float) $gs->passing_score,
+                        'decimal_places' => (int) $gs->decimal_places,
+                    ];
+                }
+            ),
+
             'rotation_group' => $this->when(
                 $this->relationLoaded('rotationGroup'),
                 $this->rotationGroup ? [

@@ -154,7 +154,8 @@ class AcademicAssignmentService
             'courseSubject.course:id,name',
             'rotationGroup:id,name',
             'section:id,course_id,name',
-            'academicYear:id,year',
+            'academicYear:id,year,grading_system_id',
+            'academicYear.gradingSystem',
             'academicYear.periods' => function ($q) {
                 $q->select('id', 'academic_year_id', 'name', 'number', 'status')
                     ->where('is_active', true)

@@ -65,7 +65,20 @@ class EnrollmentService
                 ]);
             }
 
-            // 4. El estudiante no puede tener otra matrícula en el mismo año
+            // 5. Estado Activo: Estudiante y sección deben estar activos
+            if (!$student->is_active) {
+                throw ValidationException::withMessages([
+                    'student_id' => 'No se puede matricular a un estudiante inactivo.',
+                ]);
+            }
+
+            if (!$section->is_active) {
+                throw ValidationException::withMessages([
+                    'section_id' => 'No se puede matricular en una sección inactiva.',
+                ]);
+            }
+
+            // 6. El estudiante no puede tener otra matrícula en el mismo año
             $exists = Enrollment::where('student_id', $data['student_id'])
                 ->where('academic_year_id', $academicYear->id)
                 ->exists();
@@ -76,7 +89,7 @@ class EnrollmentService
                 ]);
             }
 
-            // 5. La sección no puede estar sobre su capacidad
+            // 7. La sección no puede estar sobre su capacidad
             $currentStudents = Enrollment::where('section_id', $section->id)
                 ->where('status', 'ACTIVE')
                 ->count();
@@ -201,6 +214,11 @@ class EnrollmentService
     {
         return !$enrollment->grades()->exists()
             && !$enrollment->attendances()->exists()
-            && !$enrollment->periodResults()->exists();
+            && !$enrollment->periodResults()->exists()
+            && !$enrollment->finalSubjectResults()->exists()
+            && !$enrollment->finalResult()->exists()
+            && !$enrollment->reportCards()->exists()
+            && !$enrollment->recoveries()->exists()
+            && !$enrollment->reportObservations()->exists();
     }
 }

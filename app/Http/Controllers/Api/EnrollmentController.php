@@ -38,15 +38,30 @@ class EnrollmentController extends Controller
 
         $query = Enrollment::where('academic_year_id', $academicYear->id)
             ->with(['student.user', 'section.course'])
-            ->withCount(['grades', 'attendances'])
+            ->withCount([
+                'grades',
+                'attendances',
+                'periodResults',
+                'finalSubjectResults',
+                'finalResult',
+                'reportCards',
+                'recoveries',
+                'reportObservations',
+            ])
             ->when($sectionId, fn($q) => $q->where('section_id', $sectionId))
             ->when($courseId,  fn($q) => $q->whereHas('section', fn($q) => $q->where('course_id', $courseId)))
             ->when($status,    fn($q) => $q->where('status', $status))
-            ->when($search,    fn($q) => $q->whereHas('student.user', function ($q) use ($search) {
-                $q->where('first_name', 'like', "%{$search}%")
-                  ->orWhere('last_name', 'like', "%{$search}%")
-                  ->orWhere('document', 'like', "%{$search}%")
-                  ->orWhereRaw("CONCAT(first_name, ' ', last_name) LIKE ?", ["%{$search}%"]);
+            ->when($search, fn($q) => $q->whereHas('student', function ($sq) use ($search) {
+                $sq->where('document', 'like', "%{$search}%")
+                   ->orWhereHas('user', function ($uq) use ($search) {
+                       $concat = \Illuminate\Support\Facades\DB::connection()->getDriverName() === 'sqlite'
+                           ? "first_name || ' ' || last_name"
+                           : "CONCAT(first_name, ' ', last_name)";
+
+                       $uq->where('first_name', 'like', "%{$search}%")
+                          ->orWhere('last_name', 'like', "%{$search}%")
+                          ->orWhereRaw("{$concat} LIKE ?", ["%{$search}%"]);
+                   });
             }))
             ->orderBy('list_number');
 
@@ -120,6 +135,16 @@ class EnrollmentController extends Controller
             'section.course',
             'academicYear',
             'enrollmentSubjects.courseSubject.subject',
+        ]);
+        $enrollment->loadCount([
+            'grades',
+            'attendances',
+            'periodResults',
+            'finalSubjectResults',
+            'finalResult',
+            'reportCards',
+            'recoveries',
+            'reportObservations',
         ]);
 
         return response()->json(
