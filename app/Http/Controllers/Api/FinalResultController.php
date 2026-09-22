@@ -29,22 +29,31 @@ class FinalResultController extends Controller
             $data = $request->validated();
             $response = ['message' => '', 'results' => null, 'errors' => null];
 
-            if ($request->filled('academic_year_id')) {
-                $academicYear = \App\Models\AcademicYear::findOrFail($data['academic_year_id']);
-                if ($request->user()->institution_id !== null && $academicYear->institution_id !== $request->user()->institution_id) {
-                    abort(403, 'No autorizado para este año académico.');
-                }
-                $result = $this->finalService->calculateForAcademicYear($academicYear->id);
-                $response['message'] = 'Resultados finales calculados para el año académico.';
-                $response['results'] = $result['results'];
-                $response['errors'] = $result['errors'];
-            } elseif ($request->filled('section_id')) {
-                $section = \App\Models\Section::with('course')->findOrFail($data['section_id']);
+            if ($request->route('section')) {
+                $sectionId = $request->route('section') instanceof \App\Models\Section
+                    ? $request->route('section')->id
+                    : $request->route('section');
+                $section = \App\Models\Section::with('course')->findOrFail($sectionId);
                 if (!app(\App\Policies\ResultPolicy::class)->calculateSection($request->user(), $section)) {
                     abort(403, 'No tienes permiso para calcular resultados de esta sección.');
                 }
                 $result = $this->finalService->calculateForSection($section->id);
                 $response['message'] = 'Resultados finales y ranking calculados para la sección.';
+                $response['results'] = $result['results'];
+                $response['errors'] = $result['errors'];
+            } elseif ($request->route('academic_year')) {
+                if (!$request->user()->isAdmin()) {
+                    abort(403, 'Solo los administradores pueden calcular el año académico completo.');
+                }
+                $academicYearId = $request->route('academic_year') instanceof \App\Models\AcademicYear
+                    ? $request->route('academic_year')->id
+                    : $request->route('academic_year');
+                $academicYear = \App\Models\AcademicYear::findOrFail($academicYearId);
+                if ($request->user()->institution_id !== null && $academicYear->institution_id !== $request->user()->institution_id) {
+                    abort(403, 'No autorizado para este año académico.');
+                }
+                $result = $this->finalService->calculateForAcademicYear($academicYear->id);
+                $response['message'] = 'Resultados finales calculados para el año académico.';
                 $response['results'] = $result['results'];
                 $response['errors'] = $result['errors'];
             } elseif ($request->filled('enrollment_id')) {
@@ -63,6 +72,27 @@ class FinalResultController extends Controller
                 $result = $this->finalService->calculateForStudent($enrollment->id);
                 $response['message'] = 'Resultado final calculado para el estudiante.';
                 $response['results'] = $result;
+            } elseif ($request->filled('section_id')) {
+                $section = \App\Models\Section::with('course')->findOrFail($data['section_id']);
+                if (!app(\App\Policies\ResultPolicy::class)->calculateSection($request->user(), $section)) {
+                    abort(403, 'No tienes permiso para calcular resultados de esta sección.');
+                }
+                $result = $this->finalService->calculateForSection($section->id);
+                $response['message'] = 'Resultados finales y ranking calculados para la sección.';
+                $response['results'] = $result['results'];
+                $response['errors'] = $result['errors'];
+            } elseif ($request->filled('academic_year_id')) {
+                if (!$request->user()->isAdmin()) {
+                    abort(403, 'Solo los administradores pueden calcular el año académico completo.');
+                }
+                $academicYear = \App\Models\AcademicYear::findOrFail($data['academic_year_id']);
+                if ($request->user()->institution_id !== null && $academicYear->institution_id !== $request->user()->institution_id) {
+                    abort(403, 'No autorizado para este año académico.');
+                }
+                $result = $this->finalService->calculateForAcademicYear($academicYear->id);
+                $response['message'] = 'Resultados finales calculados para el año académico.';
+                $response['results'] = $result['results'];
+                $response['errors'] = $result['errors'];
             } else {
                 return response()->json(['message' => 'Debe proporcionar academic_year_id, section_id o enrollment_id.'], 422);
             }

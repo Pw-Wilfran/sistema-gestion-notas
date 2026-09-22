@@ -56,6 +56,16 @@ class ResultPolicy
                 ->exists();
         }
 
+        if ($user->isStudent()) {
+            return $user->student && $user->student->id === $enrollment->student_id;
+        }
+
+        if ($user->isGuardian()) {
+            return $user->guardian?->students()
+                ->where('students.id', $enrollment->student_id)
+                ->exists() ?? false;
+        }
+
         return false;
     }
 
@@ -88,6 +98,10 @@ class ResultPolicy
      */
     public function calculateSection(User $user, Section $section): bool
     {
+        if (($section->course?->institution_id ?? $section->institution_id) !== $user->institution_id) {
+            return false;
+        }
+
         if ($user->hasRole(['ADMINISTRADOR'])) {
             return true;
         }

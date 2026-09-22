@@ -115,11 +115,7 @@ Route::middleware(['api', 'auth:sanctum', 'is_active'])->group(function () {
         Route::delete('events/{academicEvent}',  [AcademicEventController::class, 'destroy']);
         
         // Final Results Calculation
-        Route::post('final-subject-results/calculate', [FinalSubjectResultController::class, 'calculate']);
-        Route::post('sections/{section}/calculate-final-subject-results', [FinalSubjectResultController::class, 'calculate']);
         Route::post('academic-years/{academic_year}/calculate-final-subject-results', [FinalSubjectResultController::class, 'calculate']);
-        Route::post('final-results/calculate', [FinalResultController::class, 'calculate']);
-        Route::post('sections/{section}/calculate-final-results', [FinalResultController::class, 'calculate']);
         Route::post('academic-years/{academic_year}/calculate-final-results', [FinalResultController::class, 'calculate']);
         
         // Report Cards (Admin actions)
@@ -208,6 +204,8 @@ Route::middleware(['api', 'auth:sanctum', 'is_active'])->group(function () {
         Route::post('assignments/{assignment}/calculate-results', [PeriodResultController::class, 'calculateAssignment']);
         Route::post('sections/{section}/calculate-results', [PeriodResultController::class, 'calculateSection']);
         Route::post('sections/{section}/calculate-final-subject-results', [FinalSubjectResultController::class, 'calculate']);
+        Route::post('final-subject-results/calculate', [FinalSubjectResultController::class, 'calculate']);
+        Route::post('final-results/calculate', [FinalResultController::class, 'calculate']);
         Route::post('sections/{section}/calculate-final-results', [FinalResultController::class, 'calculate']);
     });
 
