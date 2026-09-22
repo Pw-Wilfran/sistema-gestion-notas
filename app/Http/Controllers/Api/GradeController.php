@@ -112,10 +112,14 @@ class GradeController extends Controller
 
             // Evitar promedios huérfanos/desfasados si el estudiante queda sin notas completas
             if ($courseSubjectId) {
-                \App\Models\PeriodResult::where('enrollment_id', $enrollmentId)
+                $periodResult = \App\Models\PeriodResult::where('enrollment_id', $enrollmentId)
                     ->where('period_id', $periodId)
                     ->where('course_subject_id', $courseSubjectId)
-                    ->delete();
+                    ->first();
+
+                if ($periodResult) {
+                    $periodResult->delete();
+                }
             }
 
             // Recalcular resultados del periodo atómicamente tras la eliminación
