@@ -34,12 +34,18 @@ class FinalResultService
      * Calcula y guarda el resultado final anual global de un estudiante.
      * @param Enrollment|int $enrollmentInput
      * @param int|null $maxFailedAllowed
+     * @param array|null $context
+     * @param bool $calculateRanking
      * @return FinalResult
      * @throws ValidationException|Exception
      */
-    public function calculateForStudent(Enrollment|int $enrollmentInput, ?int $maxFailedAllowed = null, ?array $context = null): FinalResult
-    {
-        return DB::transaction(function () use ($enrollmentInput, $maxFailedAllowed, $context) {
+    public function calculateForStudent(
+        Enrollment|int $enrollmentInput,
+        ?int $maxFailedAllowed = null,
+        ?array $context = null,
+        bool $calculateRanking = true
+    ): FinalResult {
+        return DB::transaction(function () use ($enrollmentInput, $maxFailedAllowed, $context, $calculateRanking) {
             $enrollment = ($enrollmentInput instanceof Enrollment)
                 ? $enrollmentInput
                 : Enrollment::with('section.academicYear.gradingSystem', 'student.user')->findOrFail($enrollmentInput);
@@ -93,7 +99,13 @@ class FinalResultService
                 ]
             );
 
-            // 8. Registrar auditoría (regla16)
+            // 8. Recalcular ranking de la sección si se solicita (por defecto true en cálculo individual)
+            if ($calculateRanking) {
+                $this->calculateRanking($enrollment->section_id);
+                $finalResult->refresh();
+            }
+
+            // 9. Registrar auditoría (regla16)
             $this->logAudit(
                 $enrollment->student->user_id ?? 1,
                 $finalResult,
@@ -140,7 +152,7 @@ class FinalResultService
 
         foreach ($enrollments as $enrollment) {
             try {
-                $results[] = $this->calculateForStudent($enrollment, $maxFailedAllowed, $context);
+                $results[] = $this->calculateForStudent($enrollment, $maxFailedAllowed, $context, calculateRanking: false);
             } catch (Exception $e) {
                 $errors[$enrollment->id] = $e->getMessage();
             }
