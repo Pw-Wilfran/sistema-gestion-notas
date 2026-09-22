@@ -132,51 +132,70 @@ class EnrollmentService
      */
     public function update(Enrollment $enrollment, array $data): Enrollment
     {
-        if ($enrollment->status === 'WITHDRAWN') {
-            throw ValidationException::withMessages([
-                'enrollment' => 'No se puede modificar una matrícula retirada.',
-            ]);
-        }
-
-        if (isset($data['section_id']) && $data['section_id'] != $enrollment->section_id) {
-            $newSection = Section::findOrFail($data['section_id']);
-
-            if ($newSection->institution_id !== $enrollment->institution_id) {
+        return DB::transaction(function () use ($enrollment, $data) {
+            if ($enrollment->status === 'WITHDRAWN') {
                 throw ValidationException::withMessages([
-                    'section_id' => 'La nueva sección no pertenece a la misma institución de la matrícula.',
+                    'enrollment' => 'No se puede modificar una matrícula retirada.',
                 ]);
             }
 
-            if ($newSection->academic_year_id !== $enrollment->academic_year_id) {
-                throw ValidationException::withMessages([
-                    'section_id' => 'La nueva sección no pertenece al mismo año académico de la matrícula.',
-                ]);
-            }
+            if (isset($data['section_id']) && $data['section_id'] != $enrollment->section_id) {
+                $newSection = Section::findOrFail($data['section_id']);
 
-            $currentSection = $enrollment->section;
-            if ($currentSection && $newSection->course_id !== $currentSection->course_id) {
-                throw ValidationException::withMessages([
-                    'section_id' => 'No se puede cambiar la matrícula a una sección de un curso diferente.',
-                ]);
-            }
-
-            if ($newSection->capacity) {
-                $currentStudents = Enrollment::where('section_id', $newSection->id)
-                    ->where('status', 'ACTIVE')
-                    ->count();
-
-                if ($currentStudents >= $newSection->capacity) {
+                if ($newSection->institution_id !== $enrollment->institution_id) {
                     throw ValidationException::withMessages([
-                        'section_id' => "La sección {$newSection->name} ha alcanzado su capacidad máxima ({$newSection->capacity} estudiantes).",
+                        'section_id' => 'La nueva sección no pertenece a la misma institución de la matrícula.',
                     ]);
                 }
+
+                if ($newSection->academic_year_id !== $enrollment->academic_year_id) {
+                    throw ValidationException::withMessages([
+                        'section_id' => 'La nueva sección no pertenece al mismo año académico de la matrícula.',
+                    ]);
+                }
+
+                $currentSection = $enrollment->section;
+                if ($currentSection && $newSection->course_id !== $currentSection->course_id) {
+                    throw ValidationException::withMessages([
+                        'section_id' => 'No se puede cambiar la matrícula a una sección de un curso diferente.',
+                    ]);
+                }
+
+                if (!$newSection->is_active) {
+                    throw ValidationException::withMessages([
+                        'section_id' => 'No se puede transferir a una sección inactiva.',
+                    ]);
+                }
+
+                if ($newSection->capacity) {
+                    $currentStudents = Enrollment::where('section_id', $newSection->id)
+                        ->where('status', 'ACTIVE')
+                        ->count();
+
+                    if ($currentStudents >= $newSection->capacity) {
+                        throw ValidationException::withMessages([
+                            'section_id' => "La sección {$newSection->name} ha alcanzado su capacidad máxima ({$newSection->capacity} estudiantes).",
+                        ]);
+                    }
+                }
+
+                $data['list_number'] = (Enrollment::where('section_id', $newSection->id)->max('list_number') ?? 0) + 1;
+
+                $enrollment->enrollmentRotationGroups()
+                    ->where('is_active', true)
+                    ->update(['is_active' => false]);
             }
-        }
 
-        unset($data['student_id'], $data['academic_year_id']);
-        $enrollment->update($data);
+            unset($data['student_id'], $data['academic_year_id']);
 
-        return $enrollment->fresh();
+            if (isset($data['status'])) {
+                $data['is_active'] = ($data['status'] === 'ACTIVE');
+            }
+
+            $enrollment->update($data);
+
+            return $enrollment->fresh();
+        });
     }
 
     // ─────────────────────────────────────────────────────────────────────────

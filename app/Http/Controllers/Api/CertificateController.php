@@ -13,6 +13,8 @@ class CertificateController extends Controller
      */
     public function enrollment(Enrollment $enrollment, CertificateService $certificateService)
     {
+        $this->authorize('viewCertificate', $enrollment);
+
         $pdf = $certificateService->generateEnrollmentCertificate($enrollment);
 
         // Puedes usar stream() para que se abra en el navegador
@@ -25,6 +27,8 @@ class CertificateController extends Controller
      */
     public function grades(Enrollment $enrollment, CertificateService $certificateService)
     {
+        $this->authorize('viewCertificate', $enrollment);
+
         $pdf = $certificateService->generateGradesCertificate($enrollment);
         return $pdf->stream('certificado-notas-' . $enrollment->id . '.pdf');
     }

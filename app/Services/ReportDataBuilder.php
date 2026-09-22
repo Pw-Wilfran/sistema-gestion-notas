@@ -12,6 +12,7 @@ use App\Models\PeriodResult;
 use App\Models\FinalSubjectResult;
 use App\Models\ReportObservation;
 use App\Models\Attendance;
+use App\Enums\AttendanceStatus;
 use Illuminate\Support\Collection;
 
 class ReportDataBuilder
@@ -170,9 +171,10 @@ class ReportDataBuilder
                 ->get();
         }
 
-        // Cargar asistencias (acumuladas) y observaciones de forma eficiente
+        // Cargar inasistencias injustificadas (acumuladas) y observaciones de forma eficiente
         $attendances = Attendance::where('enrollment_id', $enrollment->id)
             ->whereIn('period_id', $relevantPeriodIds)
+            ->where('status', AttendanceStatus::ABSENT)
             ->get()
             ->groupBy('assignment_id');
 

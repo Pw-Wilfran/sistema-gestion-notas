@@ -4,6 +4,7 @@ namespace App\Services;
 
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Models\Enrollment;
+use Illuminate\Validation\ValidationException;
 
 class CertificateService
 {
@@ -61,6 +62,12 @@ class CertificateService
 
         $institution = $enrollment->academicYear->institution;
         $logoBase64 = $this->getLogoBase64($institution);
+
+        if (!$enrollment->finalResult) {
+            throw ValidationException::withMessages([
+                'enrollment_id' => 'No se puede emitir el certificado de calificaciones finales porque el estudiante aún no cuenta con un resultado final consolidado.',
+            ]);
+        }
 
         // Agrupar los resultados por área
         $results = $enrollment->finalSubjectResults;

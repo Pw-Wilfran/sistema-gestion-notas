@@ -75,4 +75,51 @@ class EnrollmentPolicy
     {
         return $user->isAdmin();
     }
+
+    /**
+     * Determine whether the user can view and download certificates for the enrollment.
+     */
+    public function viewCertificate(User $user, Enrollment $enrollment): bool
+    {
+        // 1. Aislamiento multi-tenant estricto
+        if ($enrollment->institution_id !== $user->institution_id) {
+            return false;
+        }
+
+        // 2. Administrador: acceso completo dentro de su institución
+        if ($user->isAdmin()) {
+            return true;
+        }
+
+        // 3. Estudiante: solo puede consultar su propia matrícula
+        if ($user->isStudent()) {
+            return $user->student && $user->student->id === $enrollment->student_id;
+        }
+
+        // 4. Acudiente: solo estudiantes formalmente vinculados
+        if ($user->isGuardian()) {
+            return (bool) ($user->guardian?->students()
+                ->where('students.id', $enrollment->student_id)
+                ->exists());
+        }
+
+        // 5. Docente: solo si tiene asignación académica en la sección o es director de dicha sección
+        if ($user->isTeacher()) {
+            if (!$user->teacher) {
+                return false;
+            }
+
+            $hasAssignment = $user->teacher->academicAssignments()
+                ->where('section_id', $enrollment->section_id)
+                ->exists();
+
+            $isDirector = $user->teacher->directedSections()
+                ->where('id', $enrollment->section_id)
+                ->exists();
+
+            return $hasAssignment || $isDirector;
+        }
+
+        return false;
+    }
 }
