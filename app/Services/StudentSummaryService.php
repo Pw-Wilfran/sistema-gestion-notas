@@ -7,6 +7,8 @@ use App\Models\Period;
 use App\Models\PeriodResult;
 use App\Models\FinalResult;
 use App\Models\GradingScale;
+use App\Models\AcademicAssignment;
+use Illuminate\Support\Collection;
 
 class StudentSummaryService
 {
@@ -59,17 +61,142 @@ class StudentSummaryService
             ? (int) $context['total_students']
             : Enrollment::where('section_id', $enrollment->section_id)->where('status', 'ACTIVE')->count();
 
+        // Resolver puesto del período en memoria
+        if (isset($context['period_rankings'])) {
+            $rankingPosition = $context['period_rankings'][$enrollment->id] ?? null;
+        } else {
+            $periodRankings = $this->calculateSectionPeriodRankings($enrollment->section_id, $period->id, $context);
+            $rankingPosition = $periodRankings[$enrollment->id] ?? null;
+        }
+
         return (object) [
             'average' => round($average, 2),
             'performance' => $scale?->name ?? 'N/A',
             'total_subjects' => $results->count(),
-            'ranking_position' => null, // Opcional para periodo
+            'ranking_position' => $rankingPosition,
             'status' => null,
             'is_promoted' => null,
             'group_average' => round($groupAverage, 2),
             'group_performance' => $groupPerformance,
             'total_students' => $totalStudents
         ];
+    }
+
+    /**
+     * Calcula en memoria el ranking de un período para todos los estudiantes de una sección.
+     * Solo son elegibles los estudiantes que tengan calificaciones para exactamente todas
+     * las asignaciones académicas que les corresponden en ese período.
+     *
+     * @param int $sectionId
+     * @param int $periodId
+     * @param array $context
+     * @return array<int, ?int> Mapa [enrollment_id => position|null]
+     */
+    public function calculateSectionPeriodRankings(int $sectionId, int $periodId, array $context = []): array
+    {
+        // 1. Obtener matrículas con status = ACTIVE de la sección
+        if (isset($context['enrollments']) && $context['enrollments'] instanceof Collection) {
+            $enrollments = $context['enrollments']->where('status', 'ACTIVE');
+        } else {
+            $enrollments = Enrollment::where('section_id', $sectionId)
+                ->where('status', 'ACTIVE')
+                ->get();
+        }
+
+        if ($enrollments->isEmpty()) {
+            return [];
+        }
+
+        $enrollmentIds = $enrollments->pluck('id')->all();
+
+        // 2. Obtener asignaciones académicas activas de la sección
+        if (isset($context['section_assignments']) && $context['section_assignments'] instanceof Collection) {
+            $assignments = $context['section_assignments']->flatten();
+        } else {
+            $assignments = AcademicAssignment::where('section_id', $sectionId)
+                ->where('is_active', true)
+                ->get();
+        }
+
+        if ($assignments->isEmpty()) {
+            $rankings = [];
+            foreach ($enrollmentIds as $id) {
+                $rankings[$id] = null;
+            }
+            return $rankings;
+        }
+
+        // 3. Construir mapa de asignaturas esperadas por matrícula
+        $expectedMap = [];
+        foreach ($enrollmentIds as $id) {
+            $expectedMap[$id] = [];
+        }
+
+        foreach ($assignments as $assignment) {
+            // Asignación regular: aplica a todas las matrículas activas de la sección
+            if (!$assignment->isRotationSubject() && !$assignment->rotation_group_id) {
+                foreach ($enrollmentIds as $enrId) {
+                    $expectedMap[$enrId][] = $assignment->course_subject_id;
+                }
+            } else {
+                // Asignación rotativa: delegar a getEnrollments($periodId)
+                $targetIds = $assignment->getEnrollments($periodId)->pluck('id')->all();
+                foreach ($targetIds as $enrId) {
+                    if (isset($expectedMap[$enrId])) {
+                        $expectedMap[$enrId][] = $assignment->course_subject_id;
+                    }
+                }
+            }
+        }
+
+        // 4. Cargar PeriodResult de los estudiantes en ese período
+        $periodResults = PeriodResult::whereIn('enrollment_id', $enrollmentIds)
+            ->where('period_id', $periodId)
+            ->get(['enrollment_id', 'course_subject_id', 'subject_average'])
+            ->groupBy('enrollment_id');
+
+        // 5. Comparación por identidad estricta de course_subject_id
+        $completeStudents = [];
+        $rankings = [];
+
+        foreach ($enrollmentIds as $enrId) {
+            $expectedSubjects = array_values(array_unique($expectedMap[$enrId]));
+            sort($expectedSubjects);
+
+            $studentResults = $periodResults->get($enrId, collect());
+            $evaluatedSubjects = $studentResults->pluck('course_subject_id')->unique()->all();
+            sort($evaluatedSubjects);
+
+            $isComplete = !empty($expectedSubjects)
+                && (count($expectedSubjects) === count($evaluatedSubjects))
+                && ($expectedSubjects === $evaluatedSubjects);
+
+            if ($isComplete) {
+                $avg = round($studentResults->avg('subject_average'), 2);
+                $completeStudents[] = [
+                    'enrollment_id' => $enrId,
+                    'average'       => $avg,
+                ];
+            } else {
+                $rankings[$enrId] = null;
+            }
+        }
+
+        // 6. Standard Competition Ranking (1, 1, 3) sobre los estudiantes completos
+        $sorted = collect($completeStudents)->sortByDesc('average')->values();
+
+        $position = 1;
+        $previousAverage = null;
+
+        foreach ($sorted as $index => $item) {
+            if ($previousAverage !== null && $item['average'] < $previousAverage) {
+                $position = $index + 1;
+            }
+            $rankings[$item['enrollment_id']] = $position;
+            $previousAverage = $item['average'];
+        }
+
+        return $rankings;
     }
 
     protected function calculateFinalSummary(Enrollment $enrollment, array $context = []): object

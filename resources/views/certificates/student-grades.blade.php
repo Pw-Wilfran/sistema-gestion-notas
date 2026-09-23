@@ -188,6 +188,7 @@
             <strong class="uppercase">
                 {{ $student->user->first_name }} {{ $student->user->last_name }}
             </strong>, 
+            identificado(a) con documento número <strong>{{ $student->document }}</strong>, 
             de acuerdo con el decreto 1290 del 2009, cursó y 
             <strong>
                 {{ $finalResult && $finalResult->is_promoted ? 'APROBÓ' : 'NO APROBÓ' }}

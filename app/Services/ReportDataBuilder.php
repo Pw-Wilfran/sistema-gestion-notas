@@ -52,6 +52,11 @@ class ReportDataBuilder
         // 3. Obtener resumen (usando el nuevo servicio)
         $summary = $this->summaryService->make($enrollment, $type->isPeriod() ? $period : null, $preloadedData['summary_context'] ?? []);
 
+        // H-BOL-05: Sincronizar el conteo de asignaturas con las materias estructuradas para el reporte de período
+        if ($type->isPeriod()) {
+            $summary->total_subjects = $subjects->count();
+        }
+
         // 4. Observación general
         $generalObservation = $this->getGeneralObservation($enrollment, $type, $period, $preloadedData);
 
@@ -89,7 +94,7 @@ class ReportDataBuilder
             ],
             student: (object) [
                 'full_name' => $enrollment->student->user->full_name,
-                'document' => $enrollment->student->user->username,
+                'document' => $enrollment->student->document,
                 'list_number' => $enrollment->list_number,
             ],
             section: (object) [

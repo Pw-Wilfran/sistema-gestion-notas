@@ -7,6 +7,8 @@ use App\Models\Period;
 use App\Models\EnrollmentSubject;
 use App\Models\CourseSubject;
 use App\Models\EnrollmentRotationGroup;
+use App\Models\Grade;
+use App\Models\PeriodResult;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -90,10 +92,50 @@ class RotationService
                 ]);
             }
 
+            // 6. Validar que no existan calificaciones registradas para las materias rotativas activas actuales
+            $activeSubjectIds = EnrollmentSubject::whereIn('enrollment_id', $enrollmentIds)
+                ->where('period_id', $periodId)
+                ->where('type', 'ROTATION')
+                ->where('course_subject_id', '!=', $courseSubjectId)
+                ->where('is_active', true)
+                ->pluck('course_subject_id')
+                ->unique();
+
+            if ($activeSubjectIds->isNotEmpty()) {
+                // Validar si existe PeriodResult consolidado
+                $hasPeriodResults = PeriodResult::whereIn('enrollment_id', $enrollmentIds)
+                    ->where('period_id', $periodId)
+                    ->whereIn('course_subject_id', $activeSubjectIds)
+                    ->exists();
+
+                if ($hasPeriodResults) {
+                    throw ValidationException::withMessages([
+                        'course_subject_id' => 'No se puede cambiar la rotación porque ya existen calificaciones registradas para la materia actual en este período. Anule las calificaciones antes de cambiar la rotación.'
+                    ]);
+                }
+
+                // Validar si existen calificaciones parciales (Grade)
+                $hasGrades = Grade::whereIn('enrollment_id', $enrollmentIds)
+                    ->whereHas('activity', function ($query) use ($periodId, $activeSubjectIds, $group) {
+                        $query->where('period_id', $periodId)
+                            ->whereHas('assignment', function ($q) use ($activeSubjectIds, $group) {
+                                $q->where('section_id', $group->section_id)
+                                    ->whereIn('course_subject_id', $activeSubjectIds);
+                            });
+                    })
+                    ->exists();
+
+                if ($hasGrades) {
+                    throw ValidationException::withMessages([
+                        'course_subject_id' => 'No se puede cambiar la rotación porque ya existen calificaciones registradas para la materia actual en este período. Anule las calificaciones antes de cambiar la rotación.'
+                    ]);
+                }
+            }
+
             $createdCount = 0;
 
             foreach ($enrollmentIds as $enrollmentId) {
-                // 6. Reconciliación de exclusividad en el período actual:
+                // 7. Reconciliación de exclusividad en el período actual:
                 // Desactivar cualquier otra materia rotativa que el estudiante tenga activa en este mismo período.
                 EnrollmentSubject::where('enrollment_id', $enrollmentId)
                     ->where('period_id', $periodId)

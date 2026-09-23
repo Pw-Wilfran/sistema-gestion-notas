@@ -135,7 +135,7 @@
                 {{ $student->user->first_name }} {{ $student->user->last_name }}
             </strong>,
             identificado(a) con {{ $student->user->document_type?->label() ?? 'Documento' }} número
-            <strong>{{ $student->user->document_number }}</strong>,
+            <strong>{{ $student->document }}</strong>,
             se encuentra <strong>MATRICULADO(A)</strong> en el grado
             <strong>{{ $course->name }}</strong> ({{ $section->name }}), en la 
             {{ $institution->name ?? 'educativa' }}, de 

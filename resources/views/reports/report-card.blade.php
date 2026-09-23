@@ -208,6 +208,13 @@
             height: 15px;
         }
 
+        .obs-general-text {
+            font-size: 8px;
+            min-height: 45px;
+            line-height: 1.35;
+            white-space: pre-line;
+        }
+
         .t-signs {
             margin-top: 20px;
             margin-bottom: 6px;
@@ -398,6 +405,11 @@
                     <p><strong>Número de asignaturas:</strong> {{ $data->summary->total_subjects }}</p>
                     <p><strong>Desempeño:</strong> {{ $data->summary->performance }}</p>
                     @if ($data->reportType->isFinal())
+                        @if (!is_null($data->summary->ranking_position))
+                            <p><strong>Puesto del estudiante:</strong> {{ $data->summary->ranking_position }} entre
+                                {{ $data->summary->total_students }} estudiantes</p>
+                        @endif
+                    @elseif ($data->reportType->isPeriod() && !is_null($data->summary->ranking_position))
                         <p><strong>Puesto del estudiante:</strong> {{ $data->summary->ranking_position }} entre
                             {{ $data->summary->total_students }} estudiantes</p>
                     @endif
@@ -437,17 +449,21 @@
 
     <div class="bottom-section">
         <span class="obs-label">Observaciones Generales</span>
-        <table class="t-obs-lines">
-            <tr>
-                <td></td>
-            </tr>
-            <tr>
-                <td></td>
-            </tr>
-            <tr>
-                <td></td>
-            </tr>
-        </table>
+        @if (!empty($data->generalObservation))
+            <div class="obs-general-text">{{ $data->generalObservation }}</div>
+        @else
+            <table class="t-obs-lines">
+                <tr>
+                    <td></td>
+                </tr>
+                <tr>
+                    <td></td>
+                </tr>
+                <tr>
+                    <td></td>
+                </tr>
+            </table>
+        @endif
 
         <table class="t-signs">
             <tr>

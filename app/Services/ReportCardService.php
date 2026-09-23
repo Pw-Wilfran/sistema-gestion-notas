@@ -19,11 +19,16 @@ use Illuminate\Validation\ValidationException;
 
 class ReportCardService
 {
+    protected StudentSummaryService $summaryService;
+
     public function __construct(
         protected PdfGenerator $pdfGenerator,
         protected ReportDataBuilder $dataBuilder,
-        protected ReportCardRepository $repository
-    ) {}
+        protected ReportCardRepository $repository,
+        ?StudentSummaryService $summaryService = null
+    ) {
+        $this->summaryService = $summaryService ?? app(StudentSummaryService::class);
+    }
 
     /**
      * Genera o previsualiza el boletín de un estudiante.
@@ -166,10 +171,16 @@ class ReportCardService
                 ->where('max_score', '>=', $groupAverage)
                 ->first();
 
+            $periodRankings = $this->summaryService->calculateSectionPeriodRankings($sectionId, $period->id, [
+                'enrollments' => $enrollments,
+                'section_assignments' => $sectionAssignments,
+            ]);
+
             $summaryContext = [
                 'group_average' => round($groupAverage, 2),
                 'group_performance' => $groupScale?->name ?? 'N/A',
                 'total_students' => $totalStudents,
+                'period_rankings' => $periodRankings,
             ];
         } elseif ($type->isFinal()) {
             $groupAverage = FinalResult::whereHas('enrollment', fn($q) => $q->where('section_id', $sectionId)->where('status', 'ACTIVE'))
