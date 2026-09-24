@@ -410,8 +410,7 @@
                                 {{ $data->summary->total_students }} estudiantes</p>
                         @endif
                     @elseif ($data->reportType->isPeriod() && !is_null($data->summary->ranking_position))
-                        <p><strong>Puesto del estudiante:</strong> {{ $data->summary->ranking_position }} entre
-                            {{ $data->summary->total_students }} estudiantes</p>
+                        <p><strong>Puesto del estudiante:</strong> {{ $data->summary->ranking_position }} de {{ $data->summary->ranking_total }}</p>
                     @endif
                     <p><strong>Promedio del grupo:</strong> {{ number_format($data->summary->group_average, 2) }}</p>
                     <p><strong>Desempeño general del grupo:</strong> {{ $data->summary->group_performance }}</p>

@@ -364,13 +364,14 @@ class HBol07PeriodRankingImplementationTest extends TestCase
         $summaryComplete = $summaryService->make($enrComplete, $this->period1);
         $summaryIncomplete = $summaryService->make($enrIncomplete, $this->period1);
 
-        // El estudiante completo obtiene Puesto 1
-        $this->assertEquals(1, $summaryComplete->ranking_position);
-        $this->assertEquals(4.00, $summaryComplete->average);
+        // Regla académica aprobada: al existir 1 estudiante incompleto de 2 ACTIVE,
+        // ningún estudiante de la sección recibe puesto de ranking (ambos null)
+        $this->assertNull($summaryComplete->ranking_position, 'Ningún estudiante debe recibir puesto si la sección está incompleta');
+        $this->assertEquals(4.00, $summaryComplete->average, 'El promedio del estudiante completo se conserva intacto');
 
-        // El estudiante incompleto NO obtiene puesto, pero conserva intacto su promedio
+        // El estudiante incompleto tampoco obtiene puesto, y conserva intacto su promedio
         $this->assertNull($summaryIncomplete->ranking_position);
-        $this->assertEquals(5.00, $summaryIncomplete->average);
+        $this->assertEquals(5.00, $summaryIncomplete->average, 'El promedio del estudiante incompleto se conserva intacto');
     }
 
     /**
@@ -472,13 +473,16 @@ class HBol07PeriodRankingImplementationTest extends TestCase
         $builder = app(ReportDataBuilder::class);
         $pdfGenerator = app(PdfGenerator::class);
 
-        // Boletín de período COMPLETO
+        // Boletín de período COMPLETO: al existir 1 estudiante incompleto en la sección,
+        // el ranking no está disponible para nadie (ranking_position = null)
         $dataComplete = $builder->buildReportData($enrComplete, $this->period1, ReportType::PERIOD);
+        $this->assertNull($dataComplete->summary->ranking_position);
         $htmlComplete = view('reports.report-card', ['data' => $dataComplete])->render();
-        $this->assertStringContainsString('Puesto del estudiante:</strong> 1 entre', $htmlComplete);
+        $this->assertStringNotContainsString('Puesto del estudiante:', $htmlComplete, 'No debe renderizarse puesto si la sección no está al 100% consolidada');
 
         // Boletín de período INCOMPLETO
         $dataIncomplete = $builder->buildReportData($enrIncomplete, $this->period1, ReportType::PERIOD);
+        $this->assertNull($dataIncomplete->summary->ranking_position);
         $htmlIncomplete = view('reports.report-card', ['data' => $dataIncomplete])->render();
         $this->assertStringNotContainsString('Puesto del estudiante:', $htmlIncomplete, 'No debe renderizarse etiqueta de puesto si es null');
     }
@@ -500,5 +504,278 @@ class HBol07PeriodRankingImplementationTest extends TestCase
         $results = $reportService->generateForSection($this->section->id, $this->period1->id, ReportType::PERIOD, $this->teacherUser);
 
         $this->assertCount(2, $results);
+    }
+
+    /**
+     * TEST 11 (CASO 1): 25 estudiantes ACTIVE y 25 completos -> último estudiante = "25 de 25"
+     */
+    public function test_case_11_twenty_five_students_all_complete_last_is_25_of_25(): void
+    {
+        $m1 = $this->createCourseSubjectWithAssignment('Matemáticas', 'MAT9');
+        $enrollments = [];
+
+        // 25 estudiantes con notas de 5.0 a 2.6 en orden decreciente
+        for ($i = 1; $i <= 25; $i++) {
+            $doc = (string) (2000 + $i);
+            $enr = $this->createStudentEnrollment("Estudiante 25_$i", $doc);
+            $score = 5.0 - (($i - 1) * 0.1); // 5.0, 4.9, 4.8, ..., 2.6
+            PeriodResult::create([
+                'institution_id'    => $this->institution->id,
+                'enrollment_id'     => $enr->id,
+                'period_id'         => $this->period1->id,
+                'course_subject_id' => $m1['courseSubject']->id,
+                'subject_average'   => $score,
+            ]);
+            $enrollments[$i] = $enr;
+        }
+
+        $summaryService = app(StudentSummaryService::class);
+        $builder = app(ReportDataBuilder::class);
+
+        // Estudiante 1 (mejor promedio: 5.0) -> puesto 1 de 25
+        $sum1 = $summaryService->make($enrollments[1], $this->period1);
+        $this->assertEquals(1, $sum1->ranking_position);
+        $this->assertEquals(25, $sum1->ranking_total);
+
+        $data1 = $builder->buildReportData($enrollments[1], $this->period1, ReportType::PERIOD);
+        $html1 = view('reports.report-card', ['data' => $data1])->render();
+        $this->assertStringContainsString('Puesto del estudiante:</strong> 1 de 25', $html1);
+
+        // Estudiante 25 (menor promedio: 2.6) -> puesto 25 de 25
+        $sum25 = $summaryService->make($enrollments[25], $this->period1);
+        $this->assertEquals(25, $sum25->ranking_position);
+        $this->assertEquals(25, $sum25->ranking_total);
+
+        $data25 = $builder->buildReportData($enrollments[25], $this->period1, ReportType::PERIOD);
+        $html25 = view('reports.report-card', ['data' => $data25])->render();
+        $this->assertStringContainsString('Puesto del estudiante:</strong> 25 de 25', $html25);
+    }
+
+    /**
+     * TEST 12 (CASO 2): 25 estudiantes ACTIVE y 23 completos -> ranking NO disponible para nadie (todos null)
+     */
+    public function test_case_12_twenty_five_students_twenty_three_complete_yields_null_ranking_for_all(): void
+    {
+        $m1 = $this->createCourseSubjectWithAssignment('Matemáticas', 'MAT9');
+        $m2 = $this->createCourseSubjectWithAssignment('Español', 'ESP9');
+
+        $enrollments = [];
+
+        // 25 estudiantes creados
+        for ($i = 1; $i <= 25; $i++) {
+            $doc = (string) (3000 + $i);
+            $enr = $this->createStudentEnrollment("Estudiante 23_$i", $doc);
+            $enrollments[$i] = $enr;
+        }
+
+        // Los primeros 23 estudiantes tienen notas en AMBAS materias
+        for ($i = 1; $i <= 23; $i++) {
+            $score = 5.0 - (($i - 1) * 0.1);
+            PeriodResult::create([
+                'institution_id'    => $this->institution->id,
+                'enrollment_id'     => $enrollments[$i]->id,
+                'period_id'         => $this->period1->id,
+                'course_subject_id' => $m1['courseSubject']->id,
+                'subject_average'   => $score,
+            ]);
+            PeriodResult::create([
+                'institution_id'    => $this->institution->id,
+                'enrollment_id'     => $enrollments[$i]->id,
+                'period_id'         => $this->period1->id,
+                'course_subject_id' => $m2['courseSubject']->id,
+                'subject_average'   => $score,
+            ]);
+        }
+
+        // Estudiantes 24 y 25 solo tienen nota en 1 de las 2 materias (incompletos)
+        PeriodResult::create([
+            'institution_id'    => $this->institution->id,
+            'enrollment_id'     => $enrollments[24]->id,
+            'period_id'         => $this->period1->id,
+            'course_subject_id' => $m1['courseSubject']->id,
+            'subject_average'   => 5.0,
+        ]);
+        PeriodResult::create([
+            'institution_id'    => $this->institution->id,
+            'enrollment_id'     => $enrollments[25]->id,
+            'period_id'         => $this->period1->id,
+            'course_subject_id' => $m1['courseSubject']->id,
+            'subject_average'   => 4.0,
+        ]);
+
+        $summaryService = app(StudentSummaryService::class);
+        $builder = app(ReportDataBuilder::class);
+
+        // Estudiante 1 (completo): ranking_position debe ser null porque la sección está incompleta
+        $sum1 = $summaryService->make($enrollments[1], $this->period1);
+        $this->assertNull($sum1->ranking_position, 'Estudiante completo no debe rankear si faltan otros en la sección');
+
+        // Estudiante 23 (completo): ranking_position debe ser null
+        $sum23 = $summaryService->make($enrollments[23], $this->period1);
+        $this->assertNull($sum23->ranking_position, 'Estudiante 23 debe ser null porque la sección no está al 100% consolidada');
+        $this->assertEquals(25, $sum23->total_students, 'total_students de la sección permanece en 25');
+
+        $data23 = $builder->buildReportData($enrollments[23], $this->period1, ReportType::PERIOD);
+        $html23 = view('reports.report-card', ['data' => $data23])->render();
+        $this->assertStringNotContainsString('Puesto del estudiante:', $html23, 'No debe renderizarse puesto cuando el ranking es null');
+
+        // Estudiantes 24 y 25 (incompletos): tampoco reciben puesto
+        $sum24 = $summaryService->make($enrollments[24], $this->period1);
+        $this->assertNull($sum24->ranking_position);
+
+        $data24 = $builder->buildReportData($enrollments[24], $this->period1, ReportType::PERIOD);
+        $html24 = view('reports.report-card', ['data' => $data24])->render();
+        $this->assertStringNotContainsString('Puesto del estudiante:', $html24);
+
+        $sum25 = $summaryService->make($enrollments[25], $this->period1);
+        $this->assertNull($sum25->ranking_position);
+
+        $data25 = $builder->buildReportData($enrollments[25], $this->period1, ReportType::PERIOD);
+        $html25 = view('reports.report-card', ['data' => $data25])->render();
+        $this->assertStringNotContainsString('Puesto del estudiante:', $html25);
+    }
+
+    /**
+     * TEST 13 (CASO 3): Empate de promedios conserva Standard Competition Ranking: 1 de X, 1 de X, 3 de X
+     */
+    public function test_case_13_tie_in_ranking_renders_1_de_x_1_de_x_3_de_x(): void
+    {
+        $m1 = $this->createCourseSubjectWithAssignment('Matemáticas', 'MAT9');
+        $m2 = $this->createCourseSubjectWithAssignment('Español', 'ESP9');
+
+        $enrA = $this->createStudentEnrollment('Estudiante Empate A', '4001');
+        $enrB = $this->createStudentEnrollment('Estudiante Empate B', '4002');
+        $enrC = $this->createStudentEnrollment('Estudiante Empate C', '4003');
+
+        // A y B empatan en 4.5
+        PeriodResult::create(['institution_id' => $this->institution->id, 'enrollment_id' => $enrA->id, 'period_id' => $this->period1->id, 'course_subject_id' => $m1['courseSubject']->id, 'subject_average' => 4.5]);
+        PeriodResult::create(['institution_id' => $this->institution->id, 'enrollment_id' => $enrA->id, 'period_id' => $this->period1->id, 'course_subject_id' => $m2['courseSubject']->id, 'subject_average' => 4.5]);
+
+        PeriodResult::create(['institution_id' => $this->institution->id, 'enrollment_id' => $enrB->id, 'period_id' => $this->period1->id, 'course_subject_id' => $m1['courseSubject']->id, 'subject_average' => 4.5]);
+        PeriodResult::create(['institution_id' => $this->institution->id, 'enrollment_id' => $enrB->id, 'period_id' => $this->period1->id, 'course_subject_id' => $m2['courseSubject']->id, 'subject_average' => 4.5]);
+
+        // C tiene 4.0
+        PeriodResult::create(['institution_id' => $this->institution->id, 'enrollment_id' => $enrC->id, 'period_id' => $this->period1->id, 'course_subject_id' => $m1['courseSubject']->id, 'subject_average' => 4.0]);
+        PeriodResult::create(['institution_id' => $this->institution->id, 'enrollment_id' => $enrC->id, 'period_id' => $this->period1->id, 'course_subject_id' => $m2['courseSubject']->id, 'subject_average' => 4.0]);
+
+        $builder = app(ReportDataBuilder::class);
+
+        $htmlA = view('reports.report-card', ['data' => $builder->buildReportData($enrA, $this->period1, ReportType::PERIOD)])->render();
+        $htmlB = view('reports.report-card', ['data' => $builder->buildReportData($enrB, $this->period1, ReportType::PERIOD)])->render();
+        $htmlC = view('reports.report-card', ['data' => $builder->buildReportData($enrC, $this->period1, ReportType::PERIOD)])->render();
+
+        $this->assertStringContainsString('Puesto del estudiante:</strong> 1 de 3', $htmlA);
+        $this->assertStringContainsString('Puesto del estudiante:</strong> 1 de 3', $htmlB);
+        $this->assertStringContainsString('Puesto del estudiante:</strong> 3 de 3', $htmlC);
+    }
+
+    /**
+     * TEST 14 (CASO 4 & 5): Boletín individual y masivo reciben el mismo ranking_total sin alterar promedios
+     */
+    public function test_case_14_individual_and_batch_generation_receive_same_ranking_total(): void
+    {
+        $m1 = $this->createCourseSubjectWithAssignment('Matemáticas', 'MAT9');
+
+        $enr1 = $this->createStudentEnrollment('Estudiante Lote 1', '5001');
+        $enr2 = $this->createStudentEnrollment('Estudiante Lote 2', '5002');
+        $enr3 = $this->createStudentEnrollment('Estudiante Lote 3', '5003');
+
+        PeriodResult::create(['institution_id' => $this->institution->id, 'enrollment_id' => $enr1->id, 'period_id' => $this->period1->id, 'course_subject_id' => $m1['courseSubject']->id, 'subject_average' => 4.8]);
+        PeriodResult::create(['institution_id' => $this->institution->id, 'enrollment_id' => $enr2->id, 'period_id' => $this->period1->id, 'course_subject_id' => $m1['courseSubject']->id, 'subject_average' => 4.2]);
+        PeriodResult::create(['institution_id' => $this->institution->id, 'enrollment_id' => $enr3->id, 'period_id' => $this->period1->id, 'course_subject_id' => $m1['courseSubject']->id, 'subject_average' => 3.9]);
+
+        $summaryService = app(StudentSummaryService::class);
+
+        // Generación individual (sin contexto pre-cargado)
+        $individualSummary = $summaryService->make($enr1, $this->period1);
+        $this->assertEquals(1, $individualSummary->ranking_position);
+        $this->assertEquals(3, $individualSummary->ranking_total);
+        $this->assertEquals(4.8, $individualSummary->average);
+
+        // Generación con contexto masivo de sección
+        $reportCardService = app(ReportCardService::class);
+        $batchResults = $reportCardService->generateForSection($this->section->id, $this->period1->id, ReportType::PERIOD, $this->teacherUser);
+        $this->assertCount(3, $batchResults);
+
+        // Verificar que con contexto precalculado da el mismo ranking_total
+        $batchContext = [
+            'period_rankings' => [$enr1->id => 1, $enr2->id => 2, $enr3->id => 3],
+            'ranking_total'   => 3,
+        ];
+        $summaryWithContext = $summaryService->make($enr1, $this->period1, $batchContext);
+        $this->assertEquals(1, $summaryWithContext->ranking_position);
+        $this->assertEquals(3, $summaryWithContext->ranking_total);
+        $this->assertEquals($individualSummary->ranking_total, $summaryWithContext->ranking_total);
+    }
+
+    /**
+     * TEST 15 (REGRESIÓN ESPECÍFICO): Si existe al menos una matrícula ACTIVE incompleta,
+     * ninguna matrícula de la sección recibe ranking_position (todos null).
+     */
+    public function test_case_15_if_any_active_enrollment_incomplete_no_student_receives_ranking_position(): void
+    {
+        $m1 = $this->createCourseSubjectWithAssignment('Matemáticas', 'MAT9');
+        $m2 = $this->createCourseSubjectWithAssignment('Español', 'ESP9');
+
+        $enrA = $this->createStudentEnrollment('Estudiante Regresión A', '9001');
+        $enrB = $this->createStudentEnrollment('Estudiante Regresión B', '9002');
+        $enrC = $this->createStudentEnrollment('Estudiante Regresión C', '9003');
+
+        // Estudiante A: completo (4.8 y 4.6 -> promedio 4.70)
+        PeriodResult::create(['institution_id' => $this->institution->id, 'enrollment_id' => $enrA->id, 'period_id' => $this->period1->id, 'course_subject_id' => $m1['courseSubject']->id, 'subject_average' => 4.8]);
+        PeriodResult::create(['institution_id' => $this->institution->id, 'enrollment_id' => $enrA->id, 'period_id' => $this->period1->id, 'course_subject_id' => $m2['courseSubject']->id, 'subject_average' => 4.6]);
+
+        // Estudiante B: completo (4.0 y 4.0 -> promedio 4.00)
+        PeriodResult::create(['institution_id' => $this->institution->id, 'enrollment_id' => $enrB->id, 'period_id' => $this->period1->id, 'course_subject_id' => $m1['courseSubject']->id, 'subject_average' => 4.0]);
+        PeriodResult::create(['institution_id' => $this->institution->id, 'enrollment_id' => $enrB->id, 'period_id' => $this->period1->id, 'course_subject_id' => $m2['courseSubject']->id, 'subject_average' => 4.0]);
+
+        // Estudiante C: incompleto (solo Matemáticas 3.5, le falta Español)
+        PeriodResult::create(['institution_id' => $this->institution->id, 'enrollment_id' => $enrC->id, 'period_id' => $this->period1->id, 'course_subject_id' => $m1['courseSubject']->id, 'subject_average' => 3.5]);
+
+        $summaryService = app(StudentSummaryService::class);
+        $builder = app(ReportDataBuilder::class);
+
+        $sumA = $summaryService->make($enrA, $this->period1);
+        $sumB = $summaryService->make($enrB, $this->period1);
+        $sumC = $summaryService->make($enrC, $this->period1);
+
+        // 1. Verificar que al faltar 1 de 3, NINGUNO recibe ranking_position
+        $this->assertNull($sumA->ranking_position, 'Estudiante A no debe tener puesto porque la sección no está al 100% consolidada');
+        $this->assertNull($sumB->ranking_position, 'Estudiante B no debe tener puesto porque la sección no está al 100% consolidada');
+        $this->assertNull($sumC->ranking_position, 'Estudiante C incompleto tampoco debe tener puesto');
+
+        // 2. Verificar que los promedios permanecen intactos
+        $this->assertEquals(4.70, $sumA->average);
+        $this->assertEquals(4.00, $sumB->average);
+        $this->assertEquals(3.50, $sumC->average);
+
+        // 3. Verificar que el boletín Blade no imprime la línea de puesto para ningún estudiante
+        $dataA = $builder->buildReportData($enrA, $this->period1, ReportType::PERIOD);
+        $htmlA = view('reports.report-card', ['data' => $dataA])->render();
+        $this->assertStringNotContainsString('Puesto del estudiante:', $htmlA, 'El boletín no debe mostrar puesto si ranking_position es null');
+
+        $dataB = $builder->buildReportData($enrB, $this->period1, ReportType::PERIOD);
+        $htmlB = view('reports.report-card', ['data' => $dataB])->render();
+        $this->assertStringNotContainsString('Puesto del estudiante:', $htmlB);
+
+        $dataC = $builder->buildReportData($enrC, $this->period1, ReportType::PERIOD);
+        $htmlC = view('reports.report-card', ['data' => $dataC])->render();
+        $this->assertStringNotContainsString('Puesto del estudiante:', $htmlC);
+
+        // 4. Si el estudiante C completa su materia pendiente, ahora sí se publica el ranking para el 100%
+        PeriodResult::create(['institution_id' => $this->institution->id, 'enrollment_id' => $enrC->id, 'period_id' => $this->period1->id, 'course_subject_id' => $m2['courseSubject']->id, 'subject_average' => 3.5]);
+
+        $sumAComplete = $summaryService->make($enrA, $this->period1);
+        $sumBComplete = $summaryService->make($enrB, $this->period1);
+        $sumCComplete = $summaryService->make($enrC, $this->period1);
+
+        $this->assertEquals(1, $sumAComplete->ranking_position);
+        $this->assertEquals(2, $sumBComplete->ranking_position);
+        $this->assertEquals(3, $sumCComplete->ranking_position);
+        $this->assertEquals(3, $sumAComplete->ranking_total);
+
+        $dataAComplete = $builder->buildReportData($enrA, $this->period1, ReportType::PERIOD);
+        $htmlAComplete = view('reports.report-card', ['data' => $dataAComplete])->render();
+        $this->assertStringContainsString('Puesto del estudiante:</strong> 1 de 3', $htmlAComplete);
     }
 }

@@ -63,17 +63,22 @@ class StudentSummaryService
 
         // Resolver puesto del período en memoria
         if (isset($context['period_rankings'])) {
-            $rankingPosition = $context['period_rankings'][$enrollment->id] ?? null;
+            $periodRankings = $context['period_rankings'];
         } else {
             $periodRankings = $this->calculateSectionPeriodRankings($enrollment->section_id, $period->id, $context);
-            $rankingPosition = $periodRankings[$enrollment->id] ?? null;
         }
+        $rankingPosition = $periodRankings[$enrollment->id] ?? null;
+
+        $rankingTotal = isset($context['ranking_total'])
+            ? (int) $context['ranking_total']
+            : count(array_filter($periodRankings, fn($pos) => !is_null($pos)));
 
         return (object) [
             'average' => round($average, 2),
             'performance' => $scale?->name ?? 'N/A',
             'total_subjects' => $results->count(),
             'ranking_position' => $rankingPosition,
+            'ranking_total' => $rankingTotal,
             'status' => null,
             'is_promoted' => null,
             'group_average' => round($groupAverage, 2),
@@ -182,6 +187,14 @@ class StudentSummaryService
             }
         }
 
+        // Regla académica: Un ranking de período solamente existe y se publica cuando el 100%
+        // de las matrículas ACTIVE de la sección tienen completos todos sus resultados esperados.
+        if (count($completeStudents) < count($enrollmentIds)) {
+            return collect($enrollmentIds)
+                ->mapWithKeys(fn ($enrollmentId) => [$enrollmentId => null])
+                ->all();
+        }
+
         // 6. Standard Competition Ranking (1, 1, 3) sobre los estudiantes completos
         $sorted = collect($completeStudents)->sortByDesc('average')->values();
 
@@ -249,6 +262,7 @@ class StudentSummaryService
             'performance' => $finalResult?->gradingScale?->name ?? 'N/A',
             'total_subjects' => $enrollment->finalSubjectResults()->count(),
             'ranking_position' => $finalResult?->ranking_position,
+            'ranking_total' => null,
             'status' => $finalResult?->final_status,
             'is_promoted' => $finalResult?->is_promoted ?? false,
             'group_average' => round($groupAverage, 2),

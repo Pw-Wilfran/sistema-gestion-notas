@@ -176,11 +176,14 @@ class ReportCardService
                 'section_assignments' => $sectionAssignments,
             ]);
 
+            $rankingTotal = count(array_filter($periodRankings, fn($pos) => !is_null($pos)));
+
             $summaryContext = [
                 'group_average' => round($groupAverage, 2),
                 'group_performance' => $groupScale?->name ?? 'N/A',
                 'total_students' => $totalStudents,
                 'period_rankings' => $periodRankings,
+                'ranking_total' => $rankingTotal,
             ];
         } elseif ($type->isFinal()) {
             $groupAverage = FinalResult::whereHas('enrollment', fn($q) => $q->where('section_id', $sectionId)->where('status', 'ACTIVE'))
