@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use App\Enums\SectionShift;
 
 class StoreSectionRequest extends FormRequest
 {
@@ -34,7 +35,7 @@ class StoreSectionRequest extends FormRequest
             'classroom'           => ['nullable', 'string', 'max:60'],
             'capacity'            => ['required', 'integer', 'min:1', 'max:100'],
             'academic_program'    => ['nullable', 'string', 'max:100'],
-            'shift'               => ['required', Rule::in(['MORNING', 'AFTERNOON', 'FULL'])],
+            'shift'               => ['required', Rule::in(SectionShift::values())],
             'is_active'           => ['boolean'],
         ];
     }

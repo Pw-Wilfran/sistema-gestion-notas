@@ -34,57 +34,82 @@
             vertical-align: middle;
         }
 
+        .header-wrapper {
+            width: 100%;
+            border-bottom: 1px solid #cbd5e1;
+            margin-bottom: 8px;
+            padding-bottom: 8px;
+        }
+
         .header-table {
             width: 100%;
-            margin-bottom: 5px;
         }
 
         .header-logo {
-            width: 15%;
+            width: 10%;
             text-align: left;
             vertical-align: middle;
+            padding-right: 6px;
         }
 
         .header-logo img {
-            max-width: 80px;
-            max-height: 80px;
-            border-radius: 25px;
+            max-width: 52px;
+            max-height: 52px;
+            border-radius: 3px;
         }
 
         .header-text {
-            width: 70%;
+            width: 80%;
             text-align: center;
             vertical-align: middle;
         }
 
         .header-empty {
-            width: 15%;
+            width: 10%;
+        }
+
+        .header-label {
+            font-size: 10px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 2.5px;
+            color: #313233;
+            margin-bottom: 1px;
         }
 
         .header-title {
-            font-size: 14px;
+            font-size: 13px;
             font-weight: bold;
             text-transform: uppercase;
-            margin-bottom: 0px;
-            /* Reduced margin */
+            letter-spacing: 0.5px;
+            line-height: 1.15;
             color: #0f172a;
+            margin-bottom: 3px;
         }
 
-        .header-info {
-            font-size: 9px;
-            /* Smaller info text */
-            line-height: 1.0;
-            /* Tighter line height */
-            color: #1e293b;
+        .header-line {
+            font-size: 8px;
+            color: #475569;
+            line-height: 1.4;
+            margin-bottom: 1px;
+        }
+
+        .header-line .sep {
+            color: #cbd5e1;
+            margin: 0 5px;
         }
 
         .header-codes {
-            text-align: center;
-            font-size: 12px;
+            font-size: 7.8px;
             font-weight: bold;
-            margin-top: 0px;
-            margin-bottom: 5px;
-            color: #0f172a;
+            color: #334155;
+            margin-top: 2px;
+            letter-spacing: 0.2px;
+        }
+
+        .header-codes .sep {
+            color: #94a3b8;
+            margin: 0 6px;
         }
 
         .student-card {
@@ -259,52 +284,62 @@
 </head>
 
 <body>
-    <div
-        style="text-align: center; font-size: 11px; font-weight: bold; text-transform: uppercase; margin-bottom: 2px; color: #0f172a; letter-spacing: 1px;">
-        BOLETÍN DE NOTAS
-    </div>
-    <table class="header-table">
-        <tr>
-            <td class="header-logo">
-                @if (!empty($data->logoBase64))
-                    <img src="{{ $data->logoBase64 }}" alt="Logo">
-                @else
-                    <div style="width: 65px; height: 65px; background: #eee; border: 1px solid #ccc; text-align: center; line-height: 65px; font-size: 9px; color: #999; border-radius: 20px;">LOGO</div>
-                @endif
-            </td>
-            <td class="header-text">
-                <div class="header-title">
-                    {{ $data->institution->name ?? 'INSTITUCIÓN EDUCATIVA' }}
-                </div>
-                <div class="header-info">
-                    @if (!empty($data->institution->resolution))
-                        Resolución Vigente No. {{ $data->institution->resolution }}, Naturaleza Oficial<br>
+    <div class="header-wrapper">
+        <table class="header-table">
+            <tr>
+                <td class="header-logo">
+                    @if (!empty($data->logoBase64))
+                        <img src="{{ $data->logoBase64 }}" alt="Logo">
                     @endif
+                </td>
+                <td class="header-text">
+                    <div class="header-label">Boletín de Notas</div>
+                    <div class="header-title">{{ $data->institution->name ?? 'Institución Educativa' }}</div>
+
                     @php
+                        $infoLine1Parts = array_filter([
+                            !empty($data->institution->resolution) ? 'Res. ' . $data->institution->resolution : null,
+                        ]);
                         $locParts = array_filter([
                             $data->institution->city ?? null,
-                            !empty($data->institution->district) ? 'Resguardo ' . $data->institution->district : null,
-                            !empty($data->institution->address) ? 'Vereda ' . $data->institution->address : null,
+                            $data->institution->district ?? null,
+                            $data->institution->address ?? null,
+                            $data->institution->department ?? null,
+                        ]);
+                        $codeParts = array_filter([
+                            !empty($data->institution->nit) ? 'NIT: ' . $data->institution->nit : null,
+                            !empty($data->institution->dane_code) ? 'DANE: ' . $data->institution->dane_code : null,
+                            !empty($data->institution->icfes_code) ? 'ICFES: ' . $data->institution->icfes_code : null,
                         ]);
                     @endphp
-                    @if (!empty($locParts))
-                        {{ implode(', ', $locParts) }}<br>
-                    @endif
-                    NIT: {{ $data->institution->nit ?? 'N/A' }} &nbsp;&nbsp; DANE: {{ $data->institution->dane_code ?? 'N/A' }}
-                    @if (!empty($data->institution->icfes_code))
-                        &nbsp;&nbsp; ICFES: {{ $data->institution->icfes_code }}
-                    @endif
-                </div>
-            </td>
-            <td class="header-empty"></td>
-        </tr>
-    </table>
 
-    <div class="header-codes">
-        NIT: {{ $data->institution->nit ?? 'N/A' }} &nbsp;&nbsp;&nbsp; DANE: {{ $data->institution->dane_code ?? 'N/A' }}
-        @if (!empty($data->institution->icfes_code))
-            &nbsp;&nbsp;&nbsp; ICFES: {{ $data->institution->icfes_code }}
-        @endif
+                    @if (!empty($infoLine1Parts) || !empty($locParts))
+                        <div class="header-line">
+                            @if (!empty($infoLine1Parts))
+                                {{ implode('', $infoLine1Parts) }}
+                            @endif
+                            @if (!empty($infoLine1Parts) && !empty($locParts))
+                                <br>
+                            @endif
+                            @if (!empty($locParts))
+                                {{ implode(', ', $locParts) }}
+                            @endif
+                        </div>
+                    @endif
+
+                    @if (!empty($codeParts))
+                        <div class="header-codes">
+                            @foreach ($codeParts as $i => $part)
+                                @if ($i > 0)
+                                    <span class="sep">|</span>
+                                @endif{{ $part }}
+                            @endforeach
+                        </div>
+                    @endif
+                </td>
+                <td class="header-empty"></td>
+            </tr>
+        </table>
     </div>
 
     <div class="student-card">
@@ -330,7 +365,8 @@
                 </td>
                 <td>
                     <span class="lbl">Grupo / Jornada</span>
-                    <span class="val">{{ $data->section->name }} / {{ $data->section->shift }}</span>
+                    <span class="val">{{ $data->section->name }} /
+                        {{ is_object($data->section->shift) && method_exists($data->section->shift, 'label') ? $data->section->shift->label() : $data->section->shift?->value ?? $data->section->shift }}</span>
                 </td>
                 <td>
                     <span class="lbl">Tipo de Reporte</span>
@@ -410,7 +446,8 @@
                                 {{ $data->summary->total_students }} estudiantes</p>
                         @endif
                     @elseif ($data->reportType->isPeriod() && !is_null($data->summary->ranking_position))
-                        <p><strong>Puesto del estudiante:</strong> {{ $data->summary->ranking_position }} de {{ $data->summary->ranking_total }}</p>
+                        <p><strong>Puesto del estudiante:</strong> {{ $data->summary->ranking_position }} de
+                            {{ $data->summary->ranking_total }}</p>
                     @endif
                     <p><strong>Promedio del grupo:</strong> {{ number_format($data->summary->group_average, 2) }}</p>
                     <p><strong>Desempeño general del grupo:</strong> {{ $data->summary->group_performance }}</p>
@@ -485,12 +522,17 @@
 
         <div
             style="text-align: center; font-size: 6.5px; color: #475569; margin-top: 3px; border-top: 1px solid #e2e8f0; padding-top: 5px;">
-            @if (!empty($data->institution->address))
-                {{ $data->institution->address }}<br>
-            @endif
-            NIT: {{ $data->institution->nit ?? 'N/A' }}
-            @if (!empty($data->institution->phone))
-                | Celular / Teléfono: {{ $data->institution->phone }}
+            @php
+                $footItems = array_filter([
+                    $data->institution->address ?? null,
+                    $data->institution->city ?? null,
+                    !empty($data->institution->phone) ? 'Tel: ' . $data->institution->phone : null,
+                    !empty($data->institution->email) ? 'Email: ' . $data->institution->email : null,
+                    !empty($data->institution->nit) ? 'NIT: ' . $data->institution->nit : null,
+                ]);
+            @endphp
+            @if (!empty($footItems))
+                {{ implode(' &nbsp;|&nbsp; ', $footItems) }}
             @endif
         </div>
     </div>

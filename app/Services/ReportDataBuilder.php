@@ -13,6 +13,8 @@ use App\Models\FinalSubjectResult;
 use App\Models\ReportObservation;
 use App\Models\Attendance;
 use App\Enums\AttendanceStatus;
+use App\Enums\SectionShift;
+use App\Enums\AcademicStage;
 use Illuminate\Support\Collection;
 
 class ReportDataBuilder
@@ -32,9 +34,9 @@ class ReportDataBuilder
         array $preloadedData = []
     ): ReportCardData {
         // B-003: La institución debe provenir exclusivamente de la matrícula o año lectivo del tenant
-        $institution = $preloadedData['institution'] 
-            ?? $enrollment->institution 
-            ?? $enrollment->academicYear?->institution 
+        $institution = $preloadedData['institution']
+            ?? $enrollment->institution
+            ?? $enrollment->academicYear?->institution
             ?? ($enrollment->institution_id ? Institution::find($enrollment->institution_id) : null);
 
         if (!$institution) {
@@ -64,7 +66,7 @@ class ReportDataBuilder
         $logoBase64 = $preloadedData['logo_url'] ?? null;
         if (!$logoBase64 && !empty($institution->logo_url)) {
             $cacheKey = 'institution_logo_base64_' . md5($institution->logo_url);
-            
+
             $logoBase64 = \Illuminate\Support\Facades\Cache::remember($cacheKey, now()->addHours(24), function () use ($institution) {
                 try {
                     $response = \Illuminate\Support\Facades\Http::timeout(5)->get($institution->logo_url);
@@ -79,18 +81,36 @@ class ReportDataBuilder
             });
         }
 
+        // Resolver programa académico según prioridad:
+        // 1. Programa específico de la sección si tiene un valor real (no vacío).
+        // 2. Etapa académica del curso (AcademicStage::label()).
+        // 3. Null si no existe ninguna de las dos fuentes.
+        $course = $enrollment->section?->course;
+        $academicStage = $course?->academic_stage;
+        $stageLabel = $academicStage instanceof AcademicStage
+            ? $academicStage->label()
+            : (AcademicStage::tryFrom((string)$academicStage)?->label() ?? (is_string($academicStage) && trim($academicStage) !== '' ? $academicStage : null));
+
+        $rawSectionProgram = $enrollment->section?->academic_program;
+        $academicProgram = (is_string($rawSectionProgram) && trim($rawSectionProgram) !== '')
+            ? $rawSectionProgram
+            : $stageLabel;
+
         return new ReportCardData(
             reportType: $type,
             institution: (object) [
                 'name' => $institution->name,
-                'dane_code' => $institution->dane_code,
-                'nit' => $institution->nit,
-                'address' => $institution->address,
-                'phone' => $institution->phone,
-                'rector_name' => $institution->rector_name,
-                'resolution' => $institution->resolution,
-                'city' => $institution->city,
-                'district' => $institution->district,
+                'dane_code' => $institution->dane_code ?? null,
+                'icfes_code' => $institution->icfes_code ?? null,
+                'nit' => $institution->nit ?? null,
+                'address' => $institution->address ?? null,
+                'department' => $institution->department ?? null,
+                'city' => $institution->city ?? null,
+                'district' => $institution->district ?? null,
+                'phone' => $institution->phone ?? null,
+                'email' => $institution->email ?? null,
+                'rector_name' => $institution->rector_name ?? null,
+                'resolution' => $institution->resolution ?? null,
             ],
             student: (object) [
                 'full_name' => $enrollment->student->user->full_name,
@@ -100,9 +120,11 @@ class ReportDataBuilder
             section: (object) [
                 'name' => $enrollment->section->name,
                 'course_name' => $enrollment->section->course->name,
-                'shift' => $enrollment->section->shift,
+                'shift' => $enrollment->section->shift instanceof SectionShift
+                    ? $enrollment->section->shift->label()
+                    : (SectionShift::tryFrom((string)$enrollment->section->shift)?->label() ?? $enrollment->section->shift),
                 'director_name' => $enrollment->section->directorTeacher?->user?->full_name ?? 'N/A',
-                'academic_program' => $enrollment->section->academic_program,
+                'academic_program' => $academicProgram,
             ],
             academicYear: (object) [
                 'year' => $academicYear->year,
@@ -215,7 +237,7 @@ class ReportDataBuilder
             $assignment = $subjectAssignments->first(function ($a) use ($studentRotationGroupIds) {
                 return $a->rotation_group_id && $studentRotationGroupIds->contains($a->rotation_group_id);
             }) ?? $subjectAssignments->firstWhere('rotation_group_id', null) ?? $subjectAssignments->first();
-            
+
             $scores = [];
             $coursePeriodResults = $allPeriodResults->get($result->course_subject_id, collect());
             foreach ($coursePeriodResults as $pr) {

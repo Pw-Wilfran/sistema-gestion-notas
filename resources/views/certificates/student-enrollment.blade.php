@@ -145,7 +145,7 @@
 
         <p>
             La Institución es de carácter oficial, jornada 
-            {{ $section->shift ?? 'Completa' }}, correspondiente a la intensidad horaria semanal establecida.
+            {{ is_object($section->shift) && method_exists($section->shift, 'shortLabel') ? $section->shift->shortLabel() : ($section->shift?->value ?? ($section->shift ?? 'Completa')) }}, correspondiente a la intensidad horaria semanal establecida.
         </p>
 
         <p>

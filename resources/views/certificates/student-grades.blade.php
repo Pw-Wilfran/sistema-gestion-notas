@@ -178,7 +178,7 @@
             Los suscritos Rector(a) y secretaria(o) del 
             <strong>{{ $institution->name ?? 'INSTITUCIÓN EDUCATIVA' }}</strong>, 
             del {{ $institution->district ?? 'Resguardo Indígena de Canoas' }}, Municipio de {{ $institution->city ?? 'Santander de Quilichao' }} ({{ $institution->department ?? 'Cauca' }}), 
-            {{ $institution->nature ?? 'Naturaleza Oficial' }}, Mixto, Calendario A, Jornada {{ $section->shift ?? 'Mañana' }}, Especialidad Agropecuaria e Industrial, con aprobación nivel de {{ $course->academic_stage?->label() ?? 'Educación Básica Secundaria' }} y el Nivel de Educación Media Técnica según Resolución vigente {{ $institution->resolution ?? 'N/A' }}. Emanada por la Secretaría de Educación del Cauca.
+            {{ $institution->nature ?? 'Naturaleza Oficial' }}, Mixto, Calendario A, Jornada {{ is_object($section->shift) && method_exists($section->shift, 'shortLabel') ? $section->shift->shortLabel() : ($section->shift?->value ?? ($section->shift ?? 'Mañana')) }}, Especialidad Agropecuaria e Industrial, con aprobación nivel de {{ $course->academic_stage?->label() ?? 'Educación Básica Secundaria' }} y el Nivel de Educación Media Técnica según Resolución vigente {{ $institution->resolution ?? 'N/A' }}. Emanada por la Secretaría de Educación del Cauca.
         </p>
 
         <h2 class="center">CERTIFICAN:</h2>

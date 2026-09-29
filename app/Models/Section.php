@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Builder;
+use App\Enums\SectionShift;
 
 class Section extends Model
 {
@@ -31,6 +32,7 @@ class Section extends Model
     protected $casts = [
         'capacity'  => 'integer',
         'is_active' => 'boolean',
+        'shift'     => SectionShift::class,
     ];
 
     // ─────────────────────────────────────────

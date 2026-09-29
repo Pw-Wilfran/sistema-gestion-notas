@@ -20,7 +20,7 @@ class SectionResource extends JsonResource
             'classroom'        => $this->classroom,
             'capacity'         => $this->capacity,
             'academic_program' => $this->academic_program,
-            'shift'            => $this->shift,
+            'shift'            => $this->shift?->value ?? $this->shift,
             'is_active'        => $this->is_active,
             'enrollments_count'=> $this->whenCounted('enrollments'),
             'course'           => new CourseResource($this->whenLoaded('course')),
