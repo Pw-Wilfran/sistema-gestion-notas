@@ -132,11 +132,14 @@ class ReportDataBuilder
             periods: $periods->map(fn($p) => (object)['id' => $p->id, 'name' => $p->name]),
             subjects: $subjects,
             summary: $summary,
-            gradingScales: $gradingSystem->gradingScales->map(fn($s) => (object)[
-                'name' => $s->name,
-                'min_score' => $s->min_score,
-                'max_score' => $s->max_score,
-            ]),
+            gradingScales: $gradingSystem->gradingScales
+                ->sortByDesc(fn($s) => (float)$s->min_score)
+                ->values()
+                ->map(fn($s) => (object)[
+                    'name' => $s->name,
+                    'min_score' => $s->min_score,
+                    'max_score' => $s->max_score,
+                ]),
             generalObservation: $generalObservation,
             logoBase64: $logoBase64,
             signatures: [] // Implementar según necesidad

@@ -36,9 +36,8 @@
 
         .header-wrapper {
             width: 100%;
-            border-bottom: 1px solid #cbd5e1;
             margin-bottom: 8px;
-            padding-bottom: 8px;
+            padding-bottom: 10px;
         }
 
         .header-table {
@@ -118,6 +117,10 @@
             margin-bottom: 10px;
         }
 
+        .t-student {
+            table-layout: fixed;
+        }
+
         .t-student td {
             padding: 3px 5px;
             border-bottom: 1px solid #f1f5f9;
@@ -171,12 +174,12 @@
         .asig {
             font-weight: bold;
             color: #1e293b;
-            font-size: 7px;
+            font-size: 8px;
         }
 
         .prof {
             display: block;
-            font-size: 5.5px;
+            font-size: 7.5px;
             color: #64748b;
             font-weight: normal;
             margin-top: 0px;
@@ -344,6 +347,13 @@
 
     <div class="student-card">
         <table class="t-student">
+            <colgroup>
+                <col style="width: 22%;">
+                <col style="width: 12%;">
+                <col style="width: 20%;">
+                <col style="width: 23%;">
+                <col style="width: 23%;">
+            </colgroup>
             <tr>
                 <td colspan="2">
                     <span class="lbl">Estudiante</span>
@@ -357,6 +367,10 @@
                     <span class="lbl">Calendario</span>
                     <span class="val">{{ $data->academicYear->year }}</span>
                 </td>
+                <td>
+                    <span class="lbl">Tipo de Reporte</span>
+                    <span class="val">{{ $data->reportType->value }}</span>
+                </td>
             </tr>
             <tr>
                 <td>
@@ -364,22 +378,21 @@
                     <span class="val">{{ strtoupper($data->section->course_name) }}</span>
                 </td>
                 <td>
-                    <span class="lbl">Grupo / Jornada</span>
-                    <span class="val">{{ $data->section->name }} /
-                        {{ is_object($data->section->shift) && method_exists($data->section->shift, 'label') ? $data->section->shift->label() : $data->section->shift?->value ?? $data->section->shift }}</span>
+                    <span class="lbl">Grupo</span>
+                    <span class="val">{{ $data->section->name }}</span>
                 </td>
                 <td>
-                    <span class="lbl">Tipo de Reporte</span>
-                    <span class="val">{{ $data->reportType->value }}</span>
+                    <span class="lbl">Jornada</span>
+                    <span class="val">{{ is_object($data->section->shift) && method_exists($data->section->shift, 'label') ? $data->section->shift->label() : $data->section->shift?->value ?? $data->section->shift }}</span>
                 </td>
-                <td>
+                <td colspan="2">
                     <span class="lbl">Director de Grupo</span>
                     <span class="val">{{ $data->section->director_name }}</span>
                 </td>
             </tr>
             @if (!empty($data->student->list_number) || !empty($data->section->academic_program))
                 <tr>
-                    <td colspan="2">
+                    <td colspan="3">
                         <span class="lbl">Programa</span>
                         <span class="val">{{ $data->section->academic_program ?? 'N/A' }}</span>
                     </td>
@@ -459,7 +472,7 @@
             </td>
             <td style="width:50%; vertical-align:top;">
                 <div class="escala-box">
-                    @foreach ($data->gradingScales as $scale)
+                    @foreach ($data->gradingScales->sortByDesc(fn($s) => (float)$s->min_score) as $scale)
                         <p><strong>{{ number_format($scale->min_score, 1) }} -
                                 {{ number_format($scale->max_score, 1) }}</strong>: {{ $scale->name }}</p>
                     @endforeach
@@ -521,18 +534,36 @@
         </table>
 
         <div
-            style="text-align: center; font-size: 6.5px; color: #475569; margin-top: 3px; border-top: 1px solid #e2e8f0; padding-top: 5px;">
+            style="text-align: center; font-size: 6.8px; color: #475569; margin-top: 3px; padding-top: 4px; line-height: 1.35;">
             @php
-                $footItems = array_filter([
+                $footLine1 = array_values(array_filter([
                     $data->institution->address ?? null,
-                    $data->institution->city ?? null,
+                    $data->institution->district ?? null
+                ]));
+                $footLine2 = array_values(array_filter([
                     !empty($data->institution->phone) ? 'Tel: ' . $data->institution->phone : null,
-                    !empty($data->institution->email) ? 'Email: ' . $data->institution->email : null,
                     !empty($data->institution->nit) ? 'NIT: ' . $data->institution->nit : null,
-                ]);
+                ]));
             @endphp
-            @if (!empty($footItems))
-                {{ implode(' &nbsp;|&nbsp; ', $footItems) }}
+            @if (!empty($footLine1))
+                <div>
+                    @foreach ($footLine1 as $i => $item)
+                        @if ($i > 0)
+                            <span style="color: #cbd5e1; margin: 0 4px;">•</span>
+                        @endif
+                        <span>{{ $item }}</span>
+                    @endforeach
+                </div>
+            @endif
+            @if (!empty($footLine2))
+                <div style="font-size: 6.3px; color: #64748b; margin-top: 1px;">
+                    @foreach ($footLine2 as $i => $item)
+                        @if ($i > 0)
+                            <span style="color: #cbd5e1; margin: 0 4px;">|</span>
+                        @endif
+                        <span>{{ $item }}</span>
+                    @endforeach
+                </div>
             @endif
         </div>
     </div>
