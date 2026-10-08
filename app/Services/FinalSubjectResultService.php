@@ -134,15 +134,23 @@ class FinalSubjectResultService
                     $periodResults->push($periodResult);
                 }
             } else {
-                // Materia regular: debe tener resultado en todos los periodos del año académico
+                // Materia regular: debe tener resultado únicamente en los periodos aplicables según fecha de matrícula
+                $applicablePeriods = $periods->filter(fn (Period $period) => $enrollment->wasEnrolledInPeriod($period));
+
+                if ($applicablePeriods->isEmpty()) {
+                    throw ValidationException::withMessages([
+                        'course_subject_id' => 'No hay periodos aplicables para esta matrícula en este año académico.'
+                    ]);
+                }
+
                 $periodResultsMap = PeriodResult::where('enrollment_id', $enrollmentId)
                     ->where('course_subject_id', $courseSubjectId)
-                    ->whereIn('period_id', $periods->pluck('id'))
+                    ->whereIn('period_id', $applicablePeriods->pluck('id'))
                     ->with('period')
                     ->get()
                     ->keyBy('period_id');
 
-                foreach ($periods as $period) {
+                foreach ($applicablePeriods as $period) {
                     $periodResult = $periodResultsMap->get($period->id);
 
                     if (!$periodResult) {

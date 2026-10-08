@@ -37,6 +37,10 @@ class SectionPolicy
             return Response::denyAsNotFound();
         }
 
+        if ($section->academicYear?->status === 'CLOSED') {
+            return Response::deny('No se puede modificar una sección perteneciente a un año lectivo cerrado.');
+        }
+
         return Response::allow();
     }
 
@@ -48,6 +52,10 @@ class SectionPolicy
 
         if ($user->institution_id !== null && $user->institution_id !== $section->institution_id) {
             return Response::denyAsNotFound();
+        }
+
+        if ($section->academicYear?->status === 'CLOSED') {
+            return Response::deny('No se puede eliminar una sección perteneciente a un año lectivo cerrado.');
         }
 
         return Response::allow();

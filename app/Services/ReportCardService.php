@@ -134,6 +134,7 @@ class ReportCardService
 
         // B-009: Pre-carga de relaciones para optimizar la generación masiva
         $enrollments = Enrollment::where('section_id', $sectionId)
+            ->where('academic_year_id', $section->academic_year_id)
             ->where('status', 'ACTIVE')
             ->with([
                 'student.user',
@@ -153,7 +154,7 @@ class ReportCardService
         $sectionAssignments = \App\Models\AcademicAssignment::where('academic_year_id', $section->academic_year_id)
             ->where('section_id', $sectionId)
             ->where('is_active', true)
-            ->with(['teacher.user'])
+            ->with(['teacher.user', 'courseSubject.subject'])
             ->get()
             ->groupBy('course_subject_id');
 
@@ -163,7 +164,11 @@ class ReportCardService
 
         if ($type->isPeriod() && $period) {
             $groupAverage = PeriodResult::where('period_id', $period->id)
-                ->whereHas('enrollment', fn($q) => $q->where('section_id', $sectionId)->where('status', 'ACTIVE'))
+                ->whereHas('enrollment', fn($q) => $q
+                    ->where('section_id', $sectionId)
+                    ->where('academic_year_id', $section->academic_year_id)
+                    ->where('status', 'ACTIVE')
+                )
                 ->avg('subject_average') ?? 0;
 
             $groupScale = \App\Models\GradingScale::where('grading_system_id', $section->academicYear->grading_system_id)
@@ -186,8 +191,11 @@ class ReportCardService
                 'ranking_total' => $rankingTotal,
             ];
         } elseif ($type->isFinal()) {
-            $groupAverage = FinalResult::whereHas('enrollment', fn($q) => $q->where('section_id', $sectionId)->where('status', 'ACTIVE'))
-                ->avg('final_average') ?? 0;
+            $groupAverage = FinalResult::whereHas('enrollment', fn($q) => $q
+                ->where('section_id', $sectionId)
+                ->where('academic_year_id', $section->academic_year_id)
+                ->where('status', 'ACTIVE')
+            )->avg('final_average') ?? 0;
 
             $groupScale = \App\Models\GradingScale::where('grading_system_id', $section->academicYear->grading_system_id)
                 ->where('min_score', '<=', $groupAverage)

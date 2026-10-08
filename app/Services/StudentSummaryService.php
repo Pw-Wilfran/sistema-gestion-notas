@@ -8,6 +8,7 @@ use App\Models\PeriodResult;
 use App\Models\FinalResult;
 use App\Models\GradingScale;
 use App\Models\AcademicAssignment;
+use App\Models\Section;
 use Illuminate\Support\Collection;
 
 class StudentSummaryService
@@ -43,7 +44,11 @@ class StudentSummaryService
             $groupAverage = (float) $context['group_average'];
         } else {
             $groupAverage = PeriodResult::where('period_id', $period->id)
-                ->whereHas('enrollment', fn($q) => $q->where('section_id', $enrollment->section_id)->where('status', 'ACTIVE'))
+                ->whereHas('enrollment', fn($q) => $q
+                    ->where('section_id', $enrollment->section_id)
+                    ->where('academic_year_id', $enrollment->academic_year_id)
+                    ->where('status', 'ACTIVE')
+                )
                 ->avg('subject_average') ?? 0;
         }
             
@@ -59,7 +64,10 @@ class StudentSummaryService
 
         $totalStudents = isset($context['total_students'])
             ? (int) $context['total_students']
-            : Enrollment::where('section_id', $enrollment->section_id)->where('status', 'ACTIVE')->count();
+            : Enrollment::where('section_id', $enrollment->section_id)
+                ->where('academic_year_id', $enrollment->academic_year_id)
+                ->where('status', 'ACTIVE')
+                ->count();
 
         // Resolver puesto del período en memoria
         if (isset($context['period_rankings'])) {
@@ -103,9 +111,15 @@ class StudentSummaryService
         if (isset($context['enrollments']) && $context['enrollments'] instanceof Collection) {
             $enrollments = $context['enrollments']->where('status', 'ACTIVE');
         } else {
-            $enrollments = Enrollment::where('section_id', $sectionId)
-                ->where('status', 'ACTIVE')
-                ->get();
+            $section = Section::select('id', 'academic_year_id')->find($sectionId);
+            $enrollmentsQuery = Enrollment::where('section_id', $sectionId)
+                ->where('status', 'ACTIVE');
+
+            if ($section?->academic_year_id) {
+                $enrollmentsQuery->where('academic_year_id', $section->academic_year_id);
+            }
+
+            $enrollments = $enrollmentsQuery->get();
         }
 
         if ($enrollments->isEmpty()) {
@@ -114,13 +128,39 @@ class StudentSummaryService
 
         $enrollmentIds = $enrollments->pluck('id')->all();
 
+        // Obtener el período para evaluar elegibilidad de la matrícula
+        $period = ($context['period'] ?? null) instanceof Period
+            ? $context['period']
+            : Period::find($periodId);
+
+        // Filtrar únicamente las matrículas para las cuales el período aplicaba según fecha de matrícula
+        $applicableEnrollments = $period
+            ? $enrollments->filter(fn (Enrollment $enr) => $enr->wasEnrolledInPeriod($period))
+            : $enrollments;
+
+        if ($applicableEnrollments->isEmpty()) {
+            $rankings = [];
+            foreach ($enrollmentIds as $id) {
+                $rankings[$id] = null;
+            }
+            return $rankings;
+        }
+
+        $applicableEnrollmentIds = $applicableEnrollments->pluck('id')->all();
+
         // 2. Obtener asignaciones académicas activas de la sección
         if (isset($context['section_assignments']) && $context['section_assignments'] instanceof Collection) {
             $assignments = $context['section_assignments']->flatten();
         } else {
-            $assignments = AcademicAssignment::where('section_id', $sectionId)
-                ->where('is_active', true)
-                ->get();
+            $section ??= Section::select('id', 'academic_year_id')->find($sectionId);
+            $assignmentsQuery = AcademicAssignment::where('section_id', $sectionId)
+                ->where('is_active', true);
+
+            if ($section?->academic_year_id) {
+                $assignmentsQuery->where('academic_year_id', $section->academic_year_id);
+            }
+
+            $assignments = $assignmentsQuery->get();
         }
 
         if ($assignments->isEmpty()) {
@@ -131,16 +171,16 @@ class StudentSummaryService
             return $rankings;
         }
 
-        // 3. Construir mapa de asignaturas esperadas por matrícula
+        // 3. Construir mapa de asignaturas esperadas por matrícula aplicable
         $expectedMap = [];
-        foreach ($enrollmentIds as $id) {
+        foreach ($applicableEnrollmentIds as $id) {
             $expectedMap[$id] = [];
         }
 
         foreach ($assignments as $assignment) {
-            // Asignación regular: aplica a todas las matrículas activas de la sección
+            // Asignación regular: aplica a todas las matrículas aplicables de la sección
             if (!$assignment->isRotationSubject() && !$assignment->rotation_group_id) {
-                foreach ($enrollmentIds as $enrId) {
+                foreach ($applicableEnrollmentIds as $enrId) {
                     $expectedMap[$enrId][] = $assignment->course_subject_id;
                 }
             } else {
@@ -154,8 +194,8 @@ class StudentSummaryService
             }
         }
 
-        // 4. Cargar PeriodResult de los estudiantes en ese período
-        $periodResults = PeriodResult::whereIn('enrollment_id', $enrollmentIds)
+        // 4. Cargar PeriodResult de los estudiantes aplicables en ese período
+        $periodResults = PeriodResult::whereIn('enrollment_id', $applicableEnrollmentIds)
             ->where('period_id', $periodId)
             ->get(['enrollment_id', 'course_subject_id', 'subject_average'])
             ->groupBy('enrollment_id');
@@ -163,8 +203,11 @@ class StudentSummaryService
         // 5. Comparación por identidad estricta de course_subject_id
         $completeStudents = [];
         $rankings = [];
+        foreach ($enrollmentIds as $id) {
+            $rankings[$id] = null;
+        }
 
-        foreach ($enrollmentIds as $enrId) {
+        foreach ($applicableEnrollmentIds as $enrId) {
             $expectedSubjects = array_values(array_unique($expectedMap[$enrId]));
             sort($expectedSubjects);
 
@@ -188,8 +231,8 @@ class StudentSummaryService
         }
 
         // Regla académica: Un ranking de período solamente existe y se publica cuando el 100%
-        // de las matrículas ACTIVE de la sección tienen completos todos sus resultados esperados.
-        if (count($completeStudents) < count($enrollmentIds)) {
+        // de las matrículas aplicables de la sección tienen completos todos sus resultados esperados.
+        if (count($completeStudents) < count($applicableEnrollmentIds)) {
             return collect($enrollmentIds)
                 ->mapWithKeys(fn ($enrollmentId) => [$enrollmentId => null])
                 ->all();
@@ -220,7 +263,9 @@ class StudentSummaryService
         if (isset($context['group_average'])) {
             $groupAverage = (float) $context['group_average'];
         } else {
-            $groupAverage = FinalResult::whereHas('enrollment', fn($q) => $q->where('section_id', $enrollment->section_id)->where('status', 'ACTIVE'))
+            $groupAverage = FinalResult::whereHas('enrollment', fn($q) => $q->where('section_id', $enrollment->section_id)
+                ->where('academic_year_id', $enrollment->academic_year_id)
+                ->where('status', 'ACTIVE'))
                 ->avg('final_average') ?? 0;
         }
             
@@ -236,7 +281,10 @@ class StudentSummaryService
 
         $totalStudents = isset($context['total_students'])
             ? (int) $context['total_students']
-            : Enrollment::where('section_id', $enrollment->section_id)->where('status', 'ACTIVE')->count();
+            : Enrollment::where('section_id', $enrollment->section_id)
+                ->where('academic_year_id', $enrollment->academic_year_id)
+                ->where('status', 'ACTIVE')
+                ->count();
 
         // Calcular el próximo grado si es promovido
         $nextGradeName = 'No aplica';

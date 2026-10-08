@@ -133,21 +133,21 @@ class AuthController extends Controller
     {
         $request->validate(['email' => 'required|email']);
         
-        $status = Password::sendResetLink(
+        Password::sendResetLink(
             $request->only('email')
         );
         
-        return $status === Password::RESET_LINK_SENT
-                    ? response()->json(['message' => 'Enlace de recuperación enviado'])
-                    : response()->json(['message' => 'Error al enviar el enlace'], 500);
+        return response()->json([
+            'message' => 'Si el correo está registrado, recibirás un enlace para restablecer tu contraseña.'
+        ]);
     }
     
     public function resetPassword(Request $request)
     {
         $request->validate([
-            'token' => 'required',
+            'token' => 'required|string',
             'email' => 'required|email',
-            'password' => 'required|min:8|confirmed',
+            'password' => 'required|string|min:8|confirmed',
         ]);
         
         $status = Password::reset(
@@ -162,8 +162,8 @@ class AuthController extends Controller
         );
         
         return $status === Password::PASSWORD_RESET
-                    ? response()->json(['message' => 'Contraseña restablecida exitosamente'])
-                    : response()->json(['message' => 'Error al restablecer la contraseña'], 422);
+            ? response()->json(['message' => 'Contraseña restablecida exitosamente'])
+            : response()->json(['message' => 'El enlace de recuperación es inválido o ha expirado.'], 422);
     }
     
 }

@@ -146,4 +146,35 @@ class Enrollment extends Model
         return $this->hasMany(EnrollmentRotationGroup::class, 'enrollment_id');
     }
 
+    // ─────────────────────────────────────────
+    //  MÉTODOS DE NEGOCIO
+    // ─────────────────────────────────────────
+
+    /**
+     * Determina si la matrícula estuvo vigente dentro del período académico especificado.
+     *
+     * Regla de negocio:
+     * - enrollment_date <= period.end_date -> true
+     * - enrollment_date >  period.end_date -> false
+     *
+     * @param Period $period
+     * @return bool
+     */
+    public function wasEnrolledInPeriod(Period $period): bool
+    {
+        if (! $this->enrollment_date || ! $period->end_date) {
+            return false;
+        }
+
+        $enrollmentDate = $this->enrollment_date instanceof \DateTimeInterface
+            ? $this->enrollment_date->format('Y-m-d')
+            : substr((string) $this->enrollment_date, 0, 10);
+
+        $periodEndDate = $period->end_date instanceof \DateTimeInterface
+            ? $period->end_date->format('Y-m-d')
+            : substr((string) $period->end_date, 0, 10);
+
+        return $enrollmentDate <= $periodEndDate;
+    }
+
 }

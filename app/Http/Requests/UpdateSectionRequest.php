@@ -27,12 +27,8 @@ class UpdateSectionRequest extends FormRequest
         /** @var \App\Models\User $user */
         $user = $this->user();
 
-        $section = $this->route('section');
-        $sectionId = $section?->id ?? $section;
-
         return [
             'course_id'           => ['sometimes', 'integer', Rule::exists('courses', 'id')->where('institution_id', $user->institution_id)],
-            'academic_year_id'    => ['sometimes', 'integer', Rule::exists('academic_years', 'id')->where('institution_id', $user->institution_id)],
             'director_teacher_id' => ['sometimes', 'nullable', 'integer', Rule::exists('teachers', 'id')->where('institution_id', $user->institution_id)],
             'name'                => ['sometimes', 'string', 'max:10'],
             'classroom'           => ['sometimes', 'nullable', 'string', 'max:60'],
@@ -47,22 +43,28 @@ class UpdateSectionRequest extends FormRequest
     {
         $validator->after(function ($v) {
             $section = $this->route('section');
-            $sectionId = $section?->id ?? $section;
+            if (!$section instanceof \App\Models\Section) {
+                $section = \App\Models\Section::find($section);
+            }
+            if (!$section) {
+                return;
+            }
 
-            // Only validate uniqueness if course_id, academic_year_id, and name are provided
-            if ($this->has('course_id') && $this->has('academic_year_id') && $this->has('name')) {
-                $exists = \App\Models\Section::where('course_id', $this->course_id)
-                    ->where('academic_year_id', $this->academic_year_id)
-                    ->where('name', $this->name)
-                    ->where('id', '!=', $sectionId)
-                    ->exists();
+            $courseId = $this->input('course_id', $section->course_id);
+            $name = $this->input('name', $section->name);
+            $academicYearId = $section->academic_year_id;
 
-                if ($exists) {
-                    $v->errors()->add(
-                        'name',
-                        'Ya existe una sección con ese nombre para este grado y año.'
-                    );
-                }
+            $exists = \App\Models\Section::where('course_id', $courseId)
+                ->where('academic_year_id', $academicYearId)
+                ->where('name', $name)
+                ->where('id', '!=', $section->id)
+                ->exists();
+
+            if ($exists) {
+                $v->errors()->add(
+                    'name',
+                    'Ya existe una sección con ese nombre para este grado y año.'
+                );
             }
         });
     }

@@ -158,6 +158,7 @@ class AcademicAssignment extends Model
         }
 
         return \App\Models\Enrollment::where('section_id', $this->section_id)
+            ->where('academic_year_id', $this->academic_year_id)
             ->where('is_active', true)
             ->count();
     }
@@ -229,6 +230,7 @@ class AcademicAssignment extends Model
         // Estudiantes de una sección regular
         return \App\Models\Enrollment::with('student.user')
             ->where('section_id', $this->section_id)
+            ->where('academic_year_id', $this->academic_year_id)
             ->where('is_active', true)
             ->get();
     }

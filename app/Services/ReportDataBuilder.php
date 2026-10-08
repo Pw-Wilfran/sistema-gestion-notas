@@ -183,6 +183,18 @@ class ReportDataBuilder
             $relevantPeriodIds = $periodsQuery->pluck('id');
         }
 
+        // F-007: Cargar asignaciones de la sección del estudiante para resolver docente y asistencias contextuales
+        $studentRotationGroupIds = \App\Models\EnrollmentRotationGroup::where('enrollment_id', $enrollment->id)
+            ->where('is_active', true)
+            ->pluck('rotation_group_id');
+
+        $sectionAssignments = $preloadedData['section_assignments'] ?? \App\Models\AcademicAssignment::where('academic_year_id', $enrollment->academic_year_id)
+            ->where('section_id', $enrollment->section_id)
+            ->where('is_active', true)
+            ->with(['teacher.user', 'courseSubject.subject'])
+            ->get()
+            ->groupBy('course_subject_id');
+
         // F-003: Obtener resultados base (materias a mostrar) según el tipo
         if ($type->isPeriod()) {
             // Obtener todas las materias con resultado en los períodos relevantes hasta la fecha
@@ -191,10 +203,70 @@ class ReportDataBuilder
                 ->whereIn('period_id', $relevantPeriodIds)
                 ->get();
 
-            // Agrupar por materia y tomar el resultado del período actual si existe, o el más reciente
-            $baseResults = $allRelevantResults->groupBy('course_subject_id')->map(function ($results) use ($period) {
-                return $results->firstWhere('period_id', $period->id) ?? $results->sortByDesc('period_id')->first();
-            })->values();
+            // Mapa de resultados existentes agrupados por materia
+            $existingResultsBySubject = $allRelevantResults->groupBy('course_subject_id')->map(function ($results) use ($period) {
+                return $results->firstWhere('period_id', $period?->id) ?? $results->sortByDesc('period_id')->first();
+            });
+
+            // H-BOL-04: Determinar materias esperadas para el estudiante en el período
+            $expectedSubjectsMap = collect();
+
+            if (!$period || $enrollment->wasEnrolledInPeriod($period)) {
+                $allAssignments = ($sectionAssignments instanceof Collection)
+                    ? $sectionAssignments->flatten()
+                    : collect($sectionAssignments)->flatten();
+
+                foreach ($allAssignments as $assignment) {
+                    if (!$assignment->is_active) {
+                        continue;
+                    }
+
+                    $assignment->loadMissing(['courseSubject.subject', 'teacher.user']);
+                    $cs = $assignment->courseSubject;
+                    if (!$cs || !$cs->is_active) {
+                        continue;
+                    }
+
+                    // Aislamiento: asegurar que la materia pertenece al curso de la sección del estudiante
+                    if ($enrollment->section?->course_id && $cs->course_id !== $enrollment->section->course_id) {
+                        continue;
+                    }
+
+                    $applies = false;
+                    if (!$assignment->isRotationSubject() && !$assignment->rotation_group_id) {
+                        // Materia regular: aplica a todas las matrículas activas de la sección
+                        $applies = true;
+                    } else {
+                        // Materia de rotación: incluir únicamente si corresponde a la matrícula en el período consultado
+                        if ($period) {
+                            $targetEnrollmentIds = $assignment->getEnrollments($period->id)->pluck('id');
+                            if ($targetEnrollmentIds->contains($enrollment->id)) {
+                                $applies = true;
+                            }
+                        }
+                    }
+
+                    if ($applies && !$expectedSubjectsMap->has($cs->id)) {
+                        $expectedSubjectsMap->put($cs->id, $cs);
+                    }
+                }
+            }
+
+            // Combinar materias esperadas y resultados existentes sin duplicados
+            $allSubjectIds = $expectedSubjectsMap->keys()->concat($existingResultsBySubject->keys())->unique()->values();
+
+            $baseResults = $allSubjectIds->map(function ($csId) use ($existingResultsBySubject, $expectedSubjectsMap) {
+                if ($existingResultsBySubject->has($csId)) {
+                    return $existingResultsBySubject->get($csId);
+                }
+
+                $cs = $expectedSubjectsMap->get($csId);
+                return (object) [
+                    'courseSubject' => $cs,
+                    'course_subject_id' => $cs->id,
+                    'gradingScale' => null,
+                ];
+            });
         } else {
             $baseResults = FinalSubjectResult::with(['courseSubject.subject', 'gradingScale'])
                 ->where('enrollment_id', $enrollment->id)
@@ -220,18 +292,6 @@ class ReportDataBuilder
             ->get()
             ->groupBy('course_subject_id');
 
-        // F-007: Cargar asignaciones de la sección del estudiante para resolver docente y asistencias contextuales
-        $studentRotationGroupIds = \App\Models\EnrollmentRotationGroup::where('enrollment_id', $enrollment->id)
-            ->where('is_active', true)
-            ->pluck('rotation_group_id');
-
-        $sectionAssignments = $preloadedData['section_assignments'] ?? \App\Models\AcademicAssignment::where('academic_year_id', $enrollment->academic_year_id)
-            ->where('section_id', $enrollment->section_id)
-            ->where('is_active', true)
-            ->with(['teacher.user'])
-            ->get()
-            ->groupBy('course_subject_id');
-
         return $baseResults->map(function ($result) use ($type, $period, $attendances, $observations, $allPeriodResults, $sectionAssignments, $studentRotationGroupIds) {
             $courseSubject = $result->courseSubject;
             $subjectAssignments = $sectionAssignments->get($courseSubject->id, collect());
@@ -248,8 +308,8 @@ class ReportDataBuilder
             }
 
             return new SubjectReportRow(
-                subjectId: $courseSubject->subject_id,
-                subjectName: $courseSubject->subject->name,
+                subjectId: $courseSubject->subject_id ?? $courseSubject->id,
+                subjectName: $courseSubject->subject?->name ?? 'Asignatura',
                 teacherName: $assignment?->teacher?->user?->full_name ?? 'N/A',
                 scores: $scores,
                 finalScore: $type->isFinal() ? $result->final_average : null,

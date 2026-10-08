@@ -174,12 +174,12 @@
         .asig {
             font-weight: bold;
             color: #1e293b;
-            font-size: 8px;
+            font-size: 9px;
         }
 
         .prof {
             display: block;
-            font-size: 7.5px;
+            font-size: 8px;
             color: #64748b;
             font-weight: normal;
             margin-top: 0px;

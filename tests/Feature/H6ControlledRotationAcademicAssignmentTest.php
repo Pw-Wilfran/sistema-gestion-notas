@@ -582,12 +582,12 @@ class H6ControlledRotationAcademicAssignmentTest extends TestCase
         $this->actingAs($this->adminA)->postJson("/api/rotation-groups/{$this->groupA->id}/rotate", [
             'period_id'         => $this->p2->id,
             'course_subject_id' => $this->csTec->id,
-        ])->assertStatus(200)->assertJson(['assigned_count' => 2]);
+        ])->assertStatus(200)->assertJson(['assigned_count' => 0]);
 
         $this->actingAs($this->adminA)->postJson("/api/rotation-groups/{$this->groupB->id}/rotate", [
             'period_id'         => $this->p2->id,
             'course_subject_id' => $this->csArt->id,
-        ])->assertStatus(200)->assertJson(['assigned_count' => 2]);
+        ])->assertStatus(200)->assertJson(['assigned_count' => 0]);
 
         $actP2Tec = Activity::create([
             'institution_id' => $this->instA->id,
@@ -683,12 +683,12 @@ class H6ControlledRotationAcademicAssignmentTest extends TestCase
         $this->actingAs($this->adminA)->postJson("/api/rotation-groups/{$this->groupA->id}/rotate", [
             'period_id'         => $this->p4->id,
             'course_subject_id' => $this->csArt->id,
-        ])->assertStatus(200)->assertJson(['assigned_count' => 2]);
+        ])->assertStatus(200)->assertJson(['assigned_count' => 0]);
 
         $this->actingAs($this->adminA)->postJson("/api/rotation-groups/{$this->groupB->id}/rotate", [
             'period_id'         => $this->p4->id,
             'course_subject_id' => $this->csTec->id,
-        ])->assertStatus(200)->assertJson(['assigned_count' => 2]);
+        ])->assertStatus(200)->assertJson(['assigned_count' => 0]);
 
         $actP4Art = Activity::create([
             'institution_id' => $this->instA->id,
@@ -722,21 +722,21 @@ class H6ControlledRotationAcademicAssignmentTest extends TestCase
         // VERIFICACIÓN DEL HISTORIAL INTACTO EN EnrollmentSubject
         // 4 períodos x 2 materias x 2 estudiantes por grupo = 16 registros
         // =========================================================================
-        $allRotations = EnrollmentSubject::where('type', 'ROTATION')->get();
-        $this->assertCount(16, $allRotations);
+        $activeRotations = EnrollmentSubject::where('type', 'ROTATION')->where('is_active', true)->get();
+        $this->assertCount(16, $activeRotations);
 
-        // Grupo A tiene exactamente P1 y P2 en Tecnología, y P3 y P4 en Artes
-        $a1TecPeriods = EnrollmentSubject::where('enrollment_id', $this->enrollmentA1->id)->where('course_subject_id', $this->csTec->id)->pluck('period_id')->sort()->values()->toArray();
+        // Grupo A tiene exactamente P1 y P2 en Tecnología, y P3 y P4 en Artes (activos)
+        $a1TecPeriods = EnrollmentSubject::where('enrollment_id', $this->enrollmentA1->id)->where('course_subject_id', $this->csTec->id)->where('is_active', true)->pluck('period_id')->sort()->values()->toArray();
         $this->assertEquals([$this->p1->id, $this->p2->id], $a1TecPeriods);
 
-        $a1ArtPeriods = EnrollmentSubject::where('enrollment_id', $this->enrollmentA1->id)->where('course_subject_id', $this->csArt->id)->pluck('period_id')->sort()->values()->toArray();
+        $a1ArtPeriods = EnrollmentSubject::where('enrollment_id', $this->enrollmentA1->id)->where('course_subject_id', $this->csArt->id)->where('is_active', true)->pluck('period_id')->sort()->values()->toArray();
         $this->assertEquals([$this->p3->id, $this->p4->id], $a1ArtPeriods);
 
-        // Grupo B tiene exactamente P1 y P2 en Artes, y P3 y P4 en Tecnología
-        $b1ArtPeriods = EnrollmentSubject::where('enrollment_id', $this->enrollmentB1->id)->where('course_subject_id', $this->csArt->id)->pluck('period_id')->sort()->values()->toArray();
+        // Grupo B tiene exactamente P1 y P2 en Artes, y P3 y P4 en Tecnología (activos)
+        $b1ArtPeriods = EnrollmentSubject::where('enrollment_id', $this->enrollmentB1->id)->where('course_subject_id', $this->csArt->id)->where('is_active', true)->pluck('period_id')->sort()->values()->toArray();
         $this->assertEquals([$this->p1->id, $this->p2->id], $b1ArtPeriods);
 
-        $b1TecPeriods = EnrollmentSubject::where('enrollment_id', $this->enrollmentB1->id)->where('course_subject_id', $this->csTec->id)->pluck('period_id')->sort()->values()->toArray();
+        $b1TecPeriods = EnrollmentSubject::where('enrollment_id', $this->enrollmentB1->id)->where('course_subject_id', $this->csTec->id)->where('is_active', true)->pluck('period_id')->sort()->values()->toArray();
         $this->assertEquals([$this->p3->id, $this->p4->id], $b1TecPeriods);
 
         // =========================================================================
@@ -820,7 +820,7 @@ class H6ControlledRotationAcademicAssignmentTest extends TestCase
             'period_id'         => $this->p3->id,
             'course_subject_id' => $this->csTec->id,
         ]);
-        $resP3Initial->assertStatus(200)->assertJson(['assigned_count' => 2]);
+        $resP3Initial->assertStatus(200)->assertJson(['assigned_count' => 0]);
 
         // Verificamos que A1 tiene Tecnología en P3
         $a1TecP3 = EnrollmentSubject::where('enrollment_id', $this->enrollmentA1->id)

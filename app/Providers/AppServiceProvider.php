@@ -21,6 +21,7 @@ use App\Policies\PeriodResultPolicy;
 use App\Policies\RotationGroupPolicy;
 use App\Policies\SectionPolicy;
 use App\Policies\StudentPolicy;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
@@ -39,6 +40,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        ResetPassword::createUrlUsing(function ($notifiable, string $token) {
+            $frontendUrl = rtrim(env('FRONTEND_URL', 'http://localhost:4200'), '/');
+            return "{$frontendUrl}/reset-password?token={$token}&email=" . urlencode($notifiable->getEmailForPasswordReset());
+        });
+
         PeriodResult::observe(PeriodResultObserver::class);
         Recovery::observe(RecoveryObserver::class);
 

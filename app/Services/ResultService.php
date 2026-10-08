@@ -101,8 +101,9 @@ class ResultService
                 'enrollment.student.user:id,first_name,last_name',
                 'gradingScale:id,name,abbreviation',
             ])
-            ->whereHas('enrollment', function ($query) use ($sectionId) {
-                $query->where('section_id', $sectionId);
+            ->whereHas('enrollment', function ($query) use ($sectionId, $section) {
+                $query->where('section_id', $sectionId)
+                    ->where('academic_year_id', $section->academic_year_id);
             })
             ->orderBy('ranking_position', 'asc')
             ->get();

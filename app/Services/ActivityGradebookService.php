@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Activity;
 use App\Models\Grade;
+use App\Models\Enrollment;
 use App\Enums\AcademicYearStatus;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -26,7 +27,12 @@ class ActivityGradebookService
     {
         $this->validateOwnership($activity);
 
+        $period = $activity->period ?? \App\Models\Period::find($activity->period_id);
         $enrollments = $activity->assignment->getEnrollments($activity->period_id);
+        if ($period) {
+            $enrollments = $enrollments->filter(fn (Enrollment $enr) => $enr->wasEnrolledInPeriod($period));
+        }
+
         $grades = Grade::where('activity_id', $activity->id)
             ->whereIn('enrollment_id', $enrollments->pluck('id'))
             ->get()
@@ -120,8 +126,12 @@ class ActivityGradebookService
             $now = now();
             $upsertData = [];
 
-            // Asegurarnos que no inserten notas para estudiantes fuera de la asignación (respeta rotaciones)
-            $validEnrollmentIds = $assignment->getEnrollments($activity->period_id)->pluck('id')->toArray();
+            // Asegurarnos que no inserten notas para estudiantes fuera de la asignación (respeta rotaciones y vigencia temporal)
+            $validEnrollments = $assignment->getEnrollments($activity->period_id);
+            if ($period) {
+                $validEnrollments = $validEnrollments->filter(fn (Enrollment $enr) => $enr->wasEnrolledInPeriod($period));
+            }
+            $validEnrollmentIds = $validEnrollments->pluck('id')->toArray();
 
             foreach ($grades as $grade) {
                 if (!in_array($grade['enrollment_id'], $validEnrollmentIds)) {

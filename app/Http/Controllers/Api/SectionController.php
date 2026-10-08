@@ -88,7 +88,10 @@ class SectionController extends Controller
     {
         $this->authorize('update', $section);
 
-        $section->update($request->validated());
+        $data = $request->validated();
+        unset($data['academic_year_id'], $data['institution_id']);
+
+        $section->update($data);
 
         return new SectionResource(
             $section->fresh()->load(['course', 'academicYear', 'directorTeacher.user'])

@@ -132,22 +132,22 @@ class RotationService
                 }
             }
 
+            // 7. Reconciliación de exclusividad en el período actual:
+            // Desactivar cualquier otra materia rotativa que el estudiante tenga activa en este mismo período.
+            EnrollmentSubject::whereIn('enrollment_id', $enrollmentIds)
+                ->where('period_id', $periodId)
+                ->where('type', 'ROTATION')
+                ->where('course_subject_id', '!=', $courseSubjectId)
+                ->where('is_active', true)
+                ->update([
+                    'is_active' => false,
+                    'status'    => 'DROPPED',
+                ]);
+
             $createdCount = 0;
 
             foreach ($enrollmentIds as $enrollmentId) {
-                // 7. Reconciliación de exclusividad en el período actual:
-                // Desactivar cualquier otra materia rotativa que el estudiante tenga activa en este mismo período.
-                EnrollmentSubject::where('enrollment_id', $enrollmentId)
-                    ->where('period_id', $periodId)
-                    ->where('type', 'ROTATION')
-                    ->where('course_subject_id', '!=', $courseSubjectId)
-                    ->where('is_active', true)
-                    ->update([
-                        'is_active' => false,
-                        'status'    => 'DROPPED',
-                    ]);
-
-                // 7. Idempotencia y asignación de la materia objetivo
+                // Idempotencia y asignación de la materia objetivo
                 $existing = EnrollmentSubject::where('enrollment_id', $enrollmentId)
                     ->where('course_subject_id', $courseSubjectId)
                     ->where('period_id', $periodId)
@@ -173,6 +173,114 @@ class RotationService
                         'is_active'         => true,
                     ]);
                     $createdCount++;
+                }
+            }
+
+            // 8. Propagación física de vigencia hacia períodos posteriores del mismo año académico
+            $groupSubjectIds = $group->rotationGroupSubjects()
+                ->pluck('course_subject_id')
+                ->unique();
+
+            $subsequentPeriods = Period::where('academic_year_id', $period->academic_year_id)
+                ->where('number', '>', $period->number)
+                ->orderBy('number', 'asc')
+                ->get();
+
+            foreach ($subsequentPeriods as $nextPeriod) {
+                // Condición de Parada 1: Si el período posterior está cerrado, detener propagación
+                if ($nextPeriod->status === 'CLOSED' || $nextPeriod->periodClosing()->exists()) {
+                    break;
+                }
+
+                // Condición de Parada 2: Si contiene calificaciones ya asentadas en otra materia rotativa del grupo:
+                // a) PeriodResult en otra materia rotativa
+                $hasConflictingPeriodResults = PeriodResult::whereIn('enrollment_id', $enrollmentIds)
+                    ->where('period_id', $nextPeriod->id)
+                    ->where('course_subject_id', '!=', $courseSubjectId)
+                    ->whereIn('course_subject_id', $groupSubjectIds)
+                    ->exists();
+
+                if ($hasConflictingPeriodResults) {
+                    break;
+                }
+
+                // b) Calificaciones parciales (Grade) en otra materia rotativa
+                $hasConflictingGrades = Grade::whereIn('enrollment_id', $enrollmentIds)
+                    ->whereHas('activity', function ($query) use ($nextPeriod, $courseSubjectId, $group, $groupSubjectIds) {
+                        $query->where('period_id', $nextPeriod->id)
+                            ->whereHas('assignment', function ($q) use ($courseSubjectId, $group, $groupSubjectIds) {
+                                $q->where('section_id', $group->section_id)
+                                    ->where('course_subject_id', '!=', $courseSubjectId)
+                                    ->whereIn('course_subject_id', $groupSubjectIds);
+                            });
+                    })
+                    ->exists();
+
+                if ($hasConflictingGrades) {
+                    break;
+                }
+
+                // Condición de Parada 3: Si contiene asistencias en otra materia rotativa
+                $hasConflictingAttendance = \App\Models\Attendance::whereIn('enrollment_id', $enrollmentIds)
+                    ->where('period_id', $nextPeriod->id)
+                    ->whereHas('assignment', function ($q) use ($courseSubjectId, $group, $groupSubjectIds) {
+                        $q->where('section_id', $group->section_id)
+                            ->where('course_subject_id', '!=', $courseSubjectId)
+                            ->whereIn('course_subject_id', $groupSubjectIds);
+                    })
+                    ->exists();
+
+                if ($hasConflictingAttendance) {
+                    break;
+                }
+
+                // Condición de Parada 4: Si contiene observaciones en otra materia rotativa
+                $hasConflictingObservations = \App\Models\ReportObservation::whereIn('enrollment_id', $enrollmentIds)
+                    ->where('period_id', $nextPeriod->id)
+                    ->where('course_subject_id', '!=', $courseSubjectId)
+                    ->whereIn('course_subject_id', $groupSubjectIds)
+                    ->exists();
+
+                if ($hasConflictingObservations) {
+                    break;
+                }
+
+                // Período posterior libre de conflictos: aplicar la misma materia rotativa respetando H6-H
+                EnrollmentSubject::whereIn('enrollment_id', $enrollmentIds)
+                    ->where('period_id', $nextPeriod->id)
+                    ->where('type', 'ROTATION')
+                    ->where('course_subject_id', '!=', $courseSubjectId)
+                    ->where('is_active', true)
+                    ->update([
+                        'is_active' => false,
+                        'status'    => 'DROPPED',
+                    ]);
+
+                foreach ($enrollmentIds as $enrollmentId) {
+                    $existingNext = EnrollmentSubject::where('enrollment_id', $enrollmentId)
+                        ->where('course_subject_id', $courseSubjectId)
+                        ->where('period_id', $nextPeriod->id)
+                        ->first();
+
+                    if ($existingNext) {
+                        if (!$existingNext->is_active || $existingNext->status !== 'ENROLLED') {
+                            $existingNext->update([
+                                'is_active'   => true,
+                                'status'      => 'ENROLLED',
+                                'selected_at' => now(),
+                            ]);
+                        }
+                    } else {
+                        EnrollmentSubject::create([
+                            'enrollment_id'     => $enrollmentId,
+                            'course_subject_id' => $courseSubjectId,
+                            'period_id'         => $nextPeriod->id,
+                            'type'              => 'ROTATION',
+                            'status'            => 'ENROLLED',
+                            'selected_at'       => now(),
+                            'is_active'         => true,
+                        ]);
+                    }
                 }
             }
 

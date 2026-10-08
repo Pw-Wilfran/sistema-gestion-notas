@@ -58,6 +58,15 @@ class PeriodClosingService
                 ]);
             }
 
+            // Filtrar matrículas aplicables para este período según fecha de matrícula
+            $applicableEnrollments = $enrollments->filter(fn (Enrollment $enr) => $enr->wasEnrolledInPeriod($period));
+
+            if ($applicableEnrollments->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'period_id' => 'No hay estudiantes matriculados activos para este periodo académico.'
+                ]);
+            }
+
             // Optimización: Cargar todas las actividades del periodo para todas las asignaciones en UNA SOLA consulta
             $activitiesByAssignment = \App\Models\Activity::whereIn('assignment_id', $assignments->pluck('id'))
                 ->where('period_id', $periodId)
@@ -68,17 +77,17 @@ class PeriodClosingService
             // 4. Validar actividades y porcentajes (Regla 2 y 3)
             $this->validateActivitiesAndPercentages($assignments, $periodId, $activitiesByAssignment);
 
-            // 5. Validar notas faltantes (Regla 4)
-            $this->validateGradesComplete($assignments, $periodId, $enrollments, $gradingSystem, $activitiesByAssignment);
+            // 5. Validar notas faltantes (Regla 4) respetando población aplicable
+            $this->validateGradesComplete($assignments, $periodId, $enrollments, $gradingSystem, $activitiesByAssignment, $period);
 
             // 6. Calcular PERIOD_RESULT (Regla 5)
             $this->calculatePeriodResults($assignments, $periodId);
 
-            // 7. Validar que no haya resultados vacíos (Regla 6)
-            $this->validatePeriodResultsExist($assignments, $periodId, $enrollments, $activitiesByAssignment);
+            // 7. Validar que no haya resultados vacíos (Regla 6) respetando población aplicable
+            $this->validatePeriodResultsExist($assignments, $periodId, $enrollments, $activitiesByAssignment, $period);
 
-            // 8. Crear registro de cierre (Regla 7)
-            $periodClosing = $this->createPeriodClosing($period, $userId, $observations, $enrollments->count());
+            // 8. Crear registro de cierre (Regla 7) con población aplicable del período
+            $periodClosing = $this->createPeriodClosing($period, $userId, $observations, $applicableEnrollments->count());
 
             // 9. Cambiar estado del periodo (Regla 8)
             $period->update(['status' => 'CLOSED']);
@@ -91,7 +100,7 @@ class PeriodClosingService
 
             return [
                 'period_closing' => $periodClosing,
-                'total_students' => $enrollments->count(),
+                'total_students' => $applicableEnrollments->count(),
                 'period_results_generated' => PeriodResult::where('period_id', $periodId)->count(),
                 'failed_students' => $failedStudents->count(),
                 'failed_students_list' => $failedStudents,
@@ -168,8 +177,10 @@ class PeriodClosingService
     /**
      * Valida que todas las notas estén completas y dentro del rango.
      */
-    protected function validateGradesComplete($assignments, int $periodId, $enrollments, $gradingSystem, $activitiesByAssignment): void
+    protected function validateGradesComplete($assignments, int $periodId, $enrollments, $gradingSystem, $activitiesByAssignment, ?Period $period = null): void
     {
+        $period ??= Period::find($periodId);
+
         foreach ($assignments as $assignment) {
             $activities = $activitiesByAssignment->get($assignment->id, collect());
 
@@ -179,6 +190,10 @@ class PeriodClosingService
 
             // F-001: Universo elegible real de la asignación (respeta grupo de rotación o sección)
             $relevantEnrollments = $assignment->getEnrollments($periodId);
+
+            if ($period) {
+                $relevantEnrollments = $relevantEnrollments->filter(fn (Enrollment $enr) => $enr->wasEnrolledInPeriod($period));
+            }
 
             if ($relevantEnrollments->isEmpty()) {
                 continue;
@@ -231,8 +246,10 @@ class PeriodClosingService
     /**
      * Valida que existan PeriodResult para todos los estudiantes y materias.
      */
-    protected function validatePeriodResultsExist($assignments, int $periodId, $enrollments, $activitiesByAssignment): void
+    protected function validatePeriodResultsExist($assignments, int $periodId, $enrollments, $activitiesByAssignment, ?Period $period = null): void
     {
+        $period ??= Period::find($periodId);
+
         foreach ($assignments as $assignment) {
             $activities = $activitiesByAssignment->get($assignment->id, collect());
 
@@ -242,6 +259,10 @@ class PeriodClosingService
 
             // Obtener los estudiantes que realmente pertenecen a esta asignación
             $relevantEnrollments = $assignment->getEnrollments($periodId);
+
+            if ($period) {
+                $relevantEnrollments = $relevantEnrollments->filter(fn (Enrollment $enr) => $enr->wasEnrolledInPeriod($period));
+            }
 
             if ($relevantEnrollments->isEmpty()) {
                 continue;

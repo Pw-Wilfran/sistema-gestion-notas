@@ -69,8 +69,12 @@ class GradeService
                 throw ValidationException::withMessages(['period' => 'Inconsistencia de año académico en el periodo.']);
             }
 
-            // 3. Validación de Enrollments respetando grupos de rotación (Fail-fast atómico)
-            $validEnrollmentIds = $assignment->getEnrollments($period->id)->pluck('id')->toArray();
+            // 3. Validación de Enrollments respetando grupos de rotación y vigencia temporal (Fail-fast atómico)
+            $validEnrollments = $assignment->getEnrollments($period->id);
+            if ($period) {
+                $validEnrollments = $validEnrollments->filter(fn (Enrollment $enr) => $enr->wasEnrolledInPeriod($period));
+            }
+            $validEnrollmentIds = $validEnrollments->pluck('id')->toArray();
             $requestedEnrollmentIds = collect($grades)->pluck('enrollment_id')->unique()->toArray();
 
             $invalidIds = array_diff($requestedEnrollmentIds, $validEnrollmentIds);

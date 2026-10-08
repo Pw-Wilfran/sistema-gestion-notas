@@ -539,7 +539,8 @@ class HBol07PeriodRankingImplementationTest extends TestCase
 
         $data1 = $builder->buildReportData($enrollments[1], $this->period1, ReportType::PERIOD);
         $html1 = view('reports.report-card', ['data' => $data1])->render();
-        $this->assertStringContainsString('Puesto del estudiante:</strong> 1 de 25', $html1);
+        $normalizedHtml1 = preg_replace('/\s+/', ' ', $html1);
+        $this->assertStringContainsString('Puesto del estudiante:</strong> 1 de 25', $normalizedHtml1);
 
         // Estudiante 25 (menor promedio: 2.6) -> puesto 25 de 25
         $sum25 = $summaryService->make($enrollments[25], $this->period1);
@@ -548,7 +549,8 @@ class HBol07PeriodRankingImplementationTest extends TestCase
 
         $data25 = $builder->buildReportData($enrollments[25], $this->period1, ReportType::PERIOD);
         $html25 = view('reports.report-card', ['data' => $data25])->render();
-        $this->assertStringContainsString('Puesto del estudiante:</strong> 25 de 25', $html25);
+        $normalizedHtml25 = preg_replace('/\s+/', ' ', $html25);
+        $this->assertStringContainsString('Puesto del estudiante:</strong> 25 de 25', $normalizedHtml25);
     }
 
     /**
@@ -664,9 +666,9 @@ class HBol07PeriodRankingImplementationTest extends TestCase
         $htmlB = view('reports.report-card', ['data' => $builder->buildReportData($enrB, $this->period1, ReportType::PERIOD)])->render();
         $htmlC = view('reports.report-card', ['data' => $builder->buildReportData($enrC, $this->period1, ReportType::PERIOD)])->render();
 
-        $this->assertStringContainsString('Puesto del estudiante:</strong> 1 de 3', $htmlA);
-        $this->assertStringContainsString('Puesto del estudiante:</strong> 1 de 3', $htmlB);
-        $this->assertStringContainsString('Puesto del estudiante:</strong> 3 de 3', $htmlC);
+        $this->assertStringContainsString('Puesto del estudiante:</strong> 1 de 3', preg_replace('/\s+/', ' ', $htmlA));
+        $this->assertStringContainsString('Puesto del estudiante:</strong> 1 de 3', preg_replace('/\s+/', ' ', $htmlB));
+        $this->assertStringContainsString('Puesto del estudiante:</strong> 3 de 3', preg_replace('/\s+/', ' ', $htmlC));
     }
 
     /**
@@ -776,6 +778,7 @@ class HBol07PeriodRankingImplementationTest extends TestCase
 
         $dataAComplete = $builder->buildReportData($enrA, $this->period1, ReportType::PERIOD);
         $htmlAComplete = view('reports.report-card', ['data' => $dataAComplete])->render();
-        $this->assertStringContainsString('Puesto del estudiante:</strong> 1 de 3', $htmlAComplete);
+        $normalizedHtmlAComplete = preg_replace('/\s+/', ' ', $htmlAComplete);
+        $this->assertStringContainsString('Puesto del estudiante:</strong> 1 de 3', $normalizedHtmlAComplete);
     }
 }

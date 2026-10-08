@@ -15,6 +15,7 @@ use App\Models\RotationGroupSubject;
 use App\Models\EnrollmentSubject;
 use App\Models\Activity;
 use App\Models\PeriodResult;
+use App\Models\Section;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Request;
@@ -124,8 +125,13 @@ class FinalResultService
      */
     public function calculateForSection(int $sectionId): array
     {
-        $enrollments = Enrollment::where('section_id', $sectionId)
-            ->active()
+        $section = Section::select('id', 'academic_year_id')->find($sectionId);
+
+        $enrollmentsQuery = Enrollment::where('section_id', $sectionId)->active();
+        if ($section?->academic_year_id) {
+            $enrollmentsQuery->where('academic_year_id', $section->academic_year_id);
+        }
+        $enrollments = $enrollmentsQuery
             ->with('section.academicYear.gradingSystem', 'student.user')
             ->get();
 
@@ -135,8 +141,7 @@ class FinalResultService
             ->where('is_active', true)
             ->pluck('course_subject_id');
 
-        $firstEnrollment = $enrollments->first();
-        $academicYearId = $firstEnrollment?->section?->academic_year_id;
+        $academicYearId = $section?->academic_year_id ?? $enrollments->first()?->section?->academic_year_id;
 
         $openPeriods = $academicYearId ? Period::where('academic_year_id', $academicYearId)->where('status', '!=', 'CLOSED')->exists() : false;
         $periods = $academicYearId ? Period::where('academic_year_id', $academicYearId)->where('is_active', true)->orderBy('number')->get() : collect();
@@ -191,8 +196,13 @@ class FinalResultService
      */
     public function calculateRanking(int $sectionId): void
     {
-        $results = FinalResult::whereHas('enrollment', function ($q) use ($sectionId) {
+        $section = Section::select('id', 'academic_year_id')->find($sectionId);
+
+        $results = FinalResult::whereHas('enrollment', function ($q) use ($sectionId, $section) {
             $q->where('section_id', $sectionId);
+            if ($section?->academic_year_id) {
+                $q->where('academic_year_id', $section->academic_year_id);
+            }
         })
         ->orderBy('final_average', 'desc')
         ->orderBy('id', 'asc')
