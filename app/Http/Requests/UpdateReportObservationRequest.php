@@ -18,7 +18,7 @@ class UpdateReportObservationRequest extends FormRequest
             'enrollment_id'     => ['prohibited'],
             'period_id'         => ['prohibited'],
             'teacher_id'        => ['prohibited'],
-            'course_subject_id' => ['sometimes', 'nullable', 'exists:course_subjects,id'],
+            'course_subject_id' => ['prohibited'],
             'type'              => ['sometimes', Rule::in(['ACADEMIC', 'DISCIPLINARY', 'GENERAL'])],
             'observation'       => ['sometimes', 'string', 'min:5'],
         ];
@@ -27,9 +27,19 @@ class UpdateReportObservationRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'teacher_id.prohibited'    => 'No se permite modificar el docente de la observación.',
-            'enrollment_id.prohibited' => 'No se permite modificar la matrícula de la observación.',
-            'period_id.prohibited'     => 'No se permite modificar el período de la observación.',
+            'teacher_id.prohibited'        => 'No se permite modificar el docente de la observación.',
+            'enrollment_id.prohibited'     => 'No se permite modificar la matrícula de la observación.',
+            'period_id.prohibited'         => 'No se permite modificar el período de la observación.',
+            'course_subject_id.prohibited' => 'No se permite modificar la materia de la observación.',
         ];
+    }
+
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator) {
+            if ($this->has('course_subject_id')) {
+                $validator->errors()->add('course_subject_id', 'No se permite modificar la materia de la observación.');
+            }
+        });
     }
 }

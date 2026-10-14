@@ -298,7 +298,7 @@ class HBol03ReportCardGeneralObservationReproductionTest extends TestCase
             'La observación por asignatura debe continuar apareciendo en la fila de la materia'
         );
 
-        // CORRECCIÓN H-BOL-03: La observación general APARECE en el HTML generado
+        // CORRECCIÓN H-BOL-03 & H-BOL-OBS-GEN-17: La observación general APARECE en el HTML generado
         $this->assertStringContainsString(
             $testGeneralText,
             $html,
@@ -308,6 +308,18 @@ class HBol03ReportCardGeneralObservationReproductionTest extends TestCase
             'obs-general-text',
             $html,
             'El HTML debe utilizar la clase de contenido de observación general'
+        );
+
+        // H-BOL-OBS-GEN-17: Las tres líneas físicas PERMANECEN visibles con el texto
+        $this->assertStringContainsString(
+            '<table class="t-obs-lines">',
+            $html,
+            'La tabla t-obs-lines debe permanecer visible incluso cuando hay texto'
+        );
+        $this->assertStringContainsString(
+            'font-style: italic',
+            $html,
+            'Los estilos de la observación general deben incluir cursiva'
         );
 
         // VERIFICACIÓN 4: Renderizado PDF
@@ -415,14 +427,60 @@ class HBol03ReportCardGeneralObservationReproductionTest extends TestCase
             'Cuando no hay observación general, la tabla t-obs-lines debe seguir existiendo'
         );
         $this->assertStringNotContainsString(
-            '<div class="obs-general-text">',
+            'class="obs-general-text"',
             $html,
-            'Cuando no hay observación general, no debe renderizarse el contenedor de texto'
+            'Cuando no hay observación general, no debe renderizarse texto de observación'
         );
         $this->assertEquals(
             3,
             substr_count($html, '<td></td>'),
             'Deben existir exactamente 3 filas vacías <td></td> para los renglones en blanco'
+        );
+    }
+
+    /**
+     * Valida que una observación general de hasta 350 caracteres (límite máximo):
+     * 1. Se distribuye sobre las tres líneas fijas sin desbordar el contenedor.
+     * 2. Las tres líneas físicas siguen presentes en la tabla.
+     * 3. El PDF generado compila exitosamente en exactamente 1 sola página sin desbordar hacia una segunda.
+     */
+    public function test_general_observation_with_max_length_preserves_three_lines_and_single_page(): void
+    {
+        $maxText = 'El estudiante ha demostrado un compromiso constante y una actitud ejemplar a lo largo del periodo academico, entregando puntualmente sus compromisos escolares y manteniendo un trato respetuoso hacia todos sus companeros y los docentes de la institucion. Se le felicita por su esfuerzo y motivacion permanente para alcanzar las metas propuestas del ano.';
+
+        ReportObservation::create([
+            'enrollment_id'     => $this->enrollment->id,
+            'period_id'         => $this->period1->id,
+            'teacher_id'        => $this->teacher->id,
+            'course_subject_id' => null,
+            'type'              => 'GENERAL',
+            'observation'       => $maxText,
+        ]);
+
+        $builder = app(ReportDataBuilder::class);
+        $data = $builder->buildReportData($this->enrollment, $this->period1, ReportType::PERIOD);
+
+        $this->assertEquals($maxText, $data->generalObservation);
+
+        $html = view('reports.report-card', ['data' => $data])->render();
+
+        // 1. La tabla t-obs-lines está presente
+        $this->assertStringContainsString('<table class="t-obs-lines">', $html);
+
+        // 2. El texto en cursiva está presente
+        $this->assertStringContainsString('obs-general-text', $html);
+
+        // 3. Renderizar PDF y verificar que se compila en UNA SOLA PÁGINA (sin desborde por la observación)
+        $pdfGenerator = app(PdfGenerator::class);
+        $pdf = $pdfGenerator->render($data);
+
+        preg_match_all('/\/Type\s*\/Page\b/', $pdf, $pageMatches);
+        $pageCount = count($pageMatches[0]);
+
+        $this->assertEquals(
+            1,
+            $pageCount,
+            'El boletín con observación general de longitud máxima debe compilar en exactamente 1 sola página'
         );
     }
 }

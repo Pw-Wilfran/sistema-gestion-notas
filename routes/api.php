@@ -98,7 +98,6 @@ Route::middleware(['api', 'auth:sanctum', 'is_active'])->group(function () {
         Route::post('academic-years', [AcademicYearController::class, 'store']);
         Route::put('academic-years/{academic_year}', [AcademicYearController::class, 'update']);
         Route::delete('academic-years/{academic_year}', [AcademicYearController::class, 'destroy']);
-        Route::patch('academic-years/{academic_year}/toggle', [AcademicYearController::class, 'toggle'])->name('academic-years.toggle');
         Route::patch('academic-years/{academic_year}/activate', [AcademicYearController::class, 'activate'])->name('academic-years.activate');
         Route::patch('academic-years/{academic_year}/close', [AcademicYearController::class, 'close'])->name('academic-years.close');
 
@@ -186,6 +185,7 @@ Route::middleware(['api', 'auth:sanctum', 'is_active'])->group(function () {
         Route::post('assignments/{assignment}/attendances/bulk', [AttendanceController::class, 'bulkStore']);
 
         // Observaciones y Recuperaciones
+        Route::get('report-observations/student/{enrollment}/period/{period}', [ReportObservationController::class, 'getGeneralObservation']);
         Route::apiResource('report-observations', ReportObservationController::class);
         Route::get('assignments/{assignment}/observations/form', [\App\Http\Controllers\Api\ObservationController::class, 'form']);
         Route::post('assignments/{assignment}/observations/bulk', [\App\Http\Controllers\Api\ObservationController::class, 'bulkStore']);

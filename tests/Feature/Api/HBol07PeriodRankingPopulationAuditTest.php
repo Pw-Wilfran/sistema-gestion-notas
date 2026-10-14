@@ -206,18 +206,22 @@ class HBol07PeriodRankingPopulationAuditTest extends TestCase
         $enrollmentSubjects = EnrollmentSubject::where('enrollment_id', $enrollment->id)->where('status', 'ENROLLED')->where('is_active', true)->get();
         $this->assertCount(3, $enrollmentSubjects);
 
-        // 4. Pero a nivel de Boletín (ReportDataBuilder):
-        // Como aún no hay PeriodResult, ¡el boletín arroja 0 materias!
+        // 4. A nivel de Boletín (ReportDataBuilder):
+        // Según H-BOL-04, las 3 materias esperadas aparecen en el boletín sin notas para P1
         $builder = app(ReportDataBuilder::class);
         $data = $builder->buildReportData($enrollment, $this->period1, ReportType::PERIOD);
-        $this->assertCount(0, $data->subjects, 'ReportDataBuilder no usa CourseSubject ni EnrollmentSubject, solo PeriodResult');
+        $this->assertCount(3, $data->subjects, 'ReportDataBuilder incluye las 3 materias esperadas según H-BOL-04');
+
+        foreach ($data->subjects as $subjectRow) {
+            $this->assertArrayNotHasKey($this->period1->id, $subjectRow->scores);
+        }
     }
 
     /**
      * CASO B: Materia con asignación pero SIN actividades
      * Matemáticas tiene actividad y nota. Ciencias tiene asignación pero CERO actividades.
      */
-    public function test_case_b_assignment_without_activities_disappears_from_report(): void
+    public function test_case_b_assignment_without_activities_remains_in_report(): void
     {
         $m1 = $this->createCourseSubjectWithAssignment('Matemáticas', 'MAT9');
         $m2 = $this->createCourseSubjectWithAssignment('Ciencias', 'CIE9');
@@ -236,13 +240,20 @@ class HBol07PeriodRankingPopulationAuditTest extends TestCase
         $builder = app(ReportDataBuilder::class);
         $data = $builder->buildReportData($enrollment, $this->period1, ReportType::PERIOD);
 
-        // Ciencias no aparece en la tabla del boletín
-        $this->assertCount(1, $data->subjects);
-        $this->assertEquals('Matemáticas', $data->subjects->first()->subjectName);
+        // Según H-BOL-04, ambas materias aparecen en el boletín
+        $this->assertCount(2, $data->subjects);
+        $mathRow = collect($data->subjects)->firstWhere('subjectName', 'Matemáticas');
+        $scienceRow = collect($data->subjects)->firstWhere('subjectName', 'Ciencias');
 
-        // StudentSummaryService promedia únicamente Matemáticas: average = 4.0, total_subjects = 1
+        $this->assertNotNull($mathRow);
+        $this->assertEquals(4.0, $mathRow->scores[$this->period1->id]);
+
+        $this->assertNotNull($scienceRow);
+        $this->assertArrayNotHasKey($this->period1->id, $scienceRow->scores);
+
+        // StudentSummaryService promedia únicamente Matemáticas: average = 4.0, total_subjects = 2
         $this->assertEquals(4.0, $data->summary->average);
-        $this->assertEquals(1, $data->summary->total_subjects);
+        $this->assertEquals(2, $data->summary->total_subjects);
     }
 
     /**

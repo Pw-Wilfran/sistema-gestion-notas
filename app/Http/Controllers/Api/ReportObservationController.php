@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreReportObservationRequest;
 use App\Http\Requests\UpdateReportObservationRequest;
 use App\Http\Resources\ReportObservationResource;
+use App\Models\Enrollment;
+use App\Models\Period;
 use App\Models\ReportObservation;
 use App\Services\ReportObservationService;
 use Illuminate\Http\JsonResponse;
@@ -55,6 +57,10 @@ class ReportObservationController extends Controller
             return response()->json(new ReportObservationResource($observation->load(['enrollment.student.user', 'period', 'teacher.user', 'courseSubject.subject'])), 201);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json(['message' => $e->getMessage(), 'errors' => $e->errors()], 422);
+        } catch (\Illuminate\Auth\Access\AuthorizationException $e) {
+            return response()->json(['message' => $e->getMessage()], 403);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json(['message' => 'El recurso solicitado no fue encontrado.'], 404);
         } catch (\Exception $e) {
             return response()->json(['message' => $e->getMessage()], 500);
         }
@@ -80,6 +86,10 @@ class ReportObservationController extends Controller
             return response()->json(new ReportObservationResource($observation->load(['enrollment.student.user', 'period', 'teacher.user', 'courseSubject.subject'])));
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json(['message' => $e->getMessage(), 'errors' => $e->errors()], 422);
+        } catch (\Illuminate\Auth\Access\AuthorizationException $e) {
+            return response()->json(['message' => $e->getMessage()], 403);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json(['message' => 'El recurso solicitado no fue encontrado.'], 404);
         } catch (\Exception $e) {
             return response()->json(['message' => $e->getMessage()], 500);
         }
@@ -93,5 +103,60 @@ class ReportObservationController extends Controller
         $this->authorize('delete', $reportObservation);
         $this->service->delete($reportObservation);
         return response()->json(['message' => 'Observación eliminada correctamente.']);
+    }
+
+    /**
+     * GET /api/report-observations/student/{enrollment}/period/{period}
+     *
+     * Consulta segura de la observación general de un estudiante para un período específico.
+     */
+    public function getGeneralObservation(Request $request, Enrollment $enrollment, Period $period): JsonResponse
+    {
+        $user = $request->user();
+
+        // 1. Pertenencia institucional defensiva
+        if ((int) $enrollment->institution_id !== (int) $user->institution_id ||
+            (int) $period->institution_id !== (int) $user->institution_id) {
+            abort(404, 'Recurso no encontrado.');
+        }
+
+        // 2. Coherencia académica: el período debe pertenecer al año lectivo de la matrícula
+        if ((int) $period->academic_year_id !== (int) $enrollment->academic_year_id) {
+            return response()->json([
+                'message' => 'El periodo seleccionado no pertenece al año académico de la matrícula.'
+            ], 422);
+        }
+
+        // 3. Autorización: solo el administrador o el director actual de la sección del estudiante
+        if (!$user->isAdmin()) {
+            if (!$user->isTeacher() || !$user->teacher) {
+                return response()->json([
+                    'message' => 'No tiene autorización para consultar observaciones de esta sección.'
+                ], 403);
+            }
+
+            $section = $enrollment->section;
+            if (!$section || (int) $section->director_teacher_id !== (int) $user->teacher->id) {
+                return response()->json([
+                    'message' => 'Solo el director de grupo de la sección o un administrador puede consultar esta observación.'
+                ], 403);
+            }
+        }
+
+        // 4. Búsqueda exclusiva de observación general (course_subject_id es null)
+        $observation = ReportObservation::where('enrollment_id', $enrollment->id)
+            ->where('period_id', $period->id)
+            ->whereNull('course_subject_id')
+            ->first();
+
+        if (!$observation) {
+            return response()->json([
+                'data' => null
+            ]);
+        }
+
+        return response()->json([
+            'data' => new ReportObservationResource($observation->load(['enrollment.student.user', 'period', 'teacher.user']))
+        ]);
     }
 }

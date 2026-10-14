@@ -19,11 +19,18 @@ class BulkAttendanceRequest extends FormRequest
         return [
             'assignment_id' => ['required', 'exists:academic_assignments,id'],
             'period_id'     => ['required', 'exists:periods,id'],
-            'date'          => ['required', 'date', 'before_or_equal:today'],
+            'date'          => ['required', 'date', 'before_or_equal:' . now('America/Bogota')->toDateString()],
             'students'      => ['required', 'array', 'min:1'],
             'students.*.enrollment_id' => ['required', 'exists:enrollments,id'],
             'students.*.status'        => ['required', new Enum(AttendanceStatus::class)],
             'students.*.observation'   => ['nullable', 'string', 'max:255'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'date.before_or_equal' => 'No se puede registrar asistencia para una fecha futura.',
         ];
     }
 }

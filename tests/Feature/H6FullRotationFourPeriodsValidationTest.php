@@ -769,24 +769,18 @@ class H6FullRotationFourPeriodsValidationTest extends TestCase
         // Boletín P4 para Estudiante A1 (Carlos):
         $reportA1 = $reportBuilder->buildReportData($this->enrollmentA1, $this->p4, ReportType::PERIOD);
         $a1SubjectRows = collect($reportA1->subjects);
+        $this->assertCount(1, $a1SubjectRows);
 
-        $rowTecA1 = $a1SubjectRows->firstWhere('subjectName', 'Tecnología');
-        $rowArtA1 = $a1SubjectRows->firstWhere('subjectName', 'Artes');
+        $groupedRowA1 = $a1SubjectRows->firstWhere('subjectName', 'Tecnología, Artes');
+        $this->assertNotNull($groupedRowA1);
 
-        $this->assertNotNull($rowTecA1);
-        $this->assertNotNull($rowArtA1);
-
-        // Tecnología en Carlos: notas en P1 y P2, NO en P3 ni P4
-        $this->assertEquals(4.0, $rowTecA1->scores[$this->p1->id]);
-        $this->assertEquals(4.2, $rowTecA1->scores[$this->p2->id]);
-        $this->assertArrayNotHasKey($this->p3->id, $rowTecA1->scores);
-        $this->assertArrayNotHasKey($this->p4->id, $rowTecA1->scores);
-
-        // Artes en Carlos: notas en P3 y P4, NO en P1 ni P2
-        $this->assertArrayNotHasKey($this->p1->id, $rowArtA1->scores);
-        $this->assertArrayNotHasKey($this->p2->id, $rowArtA1->scores);
-        $this->assertEquals(4.5, $rowArtA1->scores[$this->p3->id]);
-        $this->assertEquals(4.8, $rowArtA1->scores[$this->p4->id]);
+        // Calificaciones por período según la materia efectivamente cursada
+        $this->assertEquals(4.0, $groupedRowA1->scores[$this->p1->id]);
+        $this->assertEquals(4.2, $groupedRowA1->scores[$this->p2->id]);
+        $this->assertEquals(4.5, $groupedRowA1->scores[$this->p3->id]);
+        $this->assertEquals(4.8, $groupedRowA1->scores[$this->p4->id]);
+        // Docente de la materia efectivamente cursada en P4 (Artes)
+        $this->assertEquals($this->teacherUserArt->full_name, $groupedRowA1->teacherName);
 
         // =========================================================================
         // 9. RECHAZO DE PERÍODO CERRADO (Seguridad de Negocio)

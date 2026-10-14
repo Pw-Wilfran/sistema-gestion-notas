@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Enums\AcademicYearStatus;
 use App\Models\AcademicYear;
+use App\Models\Institution;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -11,24 +13,54 @@ class AcademicYearService
 {
     /**
      * Crea un nuevo año académico.
-     * Si se crea como ACTIVE, desactiva el anterior automáticamente.
+     * Si ya existe un año ACTIVE en la institución, rechaza la creación con 422.
+     * Sincroniza explícitamente is_active con status.
      */
     public function store(array $data): AcademicYear
     {
-        return DB::transaction(function () use ($data) {
+        $institutionId = $data['institution_id'] ?? Auth::user()?->institution_id;
+        if ($institutionId && !isset($data['institution_id'])) {
+            $data['institution_id'] = $institutionId;
+        }
 
-            if (($data['status'] ?? null) === AcademicYearStatus::ACTIVE->value) {
-                $this->deactivateAllActive();
+        $isRequestingActive = (($data['status'] ?? null) === AcademicYearStatus::ACTIVE->value
+            || ($data['status'] ?? null) === 'ACTIVE');
+
+        // Sincronizar is_active estrictamente con status
+        $data['is_active'] = $isRequestingActive;
+
+        return DB::transaction(function () use ($data, $institutionId, $isRequestingActive) {
+            if ($institutionId) {
+                Institution::where('id', $institutionId)->lockForUpdate()->first();
             }
 
-            return AcademicYear::create($data);
+            if ($isRequestingActive) {
+                $hasActiveYear = AcademicYear::where('status', AcademicYearStatus::ACTIVE->value)
+                    ->when(
+                        $institutionId,
+                        fn ($q) => $q->where('institution_id', $institutionId),
+                        fn ($q) => $q->whereNull('institution_id')
+                    )
+                    ->exists();
+
+                if ($hasActiveYear) {
+                    throw ValidationException::withMessages([
+                        'academic_year' => 'Ya existe un año académico activo en esta institución. Debe cerrarse antes de crear uno nuevo.',
+                    ]);
+                }
+            }
+
+            $academicYear = AcademicYear::create($data);
+
+            return $academicYear;
         });
     }
 
     /**
      * Actualiza un año académico.
-     * Si se cambia el status a ACTIVE, desactiva el resto en la misma transacción.
+     * Si se cambia el status a ACTIVE, valida que no haya otro año activo en la institución.
      * Si se intenta CERRAR, valida que no haya períodos abiertos.
+     * Sincroniza explícitamente is_active con status.
      */
     public function update(AcademicYear $academicYear, array $data): AcademicYear
     {
@@ -42,24 +74,47 @@ class AcademicYearService
 
         $newStatus = $data['status'] ?? null;
 
-        if ($newStatus === AcademicYearStatus::CLOSED->value) {
+        if ($newStatus === AcademicYearStatus::CLOSED->value || $newStatus === 'CLOSED') {
             $this->ensureCanBeClosed($academicYear);
         }
 
-        if ($newStatus === AcademicYearStatus::INACTIVE->value) {
+        if ($newStatus === AcademicYearStatus::INACTIVE->value || $newStatus === 'INACTIVE') {
             $this->ensureCanBeDeactivated($academicYear);
         }
 
-        DB::transaction(function () use ($academicYear, $data, $newStatus) {
+        // Sincronizar is_active estrictamente con status
+        if ($newStatus !== null) {
+            $data['is_active'] = ($newStatus === AcademicYearStatus::ACTIVE->value || $newStatus === 'ACTIVE');
+        } elseif (array_key_exists('is_active', $data)) {
+            $data['is_active'] = ($academicYear->status === AcademicYearStatus::ACTIVE->value || $academicYear->status === 'ACTIVE');
+        }
 
-            if ($newStatus === AcademicYearStatus::ACTIVE->value) {
-                $this->deactivateAllActive(exceptId: $academicYear->id);
+        return DB::transaction(function () use ($academicYear, $data, $newStatus) {
+            if ($academicYear->institution_id) {
+                Institution::where('id', $academicYear->institution_id)->lockForUpdate()->first();
+            }
+
+            if ($newStatus === AcademicYearStatus::ACTIVE->value || $newStatus === 'ACTIVE') {
+                $hasOtherActive = AcademicYear::where('status', AcademicYearStatus::ACTIVE->value)
+                    ->where('id', '!=', $academicYear->id)
+                    ->when(
+                        $academicYear->institution_id,
+                        fn ($q) => $q->where('institution_id', $academicYear->institution_id),
+                        fn ($q) => $q->whereNull('institution_id')
+                    )
+                    ->exists();
+
+                if ($hasOtherActive) {
+                    throw ValidationException::withMessages([
+                        'academic_year' => 'Ya existe un año académico activo en esta institución. Debe cerrarse antes de activar otro.',
+                    ]);
+                }
             }
 
             $academicYear->update($data);
-        });
 
-        return $academicYear->fresh();
+            return $academicYear->fresh();
+        });
     }
 
     /**
@@ -96,28 +151,47 @@ class AcademicYearService
     }
 
     /**
-     * Activa un año académico específico y desactiva todos los demás.
+     * Activa un año académico específico.
      * PATCH /academic-years/{id}/activate
+     *
+     * Si ya existe otro año ACTIVE en la institución, rechaza con 422.
+     * No desactiva automáticamente el año anterior.
      */
     public function activate(AcademicYear $academicYear): AcademicYear
     {
-        if ($academicYear->status === AcademicYearStatus::CLOSED->value) {
+        if ($academicYear->status === AcademicYearStatus::CLOSED->value || $academicYear->status === 'CLOSED') {
             throw ValidationException::withMessages([
                 'academic_year' => 'No se puede activar un año académico que ya está cerrado.',
             ]);
         }
 
-        DB::transaction(function () use ($academicYear) {
+        return DB::transaction(function () use ($academicYear) {
+            if ($academicYear->institution_id) {
+                Institution::where('id', $academicYear->institution_id)->lockForUpdate()->first();
+            }
 
-            $this->deactivateAllActive(exceptId: $academicYear->id);
+            $hasOtherActive = AcademicYear::where('status', AcademicYearStatus::ACTIVE->value)
+                ->where('id', '!=', $academicYear->id)
+                ->when(
+                    $academicYear->institution_id,
+                    fn ($q) => $q->where('institution_id', $academicYear->institution_id),
+                    fn ($q) => $q->whereNull('institution_id')
+                )
+                ->exists();
+
+            if ($hasOtherActive) {
+                throw ValidationException::withMessages([
+                    'academic_year' => 'Ya existe un año académico activo en esta institución. Debe cerrarse antes de activar otro.',
+                ]);
+            }
 
             $academicYear->update([
                 'status'    => AcademicYearStatus::ACTIVE->value,
                 'is_active' => true,
             ]);
-        });
 
-        return $academicYear->fresh();
+            return $academicYear->fresh();
+        });
     }
 
     /**
@@ -132,12 +206,18 @@ class AcademicYearService
     {
         $this->ensureCanBeClosed($academicYear);
 
-        $academicYear->update([
-            'status'    => AcademicYearStatus::CLOSED->value,
-            'is_active' => false,
-        ]);
+        return DB::transaction(function () use ($academicYear) {
+            if ($academicYear->institution_id) {
+                Institution::where('id', $academicYear->institution_id)->lockForUpdate()->first();
+            }
 
-        return $academicYear->fresh();
+            $academicYear->update([
+                'status'    => AcademicYearStatus::CLOSED->value,
+                'is_active' => false,
+            ]);
+
+            return $academicYear->fresh();
+        });
     }
 
     // ─── Guards de reglas de negocio ─────────────────────────────────────────
@@ -159,40 +239,29 @@ class AcademicYearService
     }
 
     /**
-     * Valida que no se desactive el único año ACTIVE del sistema.
+     * Valida que no se desactive el único año ACTIVE de la institución.
      * Si solo hay uno activo, no puede quedarse sin ningún año activo.
      */
     private function ensureCanBeDeactivated(AcademicYear $academicYear): void
     {
-        $isCurrentlyActive = $academicYear->status === AcademicYearStatus::ACTIVE->value;
+        $isCurrentlyActive = ($academicYear->status === AcademicYearStatus::ACTIVE->value || $academicYear->status === 'ACTIVE');
 
         if (!$isCurrentlyActive) {
             return; // Solo aplica si actualmente está ACTIVE
         }
 
-        $totalActive = AcademicYear::where('status', AcademicYearStatus::ACTIVE->value)->count();
+        $totalActive = AcademicYear::where('status', AcademicYearStatus::ACTIVE->value)
+            ->when(
+                $academicYear->institution_id,
+                fn ($q) => $q->where('institution_id', $academicYear->institution_id),
+                fn ($q) => $q->whereNull('institution_id')
+            )
+            ->count();
 
         if ($totalActive <= 1) {
             throw ValidationException::withMessages([
-                'academic_year' => 'No se puede desactivar el único año académico activo. Activa otro primero.',
+                'academic_year' => 'No se puede cambiar el año académico activo a inactivo. Para finalizar el ciclo lectivo, debe cerrarse una vez concluidos sus períodos.',
             ]);
         }
-    }
-
-    // ─── Helpers privados ────────────────────────────────────────────────────
-
-    /**
-     * Pone en INACTIVE todos los años con status ACTIVE,
-     * opcionalmente excluyendo un ID.
-     */
-    private function deactivateAllActive(?int $exceptId = null): void
-    {
-        AcademicYear::query()
-            ->where('status', AcademicYearStatus::ACTIVE->value)
-            ->when($exceptId, fn ($q) => $q->where('id', '!=', $exceptId))
-            ->update([
-                'status'    => AcademicYearStatus::INACTIVE->value,
-                'is_active' => false,
-            ]);
     }
 }

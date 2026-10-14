@@ -198,29 +198,46 @@ class FinalResultService
     {
         $section = Section::select('id', 'academic_year_id')->find($sectionId);
 
-        $results = FinalResult::whereHas('enrollment', function ($q) use ($sectionId, $section) {
-            $q->where('section_id', $sectionId);
-            if ($section?->academic_year_id) {
-                $q->where('academic_year_id', $section->academic_year_id);
-            }
-        })
-        ->orderBy('final_average', 'desc')
-        ->orderBy('id', 'asc')
-        ->get();
+        $results = FinalResult::with('enrollment.student.user')
+            ->whereHas('enrollment', function ($q) use ($sectionId, $section) {
+                $q->where('section_id', $sectionId);
+                if ($section?->academic_year_id) {
+                    $q->where('academic_year_id', $section->academic_year_id);
+                }
+            })
+            ->get()
+            ->sort(function ($a, $b) {
+                // Criterio 1: Promedio final oficial descendente
+                if ($a->final_average != $b->final_average) {
+                    return ($a->final_average < $b->final_average) ? 1 : -1;
+                }
 
-        $position = 1;
-        $previousAverage = null;
+                // Criterio 2: Apellidos ascendente
+                $userA = $a->enrollment?->student?->user;
+                $userB = $b->enrollment?->student?->user;
+                $cmpLast = strcasecmp((string) ($userA?->last_name ?? ''), (string) ($userB?->last_name ?? ''));
+                if ($cmpLast !== 0) {
+                    return $cmpLast;
+                }
+
+                // Criterio 3: Nombres ascendente
+                $cmpFirst = strcasecmp((string) ($userA?->first_name ?? ''), (string) ($userB?->first_name ?? ''));
+                if ($cmpFirst !== 0) {
+                    return $cmpFirst;
+                }
+
+                // Criterio 4: Identificador estable del resultado final ascendente
+                return $a->id <=> $b->id;
+            })
+            ->values();
 
         foreach ($results as $index => $result) {
-            if ($previousAverage !== null && $result->final_average < $previousAverage) {
-                $position = $index + 1;
-            }
+            $position = $index + 1;
 
             // Evitar UPDATE si la posición no ha cambiado
             if ($result->ranking_position !== $position) {
                 $result->update(['ranking_position' => $position]);
             }
-            $previousAverage = $result->final_average;
         }
     }
 

@@ -214,7 +214,7 @@ class HBol07PeriodRankingImplementationTest extends TestCase
     }
 
     /**
-     * TEST 2: Empate en promedio -> Standard Competition Ranking (1, 1, 3)
+     * TEST 2: Empate en promedio -> Puestos únicos y consecutivos bajo H-RANK-02
      */
     public function test_case_2_tie_in_average_standard_competition_ranking_1_1_3(): void
     {
@@ -224,6 +224,10 @@ class HBol07PeriodRankingImplementationTest extends TestCase
         $enrA = $this->createStudentEnrollment('Estudiante A', '1004');
         $enrB = $this->createStudentEnrollment('Estudiante B', '1005');
         $enrC = $this->createStudentEnrollment('Estudiante C', '1006');
+
+        $enrA->student->user->update(['last_name' => 'Alvarez', 'first_name' => 'Ana']);
+        $enrB->student->user->update(['last_name' => 'Benitez', 'first_name' => 'Bernardo']);
+        $enrC->student->user->update(['last_name' => 'Castro', 'first_name' => 'Carlos']);
 
         // A y B empatan con 4.50
         PeriodResult::create(['institution_id' => $this->institution->id, 'enrollment_id' => $enrA->id, 'period_id' => $this->period1->id, 'course_subject_id' => $m1['courseSubject']->id, 'subject_average' => 4.5]);
@@ -242,8 +246,8 @@ class HBol07PeriodRankingImplementationTest extends TestCase
         $summaryC = $summaryService->make($enrC, $this->period1);
 
         $this->assertEquals(1, $summaryA->ranking_position);
-        $this->assertEquals(1, $summaryB->ranking_position);
-        $this->assertEquals(3, $summaryC->ranking_position, 'Debe ser 3 bajo Standard Competition Ranking (1, 1, 3)');
+        $this->assertEquals(2, $summaryB->ranking_position, 'Debe ser puesto 2 desempatado determinísticamente');
+        $this->assertEquals(3, $summaryC->ranking_position, 'Debe ser 3 consecutivo');
     }
 
     /**
@@ -638,7 +642,7 @@ class HBol07PeriodRankingImplementationTest extends TestCase
     }
 
     /**
-     * TEST 13 (CASO 3): Empate de promedios conserva Standard Competition Ranking: 1 de X, 1 de X, 3 de X
+     * TEST 13 (CASO 3): Empate de promedios genera puestos únicos consecutivos: 1 de X, 2 de X, 3 de X
      */
     public function test_case_13_tie_in_ranking_renders_1_de_x_1_de_x_3_de_x(): void
     {
@@ -648,6 +652,10 @@ class HBol07PeriodRankingImplementationTest extends TestCase
         $enrA = $this->createStudentEnrollment('Estudiante Empate A', '4001');
         $enrB = $this->createStudentEnrollment('Estudiante Empate B', '4002');
         $enrC = $this->createStudentEnrollment('Estudiante Empate C', '4003');
+
+        $enrA->student->user->update(['last_name' => 'Alvarez', 'first_name' => 'Ana']);
+        $enrB->student->user->update(['last_name' => 'Benitez', 'first_name' => 'Bernardo']);
+        $enrC->student->user->update(['last_name' => 'Castro', 'first_name' => 'Carlos']);
 
         // A y B empatan en 4.5
         PeriodResult::create(['institution_id' => $this->institution->id, 'enrollment_id' => $enrA->id, 'period_id' => $this->period1->id, 'course_subject_id' => $m1['courseSubject']->id, 'subject_average' => 4.5]);
@@ -667,7 +675,7 @@ class HBol07PeriodRankingImplementationTest extends TestCase
         $htmlC = view('reports.report-card', ['data' => $builder->buildReportData($enrC, $this->period1, ReportType::PERIOD)])->render();
 
         $this->assertStringContainsString('Puesto del estudiante:</strong> 1 de 3', preg_replace('/\s+/', ' ', $htmlA));
-        $this->assertStringContainsString('Puesto del estudiante:</strong> 1 de 3', preg_replace('/\s+/', ' ', $htmlB));
+        $this->assertStringContainsString('Puesto del estudiante:</strong> 2 de 3', preg_replace('/\s+/', ' ', $htmlB));
         $this->assertStringContainsString('Puesto del estudiante:</strong> 3 de 3', preg_replace('/\s+/', ' ', $htmlC));
     }
 

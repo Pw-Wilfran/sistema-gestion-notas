@@ -766,21 +766,19 @@ class H6ControlledRotationAcademicAssignmentTest extends TestCase
         // Boletín final de A1
         $finalResultService->calculateForSection($this->section->id);
         $reportA1 = $reportBuilder->buildReportData($this->enrollmentA1, null, ReportType::FINAL);
-        $this->assertCount(2, $reportA1->subjects);
+        $this->assertCount(1, $reportA1->subjects);
 
-        /** @var SubjectReportRow $rowTec */
-        $rowTec = collect($reportA1->subjects)->firstWhere('subjectName', 'Tecnología');
-        $this->assertNotNull($rowTec);
-        assert($rowTec instanceof SubjectReportRow);
-        $this->assertEquals(4.1, $rowTec->finalScore);
-        $this->assertEquals($this->teacherUserTec->full_name, $rowTec->teacherName);
-
-        /** @var SubjectReportRow $rowArt */
-        $rowArt = collect($reportA1->subjects)->firstWhere('subjectName', 'Artes');
-        $this->assertNotNull($rowArt);
-        assert($rowArt instanceof SubjectReportRow);
-        $this->assertEquals(4.6, $rowArt->finalScore);
-        $this->assertEquals($this->teacherUserArt->full_name, $rowArt->teacherName);
+        /** @var SubjectReportRow $groupedRow */
+        $groupedRow = collect($reportA1->subjects)->firstWhere('subjectName', 'Tecnología, Artes');
+        $this->assertNotNull($groupedRow);
+        assert($groupedRow instanceof SubjectReportRow);
+        $this->assertEquals(4.0, $groupedRow->scores[$this->p1->id]);
+        $this->assertEquals(4.2, $groupedRow->scores[$this->p2->id]);
+        $this->assertEquals(4.5, $groupedRow->scores[$this->p3->id]);
+        $this->assertEquals(4.7, $groupedRow->scores[$this->p4->id]);
+        $this->assertEquals(4.4, $groupedRow->finalScore);
+        $this->assertStringContainsString($this->teacherUserTec->full_name, $groupedRow->teacherName);
+        $this->assertStringContainsString($this->teacherUserArt->full_name, $groupedRow->teacherName);
     }
 
     /**

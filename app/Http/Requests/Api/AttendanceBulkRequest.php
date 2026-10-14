@@ -16,7 +16,7 @@ class AttendanceBulkRequest extends FormRequest
     public function rules()
     {
         return [
-            'date' => ['required', 'date', 'before_or_equal:today'],
+            'date' => ['required', 'date', 'before_or_equal:' . now('America/Bogota')->toDateString()],
             'period_id' => ['required', 'integer'], // It will be verified by the service for performance instead of 'exists:periods,id' in the DB for the current tenant.
             'attendances' => ['required', 'array', 'min:1', 'max:100'],
             
@@ -39,6 +39,7 @@ class AttendanceBulkRequest extends FormRequest
     public function messages()
     {
         return [
+            'date.before_or_equal' => 'No se puede registrar asistencia para una fecha futura.',
             'attendances.*.enrollment_id.distinct' => 'El estudiante con ID :input aparece duplicado en la petición.',
         ];
     }

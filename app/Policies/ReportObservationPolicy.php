@@ -27,9 +27,18 @@ class ReportObservationPolicy
             return true;
         }
 
-        // Si es docente, SOLO puede gestionar sus propias observaciones
-        if ($user->isTeacher()) {
-            return $user->teacher->id === $reportObservation->teacher_id;
+        // Si es docente
+        if ($user->isTeacher() && $user->teacher) {
+            // Caso 1: Observación general (course_subject_id es null)
+            // Solo el director actual de la sección de la matrícula puede gestionarla
+            if ($reportObservation->course_subject_id === null) {
+                $section = $reportObservation->enrollment->section;
+                return $section && (int) $section->director_teacher_id === (int) $user->teacher->id;
+            }
+
+            // Caso 2: Observación por asignatura (course_subject_id != null)
+            // Conserva la política existente: autoría individual del docente
+            return (int) $user->teacher->id === (int) $reportObservation->teacher_id;
         }
 
         return false;

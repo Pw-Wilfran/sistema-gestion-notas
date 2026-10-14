@@ -126,6 +126,9 @@ class StudentSummaryService
             return [];
         }
 
+        $enrollments->loadMissing('student.user');
+        $enrollmentsById = $enrollments->keyBy('id');
+
         $enrollmentIds = $enrollments->pluck('id')->all();
 
         // Obtener el período para evaluar elegibilidad de la matrícula
@@ -221,9 +224,13 @@ class StudentSummaryService
 
             if ($isComplete) {
                 $avg = round($studentResults->avg('subject_average'), 2);
+                $enr = $enrollmentsById->get($enrId);
+                $user = $enr?->student?->user;
                 $completeStudents[] = [
                     'enrollment_id' => $enrId,
                     'average'       => $avg,
+                    'last_name'     => (string) ($user?->last_name ?? ''),
+                    'first_name'    => (string) ($user?->first_name ?? ''),
                 ];
             } else {
                 $rankings[$enrId] = null;
@@ -238,18 +245,31 @@ class StudentSummaryService
                 ->all();
         }
 
-        // 6. Standard Competition Ranking (1, 1, 3) sobre los estudiantes completos
-        $sorted = collect($completeStudents)->sortByDesc('average')->values();
+        // 6. Asignación determinista de puestos únicos sobre los estudiantes completos
+        $sorted = collect($completeStudents)->sort(function ($a, $b) {
+            // Criterio 1: Promedio descendente
+            if ($a['average'] != $b['average']) {
+                return ($a['average'] < $b['average']) ? 1 : -1;
+            }
 
-        $position = 1;
-        $previousAverage = null;
+            // Criterio 2: Apellidos ascendente
+            $cmpLast = strcasecmp($a['last_name'], $b['last_name']);
+            if ($cmpLast !== 0) {
+                return $cmpLast;
+            }
+
+            // Criterio 3: Nombres ascendente
+            $cmpFirst = strcasecmp($a['first_name'], $b['first_name']);
+            if ($cmpFirst !== 0) {
+                return $cmpFirst;
+            }
+
+            // Criterio 4: Identificador estable de matrícula ascendente
+            return $a['enrollment_id'] <=> $b['enrollment_id'];
+        })->values();
 
         foreach ($sorted as $index => $item) {
-            if ($previousAverage !== null && $item['average'] < $previousAverage) {
-                $position = $index + 1;
-            }
-            $rankings[$item['enrollment_id']] = $position;
-            $previousAverage = $item['average'];
+            $rankings[$item['enrollment_id']] = $index + 1;
         }
 
         return $rankings;

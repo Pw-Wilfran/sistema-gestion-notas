@@ -41,7 +41,10 @@ class StoreAcademicYearRequest extends FormRequest
             'institution_id'    => ['nullable', 'integer', 'exists:institutions,id'],
             'year'              => ['required', 'integer', 'min:2000', 'max:2100', Rule::unique('academic_years', 'year')->where('institution_id', $user?->institution_id)],
             'is_active'         => ['boolean'],
-            'status'            => ['required', Rule::in(AcademicYearStatus::values())],
+            'status'            => ['required', Rule::in([
+                AcademicYearStatus::ACTIVE->value,
+                AcademicYearStatus::INACTIVE->value,
+            ])],
             'start_date'        => ['required', 'date'],
             'end_date'          => ['required', 'date', 'after:start_date'],
         ];

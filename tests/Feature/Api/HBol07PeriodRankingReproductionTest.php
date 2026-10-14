@@ -259,11 +259,11 @@ class HBol07PeriodRankingReproductionTest extends TestCase
         $frB->refresh();
         $frC->refresh();
 
-        // Comprobamos empíricamente la regla de empates:
-        // A tiene 1, B tiene 1 (empate), y C tiene 3 (salto por empate)
+        // Comprobamos la regla de puestos únicos bajo H-RANK-02:
+        // A tiene 1, B tiene 2 (desempate consecutivo), y C tiene 3
         $this->assertEquals(1, $frA->ranking_position, 'Estudiante A debe tener puesto 1');
-        $this->assertEquals(1, $frB->ranking_position, 'Estudiante B debe tener puesto 1 por empate');
-        $this->assertEquals(3, $frC->ranking_position, 'Estudiante C debe tener puesto 3 (salto de índice 1, 1, 3)');
+        $this->assertEquals(2, $frB->ranking_position, 'Estudiante B debe tener puesto 2 consecutivo');
+        $this->assertEquals(3, $frC->ranking_position, 'Estudiante C debe tener puesto 3 consecutivo');
     }
 
     /**

@@ -97,9 +97,17 @@ class ReportCardController extends Controller
         /** @var \App\Models\User $user */
         $user = Auth::user();
         if (!$user->isAdmin()) {
-            $teacherSectionIds = \App\Models\AcademicAssignment::where('teacher_id', $user->teacher?->id)
+            $teacherId = $user->teacher?->id;
+            $assignedSectionIds = \App\Models\AcademicAssignment::where('teacher_id', $teacherId)
                 ->pluck('section_id');
-            $query->whereIn('enrollments.section_id', $teacherSectionIds);
+
+            $directedSectionIds = \App\Models\Section::where('director_teacher_id', $teacherId)
+                ->when($user->institution_id !== null, fn ($q) => $q->where('institution_id', $user->institution_id))
+                ->pluck('id');
+
+            $allowedSectionIds = $assignedSectionIds->merge($directedSectionIds)->unique()->filter()->values();
+
+            $query->whereIn('enrollments.section_id', $allowedSectionIds);
         }
 
         $enrollments = $query->paginate(50);

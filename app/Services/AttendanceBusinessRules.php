@@ -56,6 +56,13 @@ class AttendanceBusinessRules
      */
     public function validateDate(string $date, Period $period): void
     {
+        $todayColombia = Carbon::now('America/Bogota')->toDateString();
+        if ($date > $todayColombia) {
+            throw ValidationException::withMessages([
+                'date' => "No se puede registrar asistencia para una fecha futura ({$date})."
+            ]);
+        }
+
         if ($date < $period->start_date || $date > $period->end_date) {
             throw ValidationException::withMessages([
                 'date' => "La fecha debe estar entre {$period->start_date} y {$period->end_date}."

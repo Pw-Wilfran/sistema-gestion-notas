@@ -990,7 +990,7 @@ class LateEnrollmentLifecycleTest extends TestCase
     }
 
     /**
-     * Prueba 4: Conservación del algoritmo de ranking (Standard Competition Ranking 1, 1, 3).
+     * Prueba 4: Asignación determinista de puestos únicos bajo H-RANK-02.
      */
     public function test_case_16_standard_competition_ranking_preserves_position_assignment_and_ties(): void
     {
@@ -1007,9 +1007,9 @@ class LateEnrollmentLifecycleTest extends TestCase
 
         $rankings = $summaryService->calculateSectionPeriodRankings($this->section->id, $this->p1->id);
 
-        $this->assertEquals(1, $rankings[$st1->id], 'Empate en primer lugar');
-        $this->assertEquals(1, $rankings[$st2->id], 'Empate en primer lugar');
-        $this->assertEquals(3, $rankings[$st3->id], 'Siguiente posición debe ser 3 (Standard Competition Ranking 1, 1, 3)');
+        $this->assertEquals(2, $rankings[$st1->id], 'Estudiante Uno queda en puesto 2 por desempate alfabético');
+        $this->assertEquals(1, $rankings[$st2->id], 'Estudiante Dos queda en puesto 1 por desempate alfabético');
+        $this->assertEquals(3, $rankings[$st3->id], 'Siguiente posición consecutiva debe ser 3');
     }
 
     // ─────────────────────────────────────────────────────────────────────────

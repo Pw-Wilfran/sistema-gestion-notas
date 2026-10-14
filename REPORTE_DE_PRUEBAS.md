@@ -226,7 +226,8 @@
   ```
 - `GET /api/master/academic-years/{academic_year}` - Ver año académico
 - `PUT /api/master/academic-years/{academic_year}` - Actualizar año académico
-- `PATCH /api/master/academic-years/{academic_year}/toggle` - Activar/desactivar
+- `PATCH /api/academic-years/{academic_year}/activate` - Activar año académico
+- `PATCH /api/academic-years/{academic_year}/close` - Cerrar año académico
 - `DELETE /api/master/academic-years/{academic_year}` - Eliminar año académico
 
 ---

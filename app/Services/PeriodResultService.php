@@ -211,6 +211,12 @@ class PeriodResultService
     {
         $section = Section::findOrFail($sectionId);
         $period = Period::findOrFail($periodId);
+
+        if ($period->academic_year_id !== $section->academic_year_id) {
+            throw ValidationException::withMessages([
+                'period_id' => 'El período no pertenece al año académico de la sección.',
+            ]);
+        }
         
         $this->ensurePeriodIsOpenForCalculations($period);
 
@@ -227,10 +233,22 @@ class PeriodResultService
 
         // Filtrar solo las asignaciones que tienen actividades en este periodo
         $assignmentsWithActivities = $allAssignments->filter(function($assignment) use ($periodId) {
-            return \App\Models\Activity::where('assignment_id', $assignment->id)
+            $hasActivities = \App\Models\Activity::where('assignment_id', $assignment->id)
                 ->where('period_id', $periodId)
                 ->active()
                 ->exists();
+
+            if (!$hasActivities) {
+                return false;
+            }
+
+            // Si es una materia de rotación pero no tiene estudiantes elegibles en este período,
+            // no debe procesarse ni bloquear la consolidación de las demás asignaciones válidas.
+            if ($assignment->isRotationSubject() && $assignment->getEnrollments($periodId)->isEmpty()) {
+                return false;
+            }
+
+            return true;
         });
 
         if ($assignmentsWithActivities->isEmpty()) {

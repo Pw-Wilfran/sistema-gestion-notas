@@ -5,6 +5,9 @@ namespace App\Services;
 use App\Models\ReportObservation;
 use App\Models\Enrollment;
 use App\Models\Period;
+use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 
 class ReportObservationService
@@ -16,6 +19,24 @@ class ReportObservationService
     {
         $this->validateBusinessRules($data);
 
+        // Guardado idempotente para observaciones generales (course_subject_id === null)
+        if (empty($data['course_subject_id'])) {
+            $existing = ReportObservation::where('enrollment_id', $data['enrollment_id'])
+                ->where('period_id', $data['period_id'])
+                ->whereNull('course_subject_id')
+                ->first();
+
+            if ($existing) {
+                $existing->update([
+                    'observation' => $data['observation'],
+                    'type'        => $data['type'] ?? $existing->type,
+                    'teacher_id'  => $data['teacher_id'] ?? $existing->teacher_id,
+                ]);
+
+                return $existing->fresh();
+            }
+        }
+
         return ReportObservation::create($data);
     }
 
@@ -25,7 +46,28 @@ class ReportObservationService
     public function update(ReportObservation $observation, array $data): ReportObservation
     {
         // No permitir modificar campos inmutables
-        unset($data['teacher_id'], $data['enrollment_id'], $data['period_id']);
+        if (array_key_exists('course_subject_id', $data)) {
+            throw ValidationException::withMessages([
+                'course_subject_id' => 'No se permite modificar la materia de la observación.'
+            ]);
+        }
+
+        unset($data['teacher_id'], $data['enrollment_id'], $data['period_id'], $data['course_subject_id']);
+
+        // Impedir mutación de tipo incompatible con la naturaleza de la observación
+        if (isset($data['type'])) {
+            if ($observation->course_subject_id !== null && $data['type'] === 'GENERAL') {
+                throw ValidationException::withMessages([
+                    'type' => 'Una observación de asignatura no puede convertirse en observación general.'
+                ]);
+            }
+
+            if ($observation->course_subject_id === null && $data['type'] === 'ACADEMIC') {
+                throw ValidationException::withMessages([
+                    'type' => 'Una observación general no puede convertirse en observación de asignatura.'
+                ]);
+            }
+        }
 
         // Combinamos datos actuales con nuevos para validar reglas de negocio
         $combinedData = array_merge($observation->toArray(), $data);
@@ -92,6 +134,28 @@ class ReportObservationService
                     'course_subject_id' => 'La materia no pertenece al grado o curso de la matrícula del estudiante.'
                 ]);
             }
+        }
+
+        // 6. Si es observación general (sin materia), solo el director de grupo de la sección o un administrador puede registrarla o modificarla
+        if (empty($data['course_subject_id'])) {
+            /** @var User|null $user */
+            $user = Auth::user();
+            $isAdmin = $user && $user->isAdmin();
+
+            if (!$isAdmin) {
+                $teacherId = ($user && $user->isTeacher() && $user->teacher) ? (int) $user->teacher->id : (int) $data['teacher_id'];
+                $isDirector = $enrollment->section && (int) $enrollment->section->director_teacher_id === $teacherId;
+                if (!$isDirector) {
+                    throw new AuthorizationException('Solo el director de grupo de la sección o un administrador puede registrar o modificar observaciones generales.');
+                }
+            }
+        }
+
+        // 7. Si es observación general, validar límite máximo de 350 caracteres
+        if (empty($data['course_subject_id']) && isset($data['observation']) && mb_strlen($data['observation']) > 350) {
+            throw ValidationException::withMessages([
+                'observation' => 'La observación general no puede exceder los 350 caracteres.'
+            ]);
         }
     }
 

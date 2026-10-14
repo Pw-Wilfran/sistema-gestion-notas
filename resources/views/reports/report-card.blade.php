@@ -231,16 +231,33 @@
             margin-bottom: 4px;
         }
 
+        .t-obs-lines {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+
         .t-obs-lines td {
             border-bottom: 1px solid #cbd5e1;
-            height: 15px;
+            height: 14px;
+            max-height: 14px;
+            vertical-align: bottom;
+            padding-top: 4px;
+            padding-bottom: 1px;
+            padding-left: 2px;
+            padding-right: 2px;
+            font-size: 8px;
+            font-style: italic;
+            color: #1e293b;
+            line-height: 1.15;
+            overflow: hidden;
         }
 
         .obs-general-text {
-            font-size: 8px;
-            min-height: 45px;
-            line-height: 1.35;
-            white-space: pre-line;
+            font-size: 9px;
+            font-style: italic;
+            color: #1e293b;
+            line-height: 1.15;
         }
 
         .t-signs {
@@ -498,21 +515,41 @@
 
     <div class="bottom-section">
         <span class="obs-label">Observaciones Generales</span>
-        @if (!empty($data->generalObservation))
-            <div class="obs-general-text">{{ $data->generalObservation }}</div>
-        @else
-            <table class="t-obs-lines">
-                <tr>
-                    <td></td>
-                </tr>
-                <tr>
-                    <td></td>
-                </tr>
-                <tr>
-                    <td></td>
-                </tr>
-            </table>
-        @endif
+        @php
+            $obsText = trim($data->generalObservation ?? '');
+            $obsLines = ['', '', ''];
+            if ($obsText !== '') {
+                $rawLines = preg_split('/\r\n|\r|\n/', $obsText);
+                $formattedLines = [];
+                foreach ($rawLines as $rawLine) {
+                    $rawTrimmed = trim($rawLine);
+                    if ($rawTrimmed === '') {
+                        $formattedLines[] = '';
+                        continue;
+                    }
+                    $wrapped = explode("\n", wordwrap($rawTrimmed, 165, "\n", false));
+                    foreach ($wrapped as $wLine) {
+                        if (count($formattedLines) < 3) {
+                            $formattedLines[] = trim($wLine);
+                        }
+                    }
+                }
+                for ($i = 0; $i < 3; $i++) {
+                    $obsLines[$i] = $formattedLines[$i] ?? '';
+                }
+            }
+        @endphp
+        <table class="t-obs-lines">
+            <tr>
+                <td>@if(!empty($obsLines[0]))<span class="obs-general-text">{{ $obsLines[0] }}</span>@endif</td>
+            </tr>
+            <tr>
+                <td>@if(!empty($obsLines[1]))<span class="obs-general-text">{{ $obsLines[1] }}</span>@endif</td>
+            </tr>
+            <tr>
+                <td>@if(!empty($obsLines[2]))<span class="obs-general-text">{{ $obsLines[2] }}</span>@endif</td>
+            </tr>
+        </table>
 
         <table class="t-signs">
             <tr>

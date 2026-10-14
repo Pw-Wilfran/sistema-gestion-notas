@@ -361,6 +361,13 @@ class RotationAcademicLifecycleTest extends TestCase
             'is_active'         => true,
         ]);
 
+        $rotationService = app(RotationService::class);
+        $rotationService->applyRotation(
+            $this->groupA->id,
+            $this->period1->id,
+            $this->csTec->id
+        );
+
         $activity = Activity::create([
             'institution_id' => $this->instA->id,
             'assignment_id'  => $assignmentA->id,
@@ -430,6 +437,18 @@ class RotationAcademicLifecycleTest extends TestCase
             'rotation_group_id' => $this->groupB->id,
             'is_active'         => true,
         ]);
+
+        $rotationService = app(RotationService::class);
+        $rotationService->applyRotation(
+            $this->groupA->id,
+            $this->period1->id,
+            $this->csTec->id
+        );
+        $rotationService->applyRotation(
+            $this->groupB->id,
+            $this->period1->id,
+            $this->csArt->id
+        );
 
         // Actividad en A (P1)
         $actA = Activity::create([
@@ -565,20 +584,15 @@ class RotationAcademicLifecycleTest extends TestCase
         $reportData = $reportBuilder->buildReportData($this->enrollmentA, $this->period2, ReportType::PERIOD);
 
         $subjectRows = collect($reportData->subjects);
+        $this->assertCount(1, $subjectRows);
 
-        // Comprobar que existen ambas materias en las filas del reporte
-        $tecRow = $subjectRows->firstWhere('subjectName', 'Tecnología');
-        $artRow = $subjectRows->firstWhere('subjectName', 'Artes');
-
-        $this->assertNotNull($tecRow, 'Tecnología cursada en P1 debe aparecer en el boletín del P2');
-        $this->assertNotNull($artRow, 'Artes cursada en P2 debe aparecer en el boletín del P2');
+        // Comprobar la fila agrupada de la rotación
+        $groupedRow = $subjectRows->firstWhere('subjectName', 'Tecnología, Artes');
+        $this->assertNotNull($groupedRow, 'La fila agrupada Tecnología, Artes debe aparecer en el boletín del P2');
 
         // Comprobar que los puntajes conservan la historia por período
-        $this->assertEquals(4.0, $tecRow->scores[$this->period1->id]);
-        $this->assertArrayNotHasKey($this->period2->id, $tecRow->scores);
-
-        $this->assertArrayNotHasKey($this->period1->id, $artRow->scores);
-        $this->assertEquals(4.5, $artRow->scores[$this->period2->id]);
+        $this->assertEquals(4.0, $groupedRow->scores[$this->period1->id]);
+        $this->assertEquals(4.5, $groupedRow->scores[$this->period2->id]);
     }
 
     /**
@@ -595,6 +609,13 @@ class RotationAcademicLifecycleTest extends TestCase
             'rotation_group_id' => $this->groupA->id,
             'is_active'         => true,
         ]);
+
+        $rotationService = app(RotationService::class);
+        $rotationService->applyRotation(
+            $this->groupA->id,
+            $this->period1->id,
+            $this->csTec->id
+        );
 
         // Intentar registrar asistencia con Estudiante B (de Grupo B) en Asignación A (Grupo A)
         $failPayload = [
@@ -851,6 +872,9 @@ class RotationAcademicLifecycleTest extends TestCase
         // =========================================================================
         // PERÍODO 1: Grupo A -> Tecnología (4.0), Grupo B -> Artes (4.2)
         // =========================================================================
+        $this->period3->update(['status' => 'CLOSED']);
+        $this->period4->update(['status' => 'CLOSED']);
+
         $rotationService->applyRotation($this->groupA->id, $this->period1->id, $this->csTec->id);
         $rotationService->applyRotation($this->groupB->id, $this->period1->id, $this->csArt->id);
 
@@ -946,37 +970,26 @@ class RotationAcademicLifecycleTest extends TestCase
         // Estudiante A (Carlos): en P1 tuvo Tecnología (4.0) y en P2 tuvo Artes (4.5)
         $reportCarlosP2 = $reportBuilder->buildReportData($this->enrollmentA, $this->period2, ReportType::PERIOD);
         $carlosRows = collect($reportCarlosP2->subjects);
+        $this->assertCount(1, $carlosRows);
 
-        $rowCarlosTec = $carlosRows->firstWhere('subjectName', 'Tecnología');
-        $rowCarlosArt = $carlosRows->firstWhere('subjectName', 'Artes');
-
-        $this->assertNotNull($rowCarlosTec, 'Tecnología debe aparecer en el boletín P2 de Carlos');
-        $this->assertNotNull($rowCarlosArt, 'Artes debe aparecer en el boletín P2 de Carlos');
-        $this->assertEquals(4.0, $rowCarlosTec->scores[$this->period1->id]);
-        $this->assertArrayNotHasKey($this->period2->id, $rowCarlosTec->scores);
-        $this->assertArrayNotHasKey($this->period1->id, $rowCarlosArt->scores);
-        $this->assertEquals(4.5, $rowCarlosArt->scores[$this->period2->id]);
+        $rowCarlosGrouped = $carlosRows->firstWhere('subjectName', 'Tecnología, Artes');
+        $this->assertNotNull($rowCarlosGrouped, 'Tecnología, Artes debe aparecer en el boletín P2 de Carlos');
+        $this->assertEquals(4.0, $rowCarlosGrouped->scores[$this->period1->id]);
+        $this->assertEquals(4.5, $rowCarlosGrouped->scores[$this->period2->id]);
 
         // Estudiante B (Beatriz): en P1 tuvo Artes (4.2) y en P2 tuvo Tecnología (3.8)
         $reportBeatrizP2 = $reportBuilder->buildReportData($this->enrollmentB, $this->period2, ReportType::PERIOD);
         $beatrizRows = collect($reportBeatrizP2->subjects);
+        $this->assertCount(1, $beatrizRows);
 
-        $rowBeatrizArt = $beatrizRows->firstWhere('subjectName', 'Artes');
-        $rowBeatrizTec = $beatrizRows->firstWhere('subjectName', 'Tecnología');
-
-        $this->assertNotNull($rowBeatrizArt, 'Artes debe aparecer en el boletín P2 de Beatriz');
-        $this->assertNotNull($rowBeatrizTec, 'Tecnología debe aparecer en el boletín P2 de Beatriz');
-        $this->assertEquals(4.2, $rowBeatrizArt->scores[$this->period1->id]);
-        $this->assertArrayNotHasKey($this->period2->id, $rowBeatrizArt->scores);
-        $this->assertArrayNotHasKey($this->period1->id, $rowBeatrizTec->scores);
-        $this->assertEquals(3.8, $rowBeatrizTec->scores[$this->period2->id]);
+        $rowBeatrizGrouped = $beatrizRows->firstWhere('subjectName', 'Artes, Tecnología');
+        $this->assertNotNull($rowBeatrizGrouped, 'Artes, Tecnología debe aparecer en el boletín P2 de Beatriz');
+        $this->assertEquals(4.2, $rowBeatrizGrouped->scores[$this->period1->id]);
+        $this->assertEquals(3.8, $rowBeatrizGrouped->scores[$this->period2->id]);
 
         // =========================================================================
         // VALIDACIÓN DE RESULTADOS FINALES ANUALES
         // =========================================================================
-        $this->period3->update(['status' => 'CLOSED']);
-        $this->period4->update(['status' => 'CLOSED']);
-
         // Carlos
         $carlosFinalTec = $finalService->calculateForStudentAndSubject($this->enrollmentA->id, $this->csTec->id);
         $carlosFinalArt = $finalService->calculateForStudentAndSubject($this->enrollmentA->id, $this->csArt->id);

@@ -39,13 +39,16 @@ class ReportCardPolicy
             return Response::allow();
         }
 
-        // 3. Docente: solo si tiene asignación académica en la sección del estudiante
+        // 3. Docente: si tiene asignación académica en la sección del estudiante o es el director actual de la sección
         if ($user->isTeacher()) {
-            $hasAssignment = $user->teacher?->academicAssignments()
+            $teacherId = $user->teacher?->id;
+            $hasAssignment = $teacherId && $user->teacher->academicAssignments()
                 ->where('section_id', $enrollment->section_id)
                 ->exists();
 
-            return $hasAssignment 
+            $isDirector = $teacherId && $enrollment->section && (int) $enrollment->section->director_teacher_id === (int) $teacherId;
+
+            return ($hasAssignment || $isDirector)
                 ? Response::allow() 
                 : Response::deny('No tienes asignaciones académicas en la sección de este estudiante.');
         }
@@ -73,7 +76,7 @@ class ReportCardPolicy
 
     /**
      * B-006: Generar boletín individual.
-     * Solo ADMINISTRADOR y DOCENTE con asignación pueden generar.
+     * Solo ADMINISTRADOR y DOCENTE con asignación o dirección de grupo pueden generar.
      * ESTUDIANTE y ACUDIENTE tienen la generación denegada.
      */
     public function create(User $user, ?Enrollment $enrollment = null): Response
@@ -97,13 +100,16 @@ class ReportCardPolicy
             return Response::allow();
         }
 
-        // 4. Docente: solo si tiene asignaciones en la sección
+        // 4. Docente: si tiene asignaciones en la sección o es el director actual de la sección
         if ($user->isTeacher()) {
-            $hasAssignment = $user->teacher?->academicAssignments()
+            $teacherId = $user->teacher?->id;
+            $hasAssignment = $teacherId && $user->teacher->academicAssignments()
                 ->where('section_id', $enrollment->section_id)
                 ->exists();
 
-            return $hasAssignment
+            $isDirector = $teacherId && $enrollment->section && (int) $enrollment->section->director_teacher_id === (int) $teacherId;
+
+            return ($hasAssignment || $isDirector)
                 ? Response::allow()
                 : Response::deny('No tienes asignaciones académicas en la sección de este estudiante.');
         }
@@ -113,7 +119,7 @@ class ReportCardPolicy
 
     /**
      * B-006: Generar boletines para toda una sección.
-     * Solo ADMINISTRADOR y DOCENTE con asignación en la sección.
+     * Solo ADMINISTRADOR y DOCENTE con asignación o dirección de grupo en la sección.
      */
     public function createSection(User $user, Section $section): Response
     {
@@ -132,13 +138,16 @@ class ReportCardPolicy
             return Response::allow();
         }
 
-        // 4. Docente: solo con asignaciones en la sección
+        // 4. Docente: con asignaciones en la sección o si es el director actual de la sección
         if ($user->isTeacher()) {
-            $hasAssignment = $user->teacher?->academicAssignments()
+            $teacherId = $user->teacher?->id;
+            $hasAssignment = $teacherId && $user->teacher->academicAssignments()
                 ->where('section_id', $section->id)
                 ->exists();
 
-            return $hasAssignment
+            $isDirector = $teacherId && (int) $section->director_teacher_id === (int) $teacherId;
+
+            return ($hasAssignment || $isDirector)
                 ? Response::allow()
                 : Response::deny('No tienes asignaciones académicas en esta sección.');
         }

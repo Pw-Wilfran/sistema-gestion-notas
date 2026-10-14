@@ -52,7 +52,7 @@ class AcademicYearController extends Controller
 
     /**
      * PATCH /academic-years/{academic_year}/activate
-     * Activa este año y desactiva todos los demás en una sola transacción.
+     * Activa este año académico. Requiere que no exista otro año activo en la institución.
      */
     public function activate(AcademicYear $academicYear): AcademicYearResource
     {
