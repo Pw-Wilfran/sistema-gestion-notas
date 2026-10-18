@@ -43,9 +43,9 @@ use App\Http\Controllers\Api\CertificateController;
 use App\Http\Controllers\Api\DisciplineController;
 
 // Auth routes
-Route::post('/register-tenant', [TenantRegistrationController::class, 'register']);
-Route::post('/login', [AuthController::class, 'login']);
-Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->name('password.email');
+Route::middleware('throttle:3,1')->post('/register-tenant', [TenantRegistrationController::class, 'register']);
+Route::middleware('throttle:5,1')->post('/login', [AuthController::class, 'login']);
+Route::middleware('throttle:3,1')->post('/forgot-password', [AuthController::class, 'forgotPassword'])->name('password.email');
 Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
 
 Route::middleware(['api', 'auth:sanctum', 'is_active'])->group(function () {

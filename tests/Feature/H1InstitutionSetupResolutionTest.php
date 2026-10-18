@@ -20,6 +20,13 @@ class H1InstitutionSetupResolutionTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config([
+            'registration.allow_tenant_registration' => true,
+            'registration.tenant_registration_secret' => 'test-secret',
+            'registration.tenant_registration_auto_close' => false,
+        ]);
+        $this->withHeader('X-Registration-Secret', 'test-secret');
+        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
         $this->artisan('db:seed', ['--class' => 'RoleSeeder']);
     }
 

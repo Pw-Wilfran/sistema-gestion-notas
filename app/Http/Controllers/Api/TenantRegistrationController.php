@@ -22,6 +22,30 @@ class TenantRegistrationController extends Controller
      */
     public function register(Request $request)
     {
+        // 1. Si el registro está deshabilitado, responder con HTTP 403.
+        if (!config('registration.allow_tenant_registration', false)) {
+            abort(403, 'El registro de nuevas instituciones está deshabilitado.');
+        }
+
+        // 2. Si está habilitado pero no hay secreto configurado, responder con HTTP 403.
+        $configuredSecret = config('registration.tenant_registration_secret');
+        if (empty($configuredSecret)) {
+            abort(403, 'El registro no está configurado adecuadamente en el servidor.');
+        }
+
+        // 3. Exigir el secreto mediante el encabezado X-Registration-Secret.
+        // 4. Comparar el secreto de forma segura (hash_equals), sin registrarlo ni devolverlo en respuestas.
+        // 5. Rechazar solicitudes con un secreto incorrecto.
+        $providedSecret = $request->header('X-Registration-Secret');
+        if (empty($providedSecret) || !hash_equals((string) $configuredSecret, (string) $providedSecret)) {
+            abort(403, 'Secreto de autorización de registro inválido o no suministrado.');
+        }
+
+        // 6. Con el autocierre habilitado, rechazar el registro si ya existe una institución.
+        if (config('registration.tenant_registration_auto_close', true) && Institution::exists()) {
+            abort(403, 'El registro inicial ya ha sido completado. No se permiten nuevas instituciones.');
+        }
+
         $validated = $request->validate([
             // Datos del Usuario
             'first_name' => 'required|string|max:255',
