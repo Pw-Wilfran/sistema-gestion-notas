@@ -40,6 +40,7 @@ use App\Http\Controllers\Api\ReportCardController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\TenantRegistrationController;
 use App\Http\Controllers\Api\CertificateController;
+use App\Http\Controllers\Api\DisciplineController;
 
 // Auth routes
 Route::post('/register-tenant', [TenantRegistrationController::class, 'register']);
@@ -190,6 +191,13 @@ Route::middleware(['api', 'auth:sanctum', 'is_active'])->group(function () {
         Route::get('assignments/{assignment}/observations/form', [\App\Http\Controllers\Api\ObservationController::class, 'form']);
         Route::post('assignments/{assignment}/observations/bulk', [\App\Http\Controllers\Api\ObservationController::class, 'bulkStore']);
         
+        // Disciplina independiente por período y resumen (Director de Grupo)
+        Route::get('enrollments/{enrollment}/discipline', [DisciplineController::class, 'show']);
+        Route::match(['put', 'post'], 'enrollments/{enrollment}/discipline', [DisciplineController::class, 'storeOrUpdate']);
+        Route::get('enrollments/{enrollment}/discipline/summary', [DisciplineController::class, 'showSummary']);
+        Route::get('enrollments/{enrollment}/discipline/periods/{period}', [DisciplineController::class, 'showPeriod']);
+        Route::match(['put', 'post'], 'enrollments/{enrollment}/discipline/periods/{period}', [DisciplineController::class, 'storeOrUpdatePeriod']);
+
         Route::get('recoveries', [RecoveryController::class, 'index']);
         Route::get('recoveries/{recovery}', [RecoveryController::class, 'show']);
         Route::get('assignments/{assignment}/recoveries/form', [RecoveryController::class, 'form']);

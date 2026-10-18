@@ -8,8 +8,16 @@ class DatabaseSeeder extends Seeder
 {
     /**
      * Seed the application's database.
-     * Modo limpio: genera institución, admin, períodos, escalas, áreas,
-     * 18 materias, cursos de 6° a 11°, docentes sin asignar, estudiantes sin matricular y acudientes.
+     * Flujo completo paso a paso:
+     * 1. Roles y datos base institucionales (Admin, Escalas, Periodos, Configuración)
+     * 2. Estructura académica (9 áreas, 6 cursos, exactamente 15 materias, 12 secciones)
+     * 3. Docentes y directores de grupo
+     * 4. Asignaciones académicas (docentes vinculados a las 15 materias por sección)
+     * 5. Estudiantes y acudientes vinculados
+     * 6. Matrículas activas e inscripción en las 15 materias
+     * 7. Actividades académicas (100% por período) y calificaciones realistas
+     * 8. Asistencia y observaciones de boletín
+     * 9. Simulación académica: Cierre de periodos, resultados finales, boletines y certificados oficiales de 15 materias
      */
     public function run(): void
     {
@@ -27,9 +35,17 @@ class DatabaseSeeder extends Seeder
         $this->call([
             AcademicStructureSeeder::class,
             TeacherSeeder::class,
+            AcademicAssignmentSeeder::class,
             StudentSeeder::class,
             GuardianSeeder::class,
             StudentGuardianSeeder::class,
+            EnrollmentSeeder::class,
+            EnrollmentSubjectSeeder::class,
+            ActivitySeeder::class,
+            GradeSeeder::class,
+            AttendanceSeeder::class,
+            ReportObservationSeeder::class,
+            AcademicSimulationSeeder::class,
         ]);
     }
 }

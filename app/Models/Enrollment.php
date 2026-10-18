@@ -107,6 +107,22 @@ class Enrollment extends Model
     }
 
     /**
+     * Relación 1:1 — Calificación independiente de disciplina anual.
+     */
+    public function disciplineResult()
+    {
+        return $this->hasOne(DisciplineResult::class, 'enrollment_id');
+    }
+
+    /**
+     * Relación 1:N — Calificaciones de disciplina por período.
+     */
+    public function disciplinePeriodResults()
+    {
+        return $this->hasMany(DisciplinePeriodResult::class, 'enrollment_id');
+    }
+
+    /**
      * Relación 1:N — Una matrícula tiene resultados finales por materia.
      */
     public function finalSubjectResults()

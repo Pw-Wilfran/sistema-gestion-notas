@@ -11,17 +11,24 @@ class EnrollmentSubjectSeeder extends Seeder
 {
     public function run(): void
     {
+        // Autenticar al admin si se ejecuta individualmente
+        $admin = \App\Models\User::where('username', 'admin')->first();
+        if ($admin && !\Illuminate\Support\Facades\Auth::check()) {
+            \Illuminate\Support\Facades\Auth::login($admin);
+        }
+
         $enrollments = Enrollment::with('section.course')->get();
+        $institution = \App\Models\Institution::first();
+        $totalInscribed = 0;
 
         foreach ($enrollments as $enrollment) {
             $course = $enrollment->section->course;
-            $courseSubjects = CourseSubject::with('subject')->where('course_id', $course->id)->get();
+            $courseSubjects = CourseSubject::with('subject')
+                ->where('course_id', $course->id)
+                ->where('is_active', true)
+                ->get();
 
             foreach ($courseSubjects as $courseSubject) {
-                // Excluir materias rotativas (Informática y Artes) para 6° y 7° grado
-                if (in_array($course->level, [6, 7]) && in_array($courseSubject->subject->code, ['INF', 'ART'])) {
-                    continue;
-                }
                 EnrollmentSubject::updateOrCreate(
                     [
                         'enrollment_id'     => $enrollment->id,
@@ -35,7 +42,10 @@ class EnrollmentSubjectSeeder extends Seeder
                         'is_active'   => true,
                     ]
                 );
+                $totalInscribed++;
             }
         }
+
+        $this->command->info("✅ Se inscribieron {$totalInscribed} asignaturas en total (15 materias por estudiante en todos los grados).");
     }
 }

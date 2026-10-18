@@ -181,10 +181,8 @@ class FinalSubjectResultService
             $approvalStatus = $isFailed ? 'FAILED' : 'APPROVED';
 
             // Regla 8: Calcular desempeño final usando GRADING_SCALE
-            $scale = GradingScale::where('grading_system_id', $gradingSystem->id)
-                ->where('min_score', '<=', $finalAverage)
-                ->where('max_score', '>=', $finalAverage)
-                ->first();
+            $decimalPlaces = (int) ($gradingSystem->decimal_places ?? 1);
+            $scale = GradingScale::resolveForScore($gradingSystem->id, $finalAverage, $decimalPlaces);
 
             // Guardar o actualizar el registro (sin ranking aún)
             $finalSubjectResult = FinalSubjectResult::updateOrCreate(

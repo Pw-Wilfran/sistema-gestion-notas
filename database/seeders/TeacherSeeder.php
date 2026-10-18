@@ -12,10 +12,16 @@ class TeacherSeeder extends Seeder
 {
     public function run(): void
     {
+        // Autenticar al admin si se ejecuta individualmente
+        $admin = \App\Models\User::where('username', 'admin')->first();
+        if ($admin && !\Illuminate\Support\Facades\Auth::check()) {
+            \Illuminate\Support\Facades\Auth::login($admin);
+        }
+
         $teacherRole = Role::where('name', 'DOCENTE')->first();
         $institution = \App\Models\Institution::first();
 
-        // 10 Docentes realistas listos en el sistema (sin asignaciones académicas)
+        // 10 Docentes realistas listos en el sistema
         $teachersData = [
             ['first_name' => 'Carlos', 'last_name' => 'Rodríguez', 'username' => 'profecarlos', 'email' => 'carlos.rodriguez@demo.co', 'document' => '1001000001'],
             ['first_name' => 'María', 'last_name' => 'Gómez', 'username' => 'profemaria', 'email' => 'maria.gomez@demo.co', 'document' => '1001000002'],
@@ -29,6 +35,7 @@ class TeacherSeeder extends Seeder
             ['first_name' => 'Sandra', 'last_name' => 'Vargas', 'username' => 'profesandra', 'email' => 'sandra.vargas@demo.co', 'document' => '1001000010'],
         ];
 
+        $teachers = [];
         foreach ($teachersData as $t) {
             $user = User::updateOrCreate(
                 ['username' => $t['username']],
@@ -46,7 +53,7 @@ class TeacherSeeder extends Seeder
                 $user->roles()->syncWithoutDetaching([$teacherRole->id]);
             }
 
-            Teacher::updateOrCreate(
+            $teachers[] = Teacher::updateOrCreate(
                 ['user_id' => $user->id],
                 [
                     'institution_id' => $institution->id,
@@ -57,6 +64,13 @@ class TeacherSeeder extends Seeder
             );
         }
 
-        // NO se crean AcademicAssignments: docentes sin asignar para pruebas libres
+        // Asignar directores de grupo a las secciones para que figuren en los boletines
+        $sections = \App\Models\Section::all();
+        if (!empty($teachers) && $sections->isNotEmpty()) {
+            foreach ($sections as $idx => $section) {
+                $director = $teachers[$idx % count($teachers)];
+                $section->update(['director_teacher_id' => $director->id]);
+            }
+        }
     }
 }

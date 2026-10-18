@@ -27,8 +27,11 @@ use Illuminate\Support\Facades\Http;
 class ReportDataBuilder
 {
     public function __construct(
-        protected StudentSummaryService $summaryService
-    ) {}
+        protected StudentSummaryService $summaryService,
+        protected ?DisciplineService $disciplineService = null
+    ) {
+        $this->disciplineService ??= app(DisciplineService::class);
+    }
 
     /**
      * Construye el DTO de datos para el boletín.
@@ -149,7 +152,8 @@ class ReportDataBuilder
                 ]),
             generalObservation: $generalObservation,
             logoBase64: $logoBase64,
-            signatures: [] // Implementar según necesidad
+            signatures: [], // Implementar según necesidad
+            discipline: $this->buildDisciplineRow($enrollment, $type, $period, $periods)
         );
     }
 
@@ -542,5 +546,52 @@ class ReportDataBuilder
             ->first();
 
         return $obs?->observation ?? '';
+    }
+
+    protected function buildDisciplineRow(
+        Enrollment $enrollment,
+        ReportType $type,
+        ?Period $period,
+        Collection $reportPeriods
+    ): ?object {
+        $directorName = $enrollment->section?->directorTeacher?->user?->full_name ?? 'N/A';
+        $finalCalc = $this->disciplineService->calculateFinalDiscipline($enrollment);
+
+        $scores = [];
+        foreach ($reportPeriods as $p) {
+            $scores[$p->id] = $finalCalc->scores[$p->id] ?? null;
+        }
+
+        $finalScore = null;
+        $performanceLevel = null;
+
+        if ($type->isFinal()) {
+            if ($finalCalc->is_complete) {
+                $finalScore = $finalCalc->final_score;
+                $performanceLevel = $finalCalc->scale_name;
+            } else {
+                $performanceLevel = 'Pendiente';
+            }
+        } elseif ($type->isPeriod() && $period) {
+            $periodScore = $scores[$period->id] ?? null;
+            if ($periodScore !== null) {
+                $academicYear = $enrollment->academicYear;
+                $gradingSystem = $academicYear?->gradingSystem ?? $enrollment->institution?->gradingSystem;
+                $scale = $gradingSystem?->gradingScales?->first(function ($s) use ($periodScore) {
+                    return $periodScore >= (float) $s->min_score && $periodScore <= (float) $s->max_score;
+                });
+                $performanceLevel = $scale?->name;
+            }
+        }
+
+        return (object) [
+            'name'             => 'COMPORTAMIENTO Y DISCIPLINA',
+            'teacherName'      => $directorName,
+            'scores'           => $scores,
+            'finalScore'       => $finalScore,
+            'performanceLevel' => $performanceLevel,
+            'observation'      => $performanceLevel ?? '',
+            'is_complete'      => $finalCalc->is_complete,
+        ];
     }
 }

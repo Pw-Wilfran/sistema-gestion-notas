@@ -13,6 +13,14 @@ class RotationSeeder extends Seeder
 {
     public function run(): void
     {
+        // Autenticar al admin si se ejecuta individualmente
+        $admin = \App\Models\User::where('username', 'admin')->first();
+        if ($admin && !\Illuminate\Support\Facades\Auth::check()) {
+            \Illuminate\Support\Facades\Auth::login($admin);
+        }
+
+        $institution = \App\Models\Institution::first();
+
         // Obtener secciones de 6° y 7° grado
         $sections = Section::whereHas('course', function ($query) {
             $query->whereIn('level', [6, 7]);
@@ -37,13 +45,13 @@ class RotationSeeder extends Seeder
             // Crear Grupo A
             $groupA = RotationGroup::firstOrCreate(
                 ['section_id' => $section->id, 'name' => 'Grupo A'],
-                ['description' => 'Primer grupo de rotación', 'is_active' => true]
+                ['institution_id' => $institution->id, 'description' => 'Primer grupo de rotación', 'is_active' => true]
             );
 
             // Crear Grupo B
             $groupB = RotationGroup::firstOrCreate(
                 ['section_id' => $section->id, 'name' => 'Grupo B'],
-                ['description' => 'Segundo grupo de rotación', 'is_active' => true]
+                ['institution_id' => $institution->id, 'description' => 'Segundo grupo de rotación', 'is_active' => true]
             );
 
             // Asignar materias a los grupos con diferente orden

@@ -12,6 +12,12 @@ class StudentSeeder extends Seeder
 {
     public function run(): void
     {
+        // Autenticar al admin si se ejecuta individualmente
+        $admin = \App\Models\User::where('username', 'admin')->first();
+        if ($admin && !\Illuminate\Support\Facades\Auth::check()) {
+            \Illuminate\Support\Facades\Auth::login($admin);
+        }
+
         $studentRole = Role::where('name', 'ESTUDIANTE')->first();
         $institution = \App\Models\Institution::first();
 

@@ -19,6 +19,7 @@ class ReportCardData
         public Collection $gradingScales,
         public string $generalObservation = '',
         public ?string $logoBase64 = null,
-        public array $signatures = []
+        public array $signatures = [],
+        public ?object $discipline = null
     ) {}
 }

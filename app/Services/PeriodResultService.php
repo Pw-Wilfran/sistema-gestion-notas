@@ -177,10 +177,8 @@ class PeriodResultService
                     $average = (float) $recovery->final_score;
                 }
 
-                // Buscar escala de calificación
-                $scale = $gradingScales->first(function ($s) use ($average) {
-                    return $s->min_score <= $average && $s->max_score >= $average;
-                });
+                // Buscar escala de calificación según la precisión oficial
+                $scale = GradingScale::matchFromCollection($gradingScales, $average, $decimalPlaces);
 
                 // Determinar estado de aprobación
                 $approvalStatus = $average >= $passingScore ? 'APPROVED' : 'FAILED';
@@ -394,11 +392,9 @@ class PeriodResultService
             $average = $recovery->final_score;
         }
 
-        // 4. Buscar escala de calificación
-        $scale = GradingScale::where('grading_system_id', $gradingSystem->id)
-            ->where('min_score', '<=', $average)
-            ->where('max_score', '>=', $average)
-            ->first();
+        // 4. Buscar escala de calificación según la precisión oficial
+        $decimalPlaces = (int) ($gradingSystem->decimal_places ?? 2);
+        $scale = GradingScale::resolveForScore($gradingSystem->id, $average, $decimalPlaces);
 
         // 5. Determinar estado de aprobación
         $passingScore = (float) ($gradingSystem->passing_score ?? $assignment->courseSubject?->passing_score ?? 3.0);

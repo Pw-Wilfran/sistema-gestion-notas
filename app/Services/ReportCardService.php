@@ -171,10 +171,8 @@ class ReportCardService
                 )
                 ->avg('subject_average') ?? 0;
 
-            $groupScale = \App\Models\GradingScale::where('grading_system_id', $section->academicYear->grading_system_id)
-                ->where('min_score', '<=', $groupAverage)
-                ->where('max_score', '>=', $groupAverage)
-                ->first();
+            $decimalPlaces = (int) ($section->academicYear?->gradingSystem?->decimal_places ?? 1);
+            $groupScale = \App\Models\GradingScale::resolveForScore($section->academicYear->grading_system_id, $groupAverage, $decimalPlaces);
 
             $periodRankings = $this->summaryService->calculateSectionPeriodRankings($sectionId, $period->id, [
                 'enrollments' => $enrollments,
@@ -197,10 +195,8 @@ class ReportCardService
                 ->where('status', 'ACTIVE')
             )->avg('final_average') ?? 0;
 
-            $groupScale = \App\Models\GradingScale::where('grading_system_id', $section->academicYear->grading_system_id)
-                ->where('min_score', '<=', $groupAverage)
-                ->where('max_score', '>=', $groupAverage)
-                ->first();
+            $decimalPlaces = (int) ($section->academicYear?->gradingSystem?->decimal_places ?? 1);
+            $groupScale = \App\Models\GradingScale::resolveForScore($section->academicYear->grading_system_id, $groupAverage, $decimalPlaces);
 
             $currentLevel = $section->course->level;
             $nextGradeName = 'No aplica';

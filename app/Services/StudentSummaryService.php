@@ -34,10 +34,8 @@ class StudentSummaryService
 
         $average = $results->avg('subject_average') ?? 0;
         
-        $scale = GradingScale::where('grading_system_id', $enrollment->academicYear->grading_system_id)
-            ->where('min_score', '<=', $average)
-            ->where('max_score', '>=', $average)
-            ->first();
+        $decimalPlaces = (int) ($enrollment->academicYear?->gradingSystem?->decimal_places ?? 1);
+        $scale = GradingScale::resolveForScore($enrollment->academicYear->grading_system_id, $average, $decimalPlaces);
 
         // Calcular o reutilizar promedios del grupo
         if (isset($context['group_average'])) {
@@ -55,10 +53,8 @@ class StudentSummaryService
         if (isset($context['group_performance'])) {
             $groupPerformance = $context['group_performance'];
         } else {
-            $groupScale = GradingScale::where('grading_system_id', $enrollment->academicYear->grading_system_id)
-                ->where('min_score', '<=', $groupAverage)
-                ->where('max_score', '>=', $groupAverage)
-                ->first();
+            $decimalPlaces = (int) ($enrollment->academicYear?->gradingSystem?->decimal_places ?? 1);
+            $groupScale = GradingScale::resolveForScore($enrollment->academicYear->grading_system_id, $groupAverage, $decimalPlaces);
             $groupPerformance = $groupScale?->name ?? 'N/A';
         }
 
@@ -292,10 +288,8 @@ class StudentSummaryService
         if (isset($context['group_performance'])) {
             $groupPerformance = $context['group_performance'];
         } else {
-            $groupScale = GradingScale::where('grading_system_id', $enrollment->academicYear->grading_system_id)
-                ->where('min_score', '<=', $groupAverage)
-                ->where('max_score', '>=', $groupAverage)
-                ->first();
+            $decimalPlaces = (int) ($enrollment->academicYear?->gradingSystem?->decimal_places ?? 1);
+            $groupScale = GradingScale::resolveForScore($enrollment->academicYear->grading_system_id, $groupAverage, $decimalPlaces);
             $groupPerformance = $groupScale?->name ?? 'N/A';
         }
 

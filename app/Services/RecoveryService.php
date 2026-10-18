@@ -178,10 +178,8 @@ class RecoveryService
     private function syncWithPeriodResult(PeriodResult $periodResult, float $finalScore, $gradingSystem): void
     {
         // 1. Actualizar PERIOD_RESULT con la nota de la recuperación
-        $scale = GradingScale::where('grading_system_id', $gradingSystem->id)
-            ->where('min_score', '<=', $finalScore)
-            ->where('max_score', '>=', $finalScore)
-            ->first();
+        $decimalPlaces = (int) ($gradingSystem->decimal_places ?? 1);
+        $scale = GradingScale::resolveForScore($gradingSystem->id, $finalScore, $decimalPlaces);
 
         $periodResult->update([
             'subject_average'  => round($finalScore, $gradingSystem->decimal_places ?? 2),

@@ -106,4 +106,12 @@ class Period extends Model
     {
         return $this->hasOne(PeriodClosing::class, 'period_id');
     }
+
+    /**
+     * Relación 1:N — Un periodo tiene calificaciones de disciplina por periodo.
+     */
+    public function disciplinePeriodResults()
+    {
+        return $this->hasMany(DisciplinePeriodResult::class, 'period_id');
+    }
 }

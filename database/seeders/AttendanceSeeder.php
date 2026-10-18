@@ -10,35 +10,60 @@ class AttendanceSeeder extends Seeder
 {
     public function run(): void
     {
-        $statuses = ['PRESENT', 'ABSENT', 'LATE'];
-        $enrollments = Enrollment::all();
-        $periods = \App\Models\Period::all();
-        $assignments = \App\Models\AcademicAssignment::all();
+        // Autenticar al admin si se ejecuta individualmente
+        $admin = \App\Models\User::where('username', 'admin')->first();
+        if ($admin && !\Illuminate\Support\Facades\Auth::check()) {
+            \Illuminate\Support\Facades\Auth::login($admin);
+        }
+
+        $institution = \App\Models\Institution::first();
+        $enrollments = Enrollment::where('is_active', true)->get();
+        $periods = \App\Models\Period::where('is_active', true)->get();
+        $assignments = \App\Models\AcademicAssignment::where('is_active', true)->get();
+
+        if ($enrollments->isEmpty() || $periods->isEmpty() || $assignments->isEmpty()) {
+            $this->command->warn('⚠️ No se pueden registrar asistencias: faltan matrículas, periodos o asignaciones.');
+            return;
+        }
+
+        $totalAttendances = 0;
 
         foreach ($enrollments as $enrollment) {
+            $sectionAssignments = $assignments->where('section_id', $enrollment->section_id);
+            if ($sectionAssignments->isEmpty()) {
+                continue;
+            }
+
             foreach ($periods as $period) {
-                // Crear entre 5 y 10 registros de asistencia por estudiante por periodo
-                $days = rand(5, 10);
+                // Crear 5 registros de asistencia por estudiante por periodo
+                $days = 5;
                 $usedDates = [];
                 for ($i = 0; $i < $days; $i++) {
                     do {
                         $date = fake()->dateTimeBetween($period->start_date, $period->end_date)->format('Y-m-d');
                     } while (in_array($date, $usedDates));
                     $usedDates[] = $date;
-                    $assignment = $assignments->where('section_id', $enrollment->section_id)->random();
+
+                    $assignment = $sectionAssignments->random();
+                    $status = fake()->boolean(85) ? 'PRESENT' : (fake()->boolean(60) ? 'LATE' : 'ABSENT');
+
                     Attendance::updateOrCreate(
                         [
                             'enrollment_id' => $enrollment->id,
                             'assignment_id' => $assignment->id,
-                            'date' => $date,
+                            'date'          => $date,
                         ],
                         [
-                            'period_id' => $period->id,
-                            'status' => $statuses[array_rand($statuses)],
+                            'institution_id' => $institution ? $institution->id : $enrollment->institution_id,
+                            'period_id'      => $period->id,
+                            'status'         => $status,
                         ]
                     );
+                    $totalAttendances++;
                 }
             }
         }
+
+        $this->command->info("✅ Se generaron/verificaron {$totalAttendances} registros de asistencia.");
     }
 }

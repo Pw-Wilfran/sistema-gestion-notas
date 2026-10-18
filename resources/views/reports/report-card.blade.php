@@ -209,6 +209,43 @@
             font-size: 7.5px;
         }
 
+        .card-header-title {
+            font-size: 8px;
+            font-weight: bold;
+            color: #0f172a;
+            padding-bottom: 2px;
+            margin-bottom: 3px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .promo-card {
+            border: 1px solid #cbd5e1;
+            background-color: #f1f5f9;
+            border-radius: 5px;
+            padding: 4px 6px;
+            font-size: 7.5px;
+            margin-top: 4px;
+        }
+
+        .promo-card .card-header-title {
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .summary-box-final {
+            height: 112px;
+        }
+
+        .escala-box-final {
+            height: 48px;
+            overflow: hidden;
+        }
+
+        .promo-card-final {
+            height: 50px;
+            margin-top: 4px;
+            overflow: hidden;
+        }
+
         .promocion-status {
             font-weight: bold;
             font-size: 9px;
@@ -400,7 +437,8 @@
                 </td>
                 <td>
                     <span class="lbl">Jornada</span>
-                    <span class="val">{{ is_object($data->section->shift) && method_exists($data->section->shift, 'label') ? $data->section->shift->label() : $data->section->shift?->value ?? $data->section->shift }}</span>
+                    <span
+                        class="val">{{ is_object($data->section->shift) && method_exists($data->section->shift, 'label') ? $data->section->shift->label() : $data->section->shift?->value ?? $data->section->shift }}</span>
                 </td>
                 <td colspan="2">
                     <span class="lbl">Director de Grupo</span>
@@ -458,59 +496,120 @@
 
                     <td class="tc">{{ $row->absences }}</td>
                     <td class="obs-text" style="padding-left:8px;">{{ $row->observation }}</td>
-                </tr>
             @endforeach
+            @if (!empty($data->discipline))
+                <tr>
+                    <td class="asig" style="padding-left:8px;">
+                        {{ $data->discipline->name }}
+                        <span class="prof">Director: {{ $data->discipline->teacherName }}</span>
+                    </td>
+                    @foreach ($data->periods as $period)
+                        <td class="tc">
+                            {{ isset($data->discipline->scores[$period->id]) && $data->discipline->scores[$period->id] !== null ? number_format($data->discipline->scores[$period->id], 1) : '—' }}
+                        </td>
+                    @endforeach
+
+                    @if ($data->reportType->isFinal())
+                        <td class="final-note">
+                            @if ($data->discipline->finalScore !== null)
+                                {{ number_format($data->discipline->finalScore, 1) }}
+                            @else
+                                <span style="font-size: 6.5px; font-weight: normal; color: #64748b;">Pendiente</span>
+                            @endif
+                        </td>
+                    @endif
+
+                    <td class="tc">—</td>
+                    <td class="obs-text" style="padding-left:8px;">{{ $data->discipline->observation ?? '' }}</td>
+                </tr>
+            @endif
         </tbody>
     </table>
 
-    <table width="100%">
-        <tr>
-            <td style="width:50%; vertical-align:top; padding-right:10px;">
-                <div class="summary-box">
-                    <p><strong>Promedio:</strong> {{ number_format($data->summary->average, 2) }}</p>
-                    <p><strong>Número de asignaturas:</strong> {{ $data->summary->total_subjects }}</p>
-                    <p><strong>Desempeño:</strong> {{ $data->summary->performance }}</p>
-                    @if ($data->reportType->isFinal())
+    @if ($data->reportType->isFinal())
+        <table style="width:100%; border-collapse:collapse; table-layout:fixed;">
+            <tr>
+                <td style="width:50%; vertical-align:top; padding-right:5px;">
+                    <div class="summary-box summary-box-final">
+                        <div class="card-header-title">Resumen académico</div>
+                        <p style="margin-bottom:2px;"><strong>Promedio:</strong> {{ number_format($data->summary->average, 2) }}</p>
+                        <p style="margin-bottom:2px;"><strong>Número de asignaturas:</strong> {{ $data->summary->total_subjects }}</p>
+                        <p style="margin-bottom:2px;"><strong>Desempeño:</strong> {{ $data->summary->performance }}</p>
                         @if (!is_null($data->summary->ranking_position))
-                            <p><strong>Puesto del estudiante:</strong> {{ $data->summary->ranking_position }} entre
+                            <p style="margin-bottom:2px;"><strong>Puesto del estudiante:</strong> {{ $data->summary->ranking_position }} entre
                                 {{ $data->summary->total_students }} estudiantes</p>
                         @endif
-                    @elseif ($data->reportType->isPeriod() && !is_null($data->summary->ranking_position))
-                        <p><strong>Puesto del estudiante:</strong> {{ $data->summary->ranking_position }} de
-                            {{ $data->summary->ranking_total }}</p>
-                    @endif
-                    <p><strong>Promedio del grupo:</strong> {{ number_format($data->summary->group_average, 2) }}</p>
-                    <p><strong>Desempeño general del grupo:</strong> {{ $data->summary->group_performance }}</p>
+                        <p style="margin-bottom:2px;"><strong>Promedio del grupo:</strong> {{ number_format($data->summary->group_average, 2) }}</p>
+                        <p style="margin-bottom:2px;"><strong>Desempeño general del grupo:</strong> {{ $data->summary->group_performance }}</p>
+                    </div>
+                </td>
+                <td style="width:50%; vertical-align:top; padding-left:5px;">
+                    <div class="escala-box escala-box-final">
+                        <div class="card-header-title">ESCALA DE VALORACIÓN</div>
+                        @php
+                            $scales = $data->gradingScales->sortByDesc(fn($s) => (float) $s->min_score)->values();
+                            $half = (int) ceil($scales->count() / 2);
+                            $leftScales = $scales->slice(0, $half);
+                            $rightScales = $scales->slice($half);
+                        @endphp
+                        <table style="width:100%; border-collapse:collapse;">
+                            <tr>
+                                <td style="width:50%; vertical-align:top;">
+                                    @foreach ($leftScales as $scale)
+                                        <p style="margin-bottom:1px;"><strong>{{ number_format($scale->min_score, 1) }} –
+                                                {{ number_format($scale->max_score, 1) }}:</strong> {{ $scale->name }}</p>
+                                    @endforeach
+                                </td>
+                                <td style="width:50%; vertical-align:top;">
+                                    @foreach ($rightScales as $scale)
+                                        <p style="margin-bottom:1px;"><strong>{{ number_format($scale->min_score, 1) }} –
+                                                {{ number_format($scale->max_score, 1) }}:</strong> {{ $scale->name }}</p>
+                                    @endforeach
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
 
-                    @if ($data->reportType->isFinal())
-                        <p><strong>Estado Final:</strong> {{ $data->summary->status }}</p>
-                    @endif
-                </div>
-            </td>
-            <td style="width:50%; vertical-align:top;">
-                <div class="escala-box">
-                    @foreach ($data->gradingScales->sortByDesc(fn($s) => (float)$s->min_score) as $scale)
-                        <p><strong>{{ number_format($scale->min_score, 1) }} -
-                                {{ number_format($scale->max_score, 1) }}</strong>: {{ $scale->name }}</p>
-                    @endforeach
-                </div>
-            </td>
-        </tr>
-    </table>
-
-    @if ($data->reportType->isFinal())
-        <div class="promocion-status"
-            style="border: 1px solid #e2e8f0; border-radius: 5px; padding: 4px; margin-top: 5px; text-align: left;">
-            <p style="text-align: center; font-size: 9px; margin-bottom: 3px;">
-                {{ $data->summary->is_promoted ? 'EL ESTUDIANTE ES PROMOVIDO DE GRADO' : 'EL ESTUDIANTE NO ES PROMOVIDO' }}
-            </p>
-            <p style="font-size: 8px; font-weight: normal; margin-left: 10px;">
-                <strong>Estado:</strong> {{ $data->summary->is_promoted ? 'Promocionado' : 'No Promocionado' }} <br>
-                @if ($data->summary->is_promoted)
-                    <strong>Grado siguiente:</strong> {{ $data->summary->next_grade_name }}
-                @endif
-            </p>
-        </div>
+                    <div class="promo-card promo-card-final">
+                        <div class="card-header-title">Resultado de promoción</div>
+                        <p style="font-weight:bold; font-size:7.5px; margin-bottom:2px; color:#0f172a;">
+                            {{ $data->summary->is_promoted ? 'EL ESTUDIANTE ES PROMOVIDO DE GRADO' : 'EL ESTUDIANTE NO ES PROMOVIDO' }}
+                        </p>
+                        @if ($data->summary->is_promoted)
+                            <p style="margin-bottom:1px;"><strong>Grado siguiente:</strong> {{ $data->summary->next_grade_name }}</p>
+                        @else
+                            <p style="margin-bottom:1px;"><strong>Estado:</strong> No Promocionado</p>
+                        @endif
+                    </div>
+                </td>
+            </tr>
+        </table>
+    @else
+        <table width="100%">
+            <tr>
+                <td style="width:50%; vertical-align:top; padding-right:10px;">
+                    <div class="summary-box">
+                        <p><strong>Promedio:</strong> {{ number_format($data->summary->average, 2) }}</p>
+                        <p><strong>Número de asignaturas:</strong> {{ $data->summary->total_subjects }}</p>
+                        <p><strong>Desempeño:</strong> {{ $data->summary->performance }}</p>
+                        @if (!is_null($data->summary->ranking_position))
+                            <p><strong>Puesto del estudiante:</strong> {{ $data->summary->ranking_position }} de
+                                {{ $data->summary->ranking_total }}</p>
+                        @endif
+                        <p><strong>Promedio del grupo:</strong> {{ number_format($data->summary->group_average, 2) }}</p>
+                        <p><strong>Desempeño general del grupo:</strong> {{ $data->summary->group_performance }}</p>
+                    </div>
+                </td>
+                <td style="width:50%; vertical-align:top;">
+                    <div class="escala-box">
+                        @foreach ($data->gradingScales->sortByDesc(fn($s) => (float) $s->min_score) as $scale)
+                            <p><strong>{{ number_format($scale->min_score, 1) }} -
+                                    {{ number_format($scale->max_score, 1) }}</strong>: {{ $scale->name }}</p>
+                        @endforeach
+                    </div>
+                </td>
+            </tr>
+        </table>
     @endif
 
     <div class="bottom-section">
@@ -573,14 +672,15 @@
         <div
             style="text-align: center; font-size: 6.8px; color: #475569; margin-top: 3px; padding-top: 4px; line-height: 1.35;">
             @php
-                $footLine1 = array_values(array_filter([
-                    $data->institution->address ?? null,
-                    $data->institution->district ?? null
-                ]));
-                $footLine2 = array_values(array_filter([
-                    !empty($data->institution->phone) ? 'Tel: ' . $data->institution->phone : null,
-                    !empty($data->institution->nit) ? 'NIT: ' . $data->institution->nit : null,
-                ]));
+                $footLine1 = array_values(
+                    array_filter([$data->institution->address ?? null, $data->institution->district ?? null]),
+                );
+                $footLine2 = array_values(
+                    array_filter([
+                        !empty($data->institution->phone) ? 'Tel: ' . $data->institution->phone : null,
+                        !empty($data->institution->nit) ? 'NIT: ' . $data->institution->nit : null,
+                    ]),
+                );
             @endphp
             @if (!empty($footLine1))
                 <div>

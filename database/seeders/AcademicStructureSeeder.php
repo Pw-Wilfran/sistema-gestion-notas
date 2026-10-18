@@ -16,7 +16,13 @@ class AcademicStructureSeeder extends Seeder
         $academicYear = \App\Models\AcademicYear::first();
         $institution = \App\Models\Institution::first();
 
-        // 1. Crear Áreas (10 Áreas organizadas según MEN)
+        // Autenticar al admin si se ejecuta individualmente
+        $admin = \App\Models\User::where('username', 'admin')->first();
+        if ($admin && !\Illuminate\Support\Facades\Auth::check()) {
+            \Illuminate\Support\Facades\Auth::login($admin);
+        }
+
+        // 1. Crear Áreas (9 Áreas obligatorias y fundamentales según Ley 115 / MEN)
         $areasData = [
             'Ciencias Exactas y Matemáticas',
             'Humanidades y Lengua Castellana',
@@ -27,7 +33,6 @@ class AcademicStructureSeeder extends Seeder
             'Educación Física y Deportes',
             'Educación Artística',
             'Ética, Valores y Religión',
-            'Educación Técnica y Especialidades',
         ];
 
         $areas = [];
@@ -60,42 +65,42 @@ class AcademicStructureSeeder extends Seeder
             );
         }
 
-        // 3. Crear exactamente 18 Materias
+        // 3. Crear exactamente 15 Materias (Plan de estudios equilibrado de 30 horas semanales)
         $subjectsData = [
-            ['name' => 'Matemáticas', 'code' => 'MAT', 'area' => 'Ciencias Exactas y Matemáticas'],
-            ['name' => 'Geometría y Estadística', 'code' => 'GEO', 'area' => 'Ciencias Exactas y Matemáticas'],
-            ['name' => 'Lengua Castellana', 'code' => 'ESP', 'area' => 'Humanidades y Lengua Castellana'],
-            ['name' => 'Comprensión Lectora', 'code' => 'LEC', 'area' => 'Humanidades y Lengua Castellana'],
-            ['name' => 'Inglés', 'code' => 'ING', 'area' => 'Idiomas Extranjeros'],
-            ['name' => 'Biología', 'code' => 'BIO', 'area' => 'Ciencias Naturales y Educación Ambiental'],
-            ['name' => 'Química', 'code' => 'QUI', 'area' => 'Ciencias Naturales y Educación Ambiental'],
-            ['name' => 'Física', 'code' => 'FIS', 'area' => 'Ciencias Naturales y Educación Ambiental'],
-            ['name' => 'Ciencias Sociales', 'code' => 'SOC', 'area' => 'Ciencias Sociales y Humanas'],
-            ['name' => 'Filosofía', 'code' => 'FIL', 'area' => 'Ciencias Sociales y Humanas'],
-            ['name' => 'Ciencias Económicas y Políticas', 'code' => 'ECO', 'area' => 'Ciencias Sociales y Humanas'],
-            ['name' => 'Tecnología e Informática', 'code' => 'INF', 'area' => 'Tecnología e Informática'],
-            ['name' => 'Educación Física', 'code' => 'EDF', 'area' => 'Educación Física y Deportes'],
-            ['name' => 'Educación Artística', 'code' => 'ART', 'area' => 'Educación Artística'],
-            ['name' => 'Ética y Valores Humanos', 'code' => 'ETI', 'area' => 'Ética, Valores y Religión'],
-            ['name' => 'Educación Religiosa', 'code' => 'REL', 'area' => 'Ética, Valores y Religión'],
-            ['name' => 'Ebanistería', 'code' => 'EBA', 'area' => 'Educación Técnica y Especialidades'],
-            ['name' => 'Metalmecánica', 'code' => 'MET', 'area' => 'Educación Técnica y Especialidades'],
+            ['name' => 'Matemáticas', 'code' => 'MAT', 'area' => 'Ciencias Exactas y Matemáticas', 'weekly_hours' => 4],
+            ['name' => 'Geometría y Estadística', 'code' => 'GEO', 'area' => 'Ciencias Exactas y Matemáticas', 'weekly_hours' => 2],
+            ['name' => 'Lengua Castellana', 'code' => 'ESP', 'area' => 'Humanidades y Lengua Castellana', 'weekly_hours' => 4],
+            ['name' => 'Inglés', 'code' => 'ING', 'area' => 'Idiomas Extranjeros', 'weekly_hours' => 3],
+            ['name' => 'Biología y Educación Ambiental', 'code' => 'BIO', 'area' => 'Ciencias Naturales y Educación Ambiental', 'weekly_hours' => 3],
+            ['name' => 'Química', 'code' => 'QUI', 'area' => 'Ciencias Naturales y Educación Ambiental', 'weekly_hours' => 2],
+            ['name' => 'Física', 'code' => 'FIS', 'area' => 'Ciencias Naturales y Educación Ambiental', 'weekly_hours' => 2],
+            ['name' => 'Ciencias Sociales', 'code' => 'SOC', 'area' => 'Ciencias Sociales y Humanas', 'weekly_hours' => 3],
+            ['name' => 'Filosofía', 'code' => 'FIL', 'area' => 'Ciencias Sociales y Humanas', 'weekly_hours' => 2],
+            ['name' => 'Ciencias Económicas y Políticas', 'code' => 'ECO', 'area' => 'Ciencias Sociales y Humanas', 'weekly_hours' => 1],
+            ['name' => 'Tecnología e Informática', 'code' => 'INF', 'area' => 'Tecnología e Informática', 'weekly_hours' => 2],
+            ['name' => 'Educación Física y Deportes', 'code' => 'EDF', 'area' => 'Educación Física y Deportes', 'weekly_hours' => 2],
+            ['name' => 'Educación Artística', 'code' => 'ART', 'area' => 'Educación Artística', 'weekly_hours' => 2],
+            ['name' => 'Ética y Valores Humanos', 'code' => 'ETI', 'area' => 'Ética, Valores y Religión', 'weekly_hours' => 1],
+            ['name' => 'Educación Religiosa', 'code' => 'REL', 'area' => 'Ética, Valores y Religión', 'weekly_hours' => 1],
         ];
 
         $subjectModels = [];
         foreach ($subjectsData as $s) {
             $areaId = $areas[$s['area']]->id;
-            $subjectModels[] = Subject::updateOrCreate(
-                ['code' => $s['code'], 'institution_id' => $institution->id],
-                [
-                    'area_id' => $areaId,
-                    'name' => $s['name'],
-                    'is_active' => true,
-                ]
-            );
+            $subjectModels[] = [
+                'model' => Subject::updateOrCreate(
+                    ['code' => $s['code'], 'institution_id' => $institution->id],
+                    [
+                        'area_id' => $areaId,
+                        'name' => $s['name'],
+                        'is_active' => true,
+                    ]
+                ),
+                'weekly_hours' => $s['weekly_hours'],
+            ];
         }
 
-        // 4. Crear Secciones (A y B por cada curso) y vincular las 18 materias al curso (CourseSubject)
+        // 4. Crear Secciones (A y B por cada curso) y vincular las 15 materias a cada curso (CourseSubject)
         foreach ($courseModels as $course) {
             foreach (['A', 'B'] as $secName) {
                 Section::updateOrCreate(
@@ -113,8 +118,17 @@ class AcademicStructureSeeder extends Seeder
                 );
             }
 
-            // Asignar las 18 materias al curso
-            foreach ($subjectModels as $subject) {
+            // Desactivar cualquier materia antigua del curso que no forme parte de las 15 oficiales
+            $activeSubjectIds = collect($subjectModels)->pluck('model.id')->all();
+            CourseSubject::where('course_id', $course->id)
+                ->whereNotIn('subject_id', $activeSubjectIds)
+                ->update(['is_active' => false]);
+
+            // Asignar las 15 materias al curso con intensidad horaria y nota mínima aprobatoria
+            foreach ($subjectModels as $sItem) {
+                $subject = $sItem['model'];
+                $weeklyHours = $sItem['weekly_hours'];
+
                 CourseSubject::updateOrCreate(
                     [
                         'course_id' => $course->id,
@@ -122,6 +136,10 @@ class AcademicStructureSeeder extends Seeder
                     ],
                     [
                         'institution_id' => $institution->id,
+                        'weekly_hours' => $weeklyHours,
+                        'annual_hours' => $weeklyHours * 40,
+                        'passing_score' => 3.0,
+                        'is_required' => true,
                         'is_active' => true,
                     ]
                 );

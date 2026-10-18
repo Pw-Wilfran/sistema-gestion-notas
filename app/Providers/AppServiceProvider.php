@@ -13,8 +13,10 @@ use App\Models\Section;
 use App\Models\Student;
 use App\Observers\PeriodResultObserver;
 use App\Observers\RecoveryObserver;
+use App\Models\DisciplineResult;
 use App\Policies\AcademicAssignmentPolicy;
 use App\Policies\CoursePolicy;
+use App\Policies\DisciplineResultPolicy;
 use App\Policies\GuardianPolicy;
 use App\Policies\InstitutionPolicy;
 use App\Policies\PeriodResultPolicy;
@@ -56,5 +58,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Section::class, SectionPolicy::class);
         Gate::policy(AcademicAssignment::class, AcademicAssignmentPolicy::class);
         Gate::policy(RotationGroup::class, RotationGroupPolicy::class);
+        Gate::policy(DisciplineResult::class, DisciplineResultPolicy::class);
+        Gate::policy(\App\Models\DisciplinePeriodResult::class, DisciplineResultPolicy::class);
     }
 }

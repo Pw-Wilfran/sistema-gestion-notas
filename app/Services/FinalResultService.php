@@ -78,10 +78,8 @@ class FinalResultService
             $finalStatus = $isPromoted ? 'APPROVED' : 'FAILED';
 
             // 6. Buscar nivel de desempeño global (regla 5)
-            $scale = GradingScale::where('grading_system_id', $gradingSystem->id)
-                ->where('min_score', '<=', $finalAverage)
-                ->where('max_score', '>=', $finalAverage)
-                ->first();
+            $decimalPlaces = (int) ($gradingSystem->decimal_places ?? 1);
+            $scale = GradingScale::resolveForScore($gradingSystem->id, $finalAverage, $decimalPlaces);
 
             // Obtener datos antiguos para auditoría
             $oldResult = FinalResult::where('enrollment_id', $enrollment->id)->first();

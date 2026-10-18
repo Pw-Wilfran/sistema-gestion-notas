@@ -5,61 +5,70 @@
     <title>Certificado de Notas</title>
     <style>
         @page {
-            margin: 30px 40px; /* Reduced margins to fit more content */
+            size: letter portrait;
+            margin: 20px 32px 18px 32px;
         }
 
         body {
-            font-family: Arial, sans-serif;
-            font-size: 12px; /* Smaller font to fit more content */
-            line-height: 1.4; /* Tighter line height */
-            color: #000;
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 8pt;
+            line-height: 1.18;
+            color: #111;
         }
 
         .header-table {
             width: 100%;
-            margin-bottom: 5px;
+            border-collapse: collapse;
+            margin-bottom: 18px;
         }
 
         .header-logo {
-            width: 15%;
-            text-align: left;
+            width: 55px;
             vertical-align: middle;
+            text-align: left;
         }
 
         .header-logo img {
-            max-width: 90px;
-            max-height: 90px;
-            border-radius: 25px
+            max-width: 50px;
+            max-height: 50px;
+            border-radius: 6px;
+        }
+
+        .logo-placeholder {
+            width: 48px;
+            height: 48px;
+            background: #f0f0f0;
+            border: 1px solid #ccc;
+            text-align: center;
+            line-height: 48px;
+            font-size: 8pt;
+            color: #888;
+            border-radius: 4px;
         }
 
         .header-text {
-            width: 70%;
             text-align: center;
             vertical-align: middle;
+            padding: 0 8px;
         }
 
         .header-empty {
-            width: 15%;
+            width: 55px;
         }
 
         .header-title {
-            font-size: 16px;
+            font-size: 11pt;
             font-weight: bold;
             text-transform: uppercase;
-            margin-bottom: 0px; /* Reduced margin */
+            line-height: 1.15;
+            margin-bottom: 2px;
+            color: #000;
         }
 
         .header-info {
-            font-size: 10px; /* Smaller info text */
-            line-height: 1.1; /* Tighter line height */
-        }
-
-        .header-codes {
-            text-align: center;
-            font-size: 13px; /* Medium sized bottom codes */
-            font-weight: bold;
-            margin-top: 2px; /* Reduced margin */
-            margin-bottom: 20px;
+            font-size: 7.2pt;
+            line-height: 1.15;
+            color: #222;
         }
 
         .center {
@@ -67,75 +76,120 @@
         }
 
         .content {
-            margin-top: 20px;
+            margin-top: 8px;
             text-align: justify;
+            font-size: 9.5pt;
+            line-height: 1.18;
+        }
+
+        .content p {
+            margin: 0 0 4px 0;
+        }
+
+        .certifican-title {
+            text-align: center;
+            font-size: 11.5pt;
+            font-weight: bold;
+            margin: 12px 0;
+            letter-spacing: 1px;
+            color: #000;
         }
 
         .grades-table {
             width: 100%;
             border-collapse: collapse;
             margin-top: 15px;
-            margin-bottom: 20px;
-            font-size: 12px;
-        }
-
-        .grades-table th, .grades-table td {
-            border-bottom: 1px dotted #999;
-            padding: 3px 5px; /* Tighter padding for rows */
-            text-align: left;
+            margin-bottom: 15px;
+            font-size: 9pt;
         }
 
         .grades-table th {
             border-top: 1px solid #000;
             border-bottom: 1px solid #000;
             font-weight: bold;
+            padding: 4px 6px;
+            text-align: left;
+            background-color: #f8f9fa;
+        }
+
+        .grades-table td {
+            border-bottom: 1px dotted #ccc;
+            padding: 2.2px 6px;
+            text-align: left;
+            vertical-align: middle;
         }
 
         .grades-table .area-row td {
             font-weight: bold;
+            font-size: 8pt;
             text-transform: uppercase;
-            border-bottom: none;
-            padding-top: 8px; /* Tighter spacing */
+            background-color: #f2f3f5;
+            border-bottom: 1px solid #ddd;
+            padding: 2.8px 6px;
+            color: #111;
         }
 
-        .grades-table .subject-row td {
-            padding-left: 15px;
+        .grades-table .subject-row td.subject-name {
+            padding-left: 10px;
         }
 
         .grades-table .center-col {
             text-align: center;
         }
 
-        .signatures {
-            margin-top: 30px; /* Reduced space before signatures */
-            width: 100%;
+        .grades-table .discipline-row td {
+            font-weight: bold;
+            border-top: 1px solid #111;
+            border-bottom: 1px solid #111;
+            background-color: #fbfbfb;
+            padding: 2.2px 4px;
         }
 
-        .signatures table {
-            width: 100%;
+        .closing-block {
+            page-break-inside: avoid;
+            margin-top: 6px;
         }
 
-        .signatures td {
+        .expedition-date {
+            padding-top: 6px;
+            font-size: 9.4pt;
+            line-height: 1.15;
+            text-align: justify;
+        }
+
+        .signatures-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 12px;
+        }
+
+        .signatures-table td {
             width: 50%;
+            vertical-align: top;
             text-align: left;
         }
 
-        .signatures .sign-line {
+        .signatures-table .sign-line {
             border-top: 1px solid #000;
-            width: 80%;
-            margin-top: 40px;
-            padding-top: 5px;
+            width: 78%;
+            margin-top: 22px;
+            padding-top: 2px;
+            font-size: 9.4pt;
+            line-height: 1.15;
         }
 
         .footer {
             position: fixed;
-            bottom: -10px;
+            bottom: 0;
+            left: 0;
+            right: 0;
             width: 100%;
             text-align: center;
-            font-size: 10px;
+            font-size: 6.6pt;
             color: #444;
             border-top: 1px solid #ccc;
-            padding-top: 5px;
+            padding-top: 2px;
+            line-height: 1.1;
         }
 
         .uppercase {
@@ -152,36 +206,98 @@
                 @if(!empty($logoBase64))
                     <img src="{{ $logoBase64 }}" alt="Logo">
                 @else
-                    <div style="width: 80px; height: 80px; background: #eee; border: 1px solid #ccc; text-align: center; line-height: 80px; font-size: 10px; color: #999;">LOGO</div>
+                    <div class="logo-placeholder">LOGO</div>
                 @endif
             </td>
             <td class="header-text">
+                @php
+                    $institutionName = !empty($institution->name) ? $institution->name : ($institution->name ?? 'INSTITUCIÓN EDUCATIVA');
+                    $rawResolution = trim($institution->resolution ?? '');
+                    $headerResolution = null;
+                    $paragraphResolution = null;
+                    if (!empty($rawResolution)) {
+                        if (preg_match('/^resoluci[oó]n(\s+vigente)?/iu', $rawResolution)) {
+                            $headerResolution = $rawResolution;
+                            $paragraphResolution = 'según ' . $rawResolution;
+                        } else {
+                            $headerResolution = 'Resolución Vigente ' . $rawResolution;
+                            $paragraphResolution = 'según Resolución vigente ' . $rawResolution;
+                        }
+                    }
+
+                    $headerLine1Parts = array_filter([
+                        $headerResolution,
+                        !empty($institution->nature) ? $institution->nature : null,
+                    ]);
+
+                    $rawAddress = trim($institution->address ?? '');
+                    $rawDistrict = trim($institution->district ?? '');
+                    $rawCity = trim($institution->city ?? '');
+                    $rawDept = trim($institution->department ?? '');
+
+                    $headerLocParts = [];
+                    if (!empty($rawAddress)) {
+                        $headerLocParts[] = $rawAddress;
+                    }
+                    if (!empty($rawDistrict) && (empty($rawAddress) || !str_contains(mb_strtolower($rawAddress), mb_strtolower($rawDistrict)))) {
+                        $headerLocParts[] = $rawDistrict;
+                    }
+                    if (!empty($rawCity) && (empty($rawAddress) || !str_contains(mb_strtolower($rawAddress), mb_strtolower($rawCity)))) {
+                        $headerLocParts[] = $rawCity;
+                    }
+                    if (!empty($rawDept) && (empty($rawAddress) || !str_contains(mb_strtolower($rawAddress), mb_strtolower($rawDept)))) {
+                        $headerLocParts[] = $rawDept;
+                    }
+                @endphp
                 <div class="header-title">
-                    {{ $institution->name ?? 'INSTITUCIÓN EDUCATIVA' }}
+                    {{ $institutionName }}
                 </div>
                 <div class="header-info">
-                    Resolución Vigente {{ $institution->resolution ?? 'N/A' }}, {{ $institution->nature ?? 'Naturaleza Oficial' }}<br>
-                    {{ $institution->city ?? 'Santander de Quilichao' }}, {{ $institution->district ?? 'Resguardo Indígena de Canoas' }}, {{ $institution->address ?? 'Vereda Las Vueltas' }}<br>
+                    @if(!empty($headerLine1Parts))
+                        {{ implode(', ', $headerLine1Parts) }}<br>
+                    @endif
+                    @if(!empty($headerLocParts))
+                        {{ implode(', ', $headerLocParts) }}<br>
+                    @endif
                     NIT: {{ $institution->nit ?? 'N/A' }} &nbsp;&nbsp; DANE: {{ $institution->dane_code ?? 'N/A' }} &nbsp;&nbsp; ICFES: {{ $institution->icfes_code ?? 'N/A' }}
                 </div>
             </td>
             <td class="header-empty"></td>
         </tr>
     </table>
-    
-    <div class="header-codes">
-        NIT: {{ $institution->nit ?? 'N/A' }} &nbsp;&nbsp;&nbsp; DANE: {{ $institution->dane_code ?? 'N/A' }} &nbsp;&nbsp;&nbsp; ICFES: {{ $institution->icfes_code ?? 'N/A' }}
-    </div>
 
     <div class="content">
+        @php
+            $paragraphInstitutionName = !empty($institution->official_name) ? $institution->official_name : ($institution->name ?? 'INSTITUCIÓN EDUCATIVA');
+
+            $locIntroParts = [];
+            if (!empty($institution->district)) {
+                $locIntroParts[] = $institution->district;
+            }
+            if (!empty($institution->city)) {
+                $cityPart = 'Municipio de ' . $institution->city;
+                if (!empty($institution->department)) {
+                    $cityPart .= ' (' . $institution->department . ')';
+                }
+                $locIntroParts[] = $cityPart;
+            } elseif (!empty($institution->department)) {
+                $locIntroParts[] = 'Departamento de ' . $institution->department;
+            }
+            $introLocation = !empty($locIntroParts) ? implode(', ', $locIntroParts) : '';
+
+            $shiftLabel = is_object($section->shift) && method_exists($section->shift, 'shortLabel')
+                ? $section->shift->shortLabel()
+                : ($section->shift?->value ?? ($section->shift ?? null));
+        @endphp
         <p>
-            Los suscritos Rector(a) y secretaria(o) del 
-            <strong>{{ $institution->name ?? 'INSTITUCIÓN EDUCATIVA' }}</strong>, 
-            del {{ $institution->district ?? 'Resguardo Indígena de Canoas' }}, Municipio de {{ $institution->city ?? 'Santander de Quilichao' }} ({{ $institution->department ?? 'Cauca' }}), 
-            {{ $institution->nature ?? 'Naturaleza Oficial' }}, Mixto, Calendario A, Jornada {{ is_object($section->shift) && method_exists($section->shift, 'shortLabel') ? $section->shift->shortLabel() : ($section->shift?->value ?? ($section->shift ?? 'Mañana')) }}, Especialidad Agropecuaria e Industrial, con aprobación nivel de {{ $course->academic_stage?->label() ?? 'Educación Básica Secundaria' }} y el Nivel de Educación Media Técnica según Resolución vigente {{ $institution->resolution ?? 'N/A' }}. Emanada por la Secretaría de Educación del Cauca.
+            Los suscritos Rector(a) y secretaria(o) del
+            <strong class="uppercase">{{ $paragraphInstitutionName }}</strong>@if(!empty($introLocation)), con sede en {{ $introLocation }}@endif,
+            @if(!empty($institution->nature)){{ $institution->nature }}, @endif
+            @if(!empty($shiftLabel))Jornada {{ $shiftLabel }}, @endif
+            con aprobación nivel de {{ $course->academic_stage?->label() ?? 'Educación Básica Secundaria' }}@if(!empty($paragraphResolution)) {{ $paragraphResolution }}@endif.
         </p>
 
-        <h2 class="center">CERTIFICAN:</h2>
+        <div class="certifican-title">CERTIFICAN:</div>
 
         <p>
             Que 
@@ -202,9 +318,9 @@
     <table class="grades-table">
         <thead>
             <tr>
-                <th>ÁREA/ASIGNATURA</th>
-                <th class="center-col">I.H</th>
-                <th>VALORACIÓN</th>
+                <th style="width: 63%;">ÁREA / ASIGNATURA</th>
+                <th class="center-col" style="width: 10%;">I.H</th>
+                <th style="width: 27%;">VALORACIÓN</th>
             </tr>
         </thead>
         <tbody>
@@ -214,42 +330,70 @@
                 </tr>
                 @foreach($areaData['subjects'] as $subjectData)
                     <tr class="subject-row">
-                        <td>{{ $subjectData['subject']->name }}</td>
+                        <td class="subject-name">{{ $subjectData['subject']->name }}</td>
                         <td class="center-col">{{ $subjectData['courseSubject']->weekly_hours ?? '-' }}</td>
                         <td>
-                            @if($subjectData['result']->gradingScale)
-                                {{ $subjectData['result']->gradingScale->name }}
+                            @php
+                                $finalAvg = $subjectData['final_average'] ?? ($subjectData['result']->final_average ?? null);
+                                $scaleObj = $subjectData['result']->gradingScale ?? null;
+                                $scaleName = $subjectData['scale_name'] ?? ($scaleObj ? $scaleObj->name : null);
+                            @endphp
+                            @if($finalAvg !== null && !empty($scaleName))
+                                {{ number_format($finalAvg, 1) }} - {{ $scaleName }}
+                            @elseif(!empty($scaleName))
+                                {{ $scaleName }}
+                            @elseif($finalAvg !== null)
+                                {{ number_format($finalAvg, 1) }}
                             @else
-                                {{ number_format($subjectData['result']->final_average, 1) }}
+                                -
                             @endif
                         </td>
                     </tr>
                 @endforeach
             @endforeach
-            @if($finalResult)
-                <tr class="area-row">
-                    <td colspan="2">COMPORTAMIENTO Y DISCIPLINA</td>
-                    <td>
-                        {{ $finalResult->gradingScale ? $finalResult->gradingScale->name : '-' }}
-                    </td>
-                </tr>
-            @endif
+            <tr class="discipline-row">
+                <td>COMPORTAMIENTO Y DISCIPLINA</td>
+                <td class="center-col">-</td>
+                <td>
+                    @if(!empty($disciplineData) && $disciplineData['score'] !== null)
+                        @if(!empty($disciplineData['scale_name']))
+                            {{ $disciplineData['formatted'] }} - {{ $disciplineData['scale_name'] }}
+                        @else
+                            {{ $disciplineData['formatted'] }}
+                        @endif
+                    @elseif(!empty($disciplineData) && !empty($disciplineData['formatted']) && $disciplineData['formatted'] === 'Pendiente')
+                        Pendiente
+                    @elseif(!empty($disciplineResult) && $disciplineResult->score !== null)
+                        {{ number_format($disciplineResult->score, 1) }}
+                    @else
+                        -
+                    @endif
+                </td>
+            </tr>
         </tbody>
     </table>
 
-    <div class="content">
-        <p style="border-top: 1px solid #000; padding-top: 10px;">
-            Se expide en la {{ $institution->address ?? 'Vereda las Vueltas' }}, Municipio de {{ $institution->city ?? 'Santander de Quilichao' }}, {{ $institution->department ?? 'Cauca' }} a los 
+    <div class="closing-block">
+        @php
+            $expeditionLocation = '';
+            if (!empty($institution->city) && !empty($institution->department)) {
+                $expeditionLocation = 'en el Municipio de ' . $institution->city . ' (' . $institution->department . ') ';
+            } elseif (!empty($institution->city)) {
+                $expeditionLocation = 'en el Municipio de ' . $institution->city . ' ';
+            } elseif (!empty($institution->department)) {
+                $expeditionLocation = 'en el Departamento de ' . $institution->department . ' ';
+            }
+        @endphp
+        <div class="expedition-date">
+            Se expide {{ $expeditionLocation }}a los
             ({{ $date->day }}) días del mes de {{ $date->translatedFormat('F') }} del año {{ $date->year }}.
-        </p>
-    </div>
+        </div>
 
-    <div class="signatures">
-        <table>
+        <table class="signatures-table">
             <tr>
                 <td>
                     <div class="sign-line">
-                        <strong>{{ $institution->rector_name ?? 'EL RECTOR' }}</strong><br>
+                        <strong class="uppercase">{{ $institution->rector_name ?? 'EL RECTOR' }}</strong><br>
                         Rector(a)<br>
                         CC. ____________________
                     </div>
@@ -266,13 +410,32 @@
     </div>
 
     <div class="footer">
-        {{ $institution->city ?? 'Santander de Quilichao' }}, 
-        {{ $institution->district ?? 'Resguardo Indígena de Canoas' }},
-        {{ $institution->address ?? 'Vereda Las Vueltas' }}
-        <br>
-        Correo: {{ $institution->email ?? 'N/A' }}
-        &nbsp;&nbsp;
-        Celular: {{ $institution->phone ?? 'N/A' }}
+        @php
+            $footerLocParts = [];
+            if (!empty($rawAddress)) {
+                $footerLocParts[] = $rawAddress;
+            }
+            if (!empty($rawDistrict) && (empty($rawAddress) || !str_contains(mb_strtolower($rawAddress), mb_strtolower($rawDistrict)))) {
+                $footerLocParts[] = $rawDistrict;
+            }
+            if (!empty($rawCity) && (empty($rawAddress) || !str_contains(mb_strtolower($rawAddress), mb_strtolower($rawCity)))) {
+                $footerLocParts[] = $rawCity;
+            }
+            if (!empty($rawDept) && (empty($rawAddress) || !str_contains(mb_strtolower($rawAddress), mb_strtolower($rawDept)))) {
+                $footerLocParts[] = $rawDept;
+            }
+
+            $contactParts = array_filter([
+                !empty($institution->email) ? 'Correo: ' . $institution->email : null,
+                !empty($institution->phone) ? 'Celular: ' . $institution->phone : null,
+            ]);
+        @endphp
+        @if(!empty($footerLocParts))
+            <div>{{ implode(', ', $footerLocParts) }}</div>
+        @endif
+        @if(!empty($contactParts))
+            <div>{!! implode('&nbsp;&nbsp;|&nbsp;&nbsp;', $contactParts) !!}</div>
+        @endif
     </div>
 
 </body>
