@@ -7,6 +7,7 @@ use App\Models\Period;
 use App\Models\EnrollmentSubject;
 use App\Models\CourseSubject;
 use App\Models\EnrollmentRotationGroup;
+use App\Models\Enrollment;
 use App\Models\Grade;
 use App\Models\PeriodResult;
 use Illuminate\Support\Facades\DB;
@@ -290,5 +291,154 @@ class RotationService
                 'assigned_count' => $createdCount
             ];
         });
+    }
+
+    /**
+     * Sincroniza y reconcilia las materias de rotación (EnrollmentSubject) para los estudiantes
+     * de un grupo de rotación, garantizando que los estudiantes de ingreso tardío reciban
+     * las asignaciones correspondientes en los períodos académicamente elegibles.
+     *
+     * @param RotationGroup $rotationGroup
+     * @param array $enrollmentIds
+     * @return array
+     */
+    public function syncGroupEnrollmentSubjects(RotationGroup $rotationGroup, array $enrollmentIds): array
+    {
+        if (empty($enrollmentIds)) {
+            return ['synced_count' => 0];
+        }
+
+        $section = $rotationGroup->section;
+        if (!$section || !$section->academic_year_id) {
+            return ['synced_count' => 0];
+        }
+
+        // Materias configuradas y activas para este grupo de rotación
+        $configuredSubjectIds = $rotationGroup->rotationGroupSubjects()
+            ->where('is_active', true)
+            ->pluck('course_subject_id')
+            ->unique();
+
+        if ($configuredSubjectIds->isEmpty()) {
+            return ['synced_count' => 0];
+        }
+
+        // Obtener todos los períodos del año académico ordenados por número
+        $periods = Period::where('academic_year_id', $section->academic_year_id)
+            ->orderBy('number', 'asc')
+            ->get();
+
+        if ($periods->isEmpty()) {
+            return ['synced_count' => 0];
+        }
+
+        // Obtener las matrículas válidas, activas y pertenecientes a la institución, sección y año del grupo
+        $enrollments = Enrollment::where('institution_id', $rotationGroup->institution_id)
+            ->where('section_id', $rotationGroup->section_id)
+            ->where('academic_year_id', $section->academic_year_id)
+            ->where('is_active', true)
+            ->where('status', 'ACTIVE')
+            ->whereIn('id', $enrollmentIds)
+            ->get();
+
+        if ($enrollments->isEmpty()) {
+            return ['synced_count' => 0];
+        }
+
+        $syncedCount = 0;
+
+        // Estudiantes actualmente asociados a este grupo en la tabla pivot
+        $groupStudentIds = EnrollmentRotationGroup::where('rotation_group_id', $rotationGroup->id)
+            ->where('is_active', true)
+            ->pluck('enrollment_id')
+            ->unique();
+
+        foreach ($periods as $period) {
+            // 1. Respetar períodos cerrados o con cierre asentado
+            if ($period->status === 'CLOSED' || $period->periodClosing()->exists()) {
+                continue;
+            }
+
+            // 2. Determinar la materia de rotación activa de este grupo en este período.
+            // Se busca entre los estudiantes del grupo que ya tengan EnrollmentSubject en este período.
+            $existingActiveES = EnrollmentSubject::whereIn('enrollment_id', $groupStudentIds)
+                ->where('period_id', $period->id)
+                ->where('type', 'ROTATION')
+                ->where('status', 'ENROLLED')
+                ->where('is_active', true)
+                ->whereIn('course_subject_id', $configuredSubjectIds)
+                ->get();
+
+            $uniqueCsIds = $existingActiveES->pluck('course_subject_id')->unique();
+
+            // Solo se reconcilia si hay una única materia activa y configurada para el grupo en este período
+            if ($uniqueCsIds->count() !== 1) {
+                continue;
+            }
+
+            $courseSubjectId = $uniqueCsIds->first();
+
+            // 3. Reconciliar para cada matrícula en el grupo
+            foreach ($enrollments as $enrollment) {
+                // a) Validar elegibilidad académica por fecha de matrícula
+                if (!$enrollment->wasEnrolledInPeriod($period)) {
+                    continue;
+                }
+
+                // b) Proteger calificaciones y resultados existentes en otra materia para este período
+                $hasConflictingGrades = Grade::where('enrollment_id', $enrollment->id)
+                    ->whereHas('activity', function ($query) use ($period, $courseSubjectId) {
+                        $query->where('period_id', $period->id)
+                            ->whereHas('assignment', function ($q) use ($courseSubjectId) {
+                                $q->where('course_subject_id', '!=', $courseSubjectId);
+                            });
+                    })
+                    ->exists();
+
+                if ($hasConflictingGrades) {
+                    continue;
+                }
+
+                $hasConflictingPeriodResults = PeriodResult::where('enrollment_id', $enrollment->id)
+                    ->where('period_id', $period->id)
+                    ->where('course_subject_id', '!=', $courseSubjectId)
+                    ->exists();
+
+                if ($hasConflictingPeriodResults) {
+                    continue;
+                }
+
+                // c) Idempotencia y asignación con la clave única (enrollment_id, course_subject_id, period_id)
+                $existing = EnrollmentSubject::where('enrollment_id', $enrollment->id)
+                    ->where('course_subject_id', $courseSubjectId)
+                    ->where('period_id', $period->id)
+                    ->first();
+
+                if ($existing) {
+                    if (!$existing->is_active || $existing->status !== 'ENROLLED' || $existing->type !== 'ROTATION') {
+                        $existing->update([
+                            'type'        => 'ROTATION',
+                            'is_active'   => true,
+                            'status'      => 'ENROLLED',
+                            'selected_at' => $existing->selected_at ?? now(),
+                        ]);
+                        $syncedCount++;
+                    }
+                } else {
+                    EnrollmentSubject::create([
+                        'enrollment_id'     => $enrollment->id,
+                        'course_subject_id' => $courseSubjectId,
+                        'period_id'         => $period->id,
+                        'type'              => 'ROTATION',
+                        'status'            => 'ENROLLED',
+                        'selected_at'       => now(),
+                        'is_active'         => true,
+                    ]);
+                    $syncedCount++;
+                }
+            }
+        }
+
+        return ['synced_count' => $syncedCount];
     }
 }

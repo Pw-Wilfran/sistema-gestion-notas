@@ -626,7 +626,7 @@
                         $formattedLines[] = '';
                         continue;
                     }
-                    $wrapped = explode("\n", wordwrap($rawTrimmed, 165, "\n", false));
+                    $wrapped = explode("\n", wordwrap($rawTrimmed, 155, "\n", false));
                     foreach ($wrapped as $wLine) {
                         if (count($formattedLines) < 3) {
                             $formattedLines[] = trim($wLine);
